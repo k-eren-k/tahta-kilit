@@ -1,0 +1,39 @@
+use crate::publish;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::thread;
+use std::time::Duration;
+use tahta_board_core::{default_api_url, Daemon, DaemonOptions};
+use tauri::AppHandle;
+
+const PUSH_MS: u64 = 200;
+fn api_url() -> String {
+    match std::env::var("API_URL") {
+        Ok(value) if !value.trim().is_empty() => value,
+        _ => default_api_url(),
+    }
+}
+
+fn data_dir() -> PathBuf {
+    if let Ok(path) = std::env::var("DATA_DIR") {
+        return PathBuf::from(path);
+    }
+    let base = std::env::var("PROGRAMDATA").unwrap_or_else(|_| "/var/lib".to_string());
+    PathBuf::from(base).join("TahtaKilit")
+}
+
+pub fn start(app: AppHandle) {
+    let daemon = Arc::new(Daemon::new(DaemonOptions::new(&api_url(), data_dir())));
+    daemon.start();
+    thread::spawn(move || {
+        let mut last = None;
+        loop {
+            let current = daemon.view();
+            if last.as_ref() != Some(&current) {
+                publish(&app, serde_json::to_value(&current).unwrap_or_default());
+                last = Some(current);
+            }
+            thread::sleep(Duration::from_millis(PUSH_MS));
+        }
+    });
+}

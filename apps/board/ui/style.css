@@ -1,0 +1,214 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  cursor: none;
+  user-select: none;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', system-ui, 'Segoe UI', Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.screen {
+  height: 100%;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 4vmin;
+}
+
+.screen-pairing {
+  background: #f5f5f7;
+  color: #1d1d1f;
+}
+
+.pairing-layout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6vmin;
+  max-width: 100%;
+}
+
+.qr {
+  width: 42vmin;
+  height: 42vmin;
+  border: 0;
+  border-radius: 3vmin;
+  background: #ffffff;
+  padding: 2.4vmin;
+  box-shadow: 0 1vmin 4vmin rgba(0, 0, 0, 0.1);
+  overflow: hidden;
+}
+
+.qr svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.pairing-details {
+  display: flex;
+  flex-direction: column;
+  gap: 2vmin;
+  max-width: 62vmin;
+}
+
+.pairing-title {
+  font-size: 4vmin;
+  font-weight: 700;
+  letter-spacing: -0.2vmin;
+}
+
+.steps {
+  padding-left: 4vmin;
+  font-size: 2.6vmin;
+  line-height: 1.5;
+  color: #374151;
+}
+
+.pairing-label {
+  font-size: 2.2vmin;
+  color: #6b7280;
+  text-transform: uppercase;
+  letter-spacing: 0.3vmin;
+}
+
+.pairing-code {
+  font-size: 12vmin;
+  font-weight: 800;
+  letter-spacing: 1.4vmin;
+  font-variant-numeric: tabular-nums;
+}
+
+.pairing-help {
+  font-size: 2.2vmin;
+  color: #6b7280;
+}
+
+.screen-locked {
+  position: relative;
+  overflow: hidden;
+  color: #1d1d1f;
+  background:
+    radial-gradient(60vmin 50vmin at 18% 22%, rgba(0, 122, 255, 0.14), transparent 70%),
+    radial-gradient(55vmin 45vmin at 84% 78%, rgba(175, 82, 222, 0.1), transparent 70%),
+    linear-gradient(180deg, #fbfbfd 0%, #eef0f6 100%);
+}
+
+.stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.6vmin;
+  transition: transform 4s ease-in-out;
+}
+
+.lock-icon {
+  width: 7vmin;
+  height: 8.2vmin;
+  color: #007aff;
+}
+
+.clock-big {
+  font-size: 25vmin;
+  font-weight: 200;
+  line-height: 1;
+  letter-spacing: -1vmin;
+  font-variant-numeric: tabular-nums;
+  color: #1d1d1f;
+}
+
+.date {
+  font-size: 3.4vmin;
+  font-weight: 500;
+  color: #6e6e73;
+  text-transform: capitalize;
+}
+
+.chip {
+  display: flex;
+  align-items: center;
+  gap: 1.4vmin;
+  margin-top: 3vmin;
+  padding: 1.5vmin 3.4vmin;
+  border: 0.1vmin solid rgba(255, 255, 255, 0.7);
+  border-radius: 99vmin;
+  background: rgba(255, 255, 255, 0.72);
+  -webkit-backdrop-filter: saturate(180%) blur(3vmin);
+  backdrop-filter: saturate(180%) blur(3vmin);
+  box-shadow: 0 0.4vmin 1.2vmin rgba(0, 0, 0, 0.05), 0 2vmin 5vmin rgba(0, 0, 0, 0.08);
+  font-size: 3vmin;
+}
+
+.chip-name {
+  font-weight: 600;
+  color: #1d1d1f;
+}
+
+.chip-state {
+  font-size: 2.2vmin;
+  font-weight: 600;
+  color: #6e6e73;
+}
+
+.dot {
+  width: 1.5vmin;
+  height: 1.5vmin;
+  border-radius: 50%;
+  background: #94a3b8;
+}
+
+.chip-online .dot {
+  background: #34c759;
+  box-shadow: 0 0 1.4vmin rgba(52, 199, 89, 0.55);
+}
+
+.chip-online .chip-state {
+  color: #12803a;
+}
+
+.hint {
+  position: absolute;
+  bottom: 4vmin;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 2.2vmin;
+  color: #86868b;
+}
+
+.notice {
+  position: absolute;
+  top: 4vmin;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1.6vmin 3.4vmin;
+  border-radius: 99vmin;
+  font-size: 2.6vmin;
+  font-weight: 700;
+  opacity: 0;
+  transition: opacity 0.4s;
+  white-space: nowrap;
+}
+
+.notice-visible {
+  opacity: 1;
+}
+
+.notice-danger {
+  background: rgba(255, 59, 48, 0.12);
+  color: #d70015;
+}
+
+.notice-warning {
+  background: rgba(255, 159, 10, 0.16);
+  color: #b25e00;
+}

@@ -1,0 +1,20 @@
+export const tr = {
+  pairingTitle: 'Bu tahta henüz sisteme eklenmedi',
+  pairingSteps: [
+    'Yönetici uygulamasını açın.',
+    '“Tahtalar” bölümünde “Tahta Ekle” düğmesine basın.',
+    'Bu ekrandaki QR kodu okutun ya da kodu elle girin.',
+  ],
+  codeLabel: 'Eşleşme kodu',
+  pairingRenew: 'Kod 10 dakika geçerlidir ve süresi dolunca kendiliğinden yenilenir.',
+  waitingCode: '------',
+  connecting: 'Sunucuya bağlanılıyor...',
+  usbDenied: 'Flash bellek anahtarı kabul edilmedi',
+  usbBlocked: 'Çok fazla hatalı deneme, lütfen bekleyin',
+  online: 'Bağlı',
+  offline: 'Çevrimdışı',
+  qrAlt: 'Eşleşme QR kodu',
+  qrPrefix: 'tahtakilit:',
+  lockedHint: 'Açmak için öğretmen uygulamasını ya da flash anahtarınızı kullanın',
+  unnamedClass: 'Tahta',
+};

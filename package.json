@@ -1,0 +1,29 @@
+{
+  "name": "tahta-kilit",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "apps/api",
+    "apps/admin",
+    "apps/teacher",
+    "apps/board/ui",
+    "apps/usb-writer",
+    "packages/*"
+  ],
+  "scripts": {
+    "start": "npm start -w @tahta/api",
+    "check": "node tools/no-comments-check.js",
+    "test": "node tools/no-comments-check.js && npm test -w @tahta/api",
+    "build:web": "npm run build -w @tahta/admin -w @tahta/teacher -w @tahta/board-ui",
+    "writer": "node apps/usb-writer/writer.js",
+    "demo": "npm run build:web && node tools/demo/index.js"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.12.4",
+    "vite": "^8.3.5"
+  }
+}

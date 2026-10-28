@@ -1,0 +1,100 @@
+import { createServer } from 'node:http';
+import { ApiError, errorBody, parseJson, readBody, sendJson } from './http.js';
+import { openDatabase } from './db/index.js';
+import { ensureSeed } from './seed.js';
+import { createRouter } from './router.js';
+import { authenticate } from './authenticate.js';
+import { configFromEnv, originAllowed } from './config.js';
+import * as pairing from './routes/pairing.js';
+import * as board from './routes/board.js';
+import * as auth from './routes/auth.js';
+import * as teacher from './routes/teacher.js';
+import * as adminTeachers from './routes/admin-teachers.js';
+import * as adminBoards from './routes/admin-boards.js';
+import * as adminUsbKeys from './routes/admin-usb-keys.js';
+import * as adminSettings from './routes/admin-settings.js';
+import * as adminOverview from './routes/admin-overview.js';
+import * as health from './routes/health.js';
+
+const ROUTE_MODULES = [health, pairing, board, auth, teacher, adminTeachers, adminBoards, adminUsbKeys, adminSettings, adminOverview];
+const PLATFORM_PREFIX = /^\/api(?=\/v1\/)/;
+
+function buildContext(request, url, rawBody, state) {
+  return {
+    db: state.db,
+    school: state.school,
+    now: state.now,
+    method: request.method,
+    path: url.pathname,
+    query: url.searchParams,
+    headers: request.headers,
+    ip: request.headers['x-forwarded-for']?.split(',')[0].trim() || request.socket.remoteAddress || 'unknown',
+    rawBody,
+    body: {},
+    params: {},
+    user: null,
+    board: null,
+  };
+}
+
+async function handleApi(request, response, url, state) {
+  const found = state.router.match(request.method, url.pathname);
+  if (!found) throw new ApiError(404, 'not_found');
+  const rawBody = await readBody(request);
+  const ctx = buildContext(request, url, rawBody, state);
+  ctx.params = found.params;
+  await authenticate(ctx, found.route.options.auth);
+  ctx.body = parseJson(rawBody);
+  sendJson(response, 200, await found.route.handler(ctx));
+}
+
+function applyCors(request, response, state) {
+  const origin = request.headers.origin;
+  if (!origin || !originAllowed(origin, state.corsOrigins)) return;
+  response.setHeader('access-control-allow-origin', origin);
+  response.setHeader('vary', 'Origin');
+  response.setHeader('access-control-allow-headers', 'authorization, content-type');
+  response.setHeader('access-control-allow-methods', 'GET, POST, PATCH, DELETE, OPTIONS');
+  response.setHeader('access-control-max-age', '600');
+}
+
+async function handleRequest(request, response, state) {
+  const url = new URL(request.url, 'http://localhost');
+  url.pathname = url.pathname.replace(PLATFORM_PREFIX, '');
+  applyCors(request, response, state);
+  if (request.method === 'OPTIONS') {
+    response.writeHead(204);
+    return response.end();
+  }
+  if (!url.pathname.startsWith('/v1/')) throw new ApiError(404, 'not_found');
+  return handleApi(request, response, url, state);
+}
+
+function failure(response, error) {
+  const known = error instanceof ApiError;
+  if (!known) console.error(error);
+  const apiError = known ? error : new ApiError(500, 'server_error');
+  if (response.headersSent) return response.end();
+  return sendJson(response, apiError.status, errorBody(apiError));
+}
+
+export async function createApp(options = {}) {
+  const config = { ...configFromEnv({}), ...options };
+  const now = options.now || Date.now;
+  const db = options.db || (await openDatabase(config));
+  const seed = await ensureSeed(db, config);
+  const router = createRouter();
+  for (const module of ROUTE_MODULES) module.register(router);
+  const state = { db, now, router, school: seed.school, corsOrigins: config.corsOrigins };
+  const handler = (request, response) => handleRequest(request, response, state).catch((error) => failure(response, error));
+  const server = createServer(handler);
+  return {
+    server,
+    handler,
+    db,
+    seed,
+    close() {
+      return new Promise((done) => server.close(() => db.close().then(done)));
+    },
+  };
+}

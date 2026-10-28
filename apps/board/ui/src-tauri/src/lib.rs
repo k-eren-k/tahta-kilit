@@ -1,0 +1,40 @@
+mod guard;
+mod source;
+
+use serde_json::{json, Value};
+use std::sync::Mutex;
+use tauri::{AppHandle, Emitter, Manager};
+
+pub struct Shared {
+    view: Mutex<Value>,
+}
+
+pub fn locked_offline() -> Value {
+    json!({ "screen": "locked", "code": null, "className": "", "online": false, "notice": null, "unlockedUntil": null })
+}
+
+#[tauri::command]
+fn current_view(state: tauri::State<Shared>) -> Value {
+    state.view.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).clone()
+}
+
+pub fn publish(app: &AppHandle, view: Value) {
+    let shared = app.state::<Shared>();
+    *shared.view.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = view.clone();
+    guard::apply(app, &view);
+    let _ = app.emit("view", view);
+}
+
+pub fn run() {
+    tauri::Builder::default()
+        .manage(Shared { view: Mutex::new(locked_offline()) })
+        .invoke_handler(tauri::generate_handler![current_view])
+        .setup(|app| {
+            guard::prepare(app.handle());
+            source::start(app.handle().clone());
+            Ok(())
+        })
+        .on_window_event(guard::on_event)
+        .run(tauri::generate_context!())
+        .expect("uygulama başlatılamadı");
+}

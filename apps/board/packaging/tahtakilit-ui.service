@@ -1,0 +1,16 @@
+[Unit]
+Description=Tahta Kilit ekranı
+After=display-manager.service tahtakilit-daemon.service
+Wants=tahtakilit-daemon.service
+
+[Service]
+Type=simple
+User=tahtakilit
+Environment=DISPLAY=:0
+EnvironmentFile=/etc/tahtakilit/daemon.env
+ExecStart=/usr/bin/tahta-kilit-board
+Restart=always
+RestartSec=0.3
+
+[Install]
+WantedBy=graphical.target

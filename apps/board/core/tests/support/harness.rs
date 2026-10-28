@@ -1,0 +1,55 @@
+use std::collections::HashMap;
+use std::path::Path;
+use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::{Arc, Mutex};
+use tahta_board_core::clock::NowFn;
+use tahta_board_core::usb_drives::{UsbDrive, UsbProvider};
+use tahta_board_core::{Daemon, DaemonOptions};
+
+#[derive(Clone, Default)]
+pub struct FakeUsb {
+    pub drives: Arc<Mutex<Vec<UsbDrive>>>,
+    pub files: Arc<Mutex<HashMap<String, String>>>,
+}
+
+impl FakeUsb {
+    pub fn insert(&self, serial: &str, mountpoint: &str, key_text: Option<&str>) {
+        self.drives.lock().unwrap().push(UsbDrive { serial: serial.into(), mountpoints: vec![mountpoint.into()] });
+        if let Some(text) = key_text {
+            self.files.lock().unwrap().insert(mountpoint.into(), text.into());
+        }
+    }
+
+    pub fn eject_all(&self) {
+        self.drives.lock().unwrap().clear();
+        self.files.lock().unwrap().clear();
+    }
+}
+
+struct Provider(FakeUsb);
+
+impl UsbProvider for Provider {
+    fn list(&self) -> Vec<UsbDrive> {
+        self.0.drives.lock().unwrap().clone()
+    }
+}
+
+pub struct Rig {
+    pub daemon: Arc<Daemon>,
+    pub usb: FakeUsb,
+    pub skew_ms: Arc<AtomicI64>,
+}
+
+pub fn build_rig(api_url: &str, directory: &Path) -> Rig {
+    let usb = FakeUsb::default();
+    let skew_ms = Arc::new(AtomicI64::new(0));
+    let skew = Arc::clone(&skew_ms);
+    let real: NowFn = tahta_board_core::clock::wall_clock();
+    let mut options = DaemonOptions::new(api_url, directory.to_path_buf());
+    options.system_now = Arc::new(move || real() + skew.load(Ordering::SeqCst));
+    options.hostname = "test-tahta".into();
+    options.usb_provider = Box::new(Provider(usb.clone()));
+    let files = Arc::clone(&usb.files);
+    options.read_key_file = Box::new(move |mountpoint| files.lock().unwrap().get(mountpoint).cloned());
+    Rig { daemon: Arc::new(Daemon::new(options)), usb, skew_ms }
+}

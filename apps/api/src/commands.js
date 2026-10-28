@@ -1,0 +1,67 @@
+import { randomUUID } from 'node:crypto';
+import { encodeToken } from '@tahta/protocol/token.js';
+import { activeSigningKey } from './seed.js';
+
+export const COMMAND_LIFETIME_SECONDS = 120;
+export const OFFLINE_AFTER_MS = 150_000;
+const COMMAND_RETENTION_MS = 60 * 60 * 1000;
+
+export function boardStatus(board, nowMs) {
+  if (!board.lastSeenAt || nowMs - board.lastSeenAt > OFFLINE_AFTER_MS) return 'offline';
+  return board.state === 'unlocked' ? 'unlocked' : 'locked';
+}
+
+export function describeBoard(board, nowMs) {
+  return {
+    id: board.id,
+    className: board.className,
+    status: boardStatus(board, nowMs),
+    lastSeenAt: board.lastSeenAt,
+    unlockedUntil: boardStatus(board, nowMs) === 'unlocked' ? board.unlockedUntil || null : null,
+    createdAt: board.createdAt,
+  };
+}
+
+function buildPayload({ type, board, subject, minutes, key, nowMs }) {
+  const issuedAt = Math.floor(nowMs / 1000);
+  const payload = {
+    v: 1,
+    typ: type,
+    jti: randomUUID(),
+    skid: key.skid,
+    bid: board.id,
+    sub: subject,
+    src: 'phone',
+    iat: issuedAt,
+    exp: issuedAt + COMMAND_LIFETIME_SECONDS,
+  };
+  if (type === 'unlock') payload.dur = minutes;
+  return payload;
+}
+
+export async function queueCommand({ db, now, school }, { board, type, minutes, subject, createdBy }) {
+  const key = activeSigningKey(school);
+  const nowMs = now();
+  const token = encodeToken(buildPayload({ type, board, subject, minutes, key, nowMs }), key.privateKey);
+  await db.commands.delete({ $or: [{ createdAt: { $lt: nowMs - COMMAND_RETENTION_MS } }, { boardId: board.id, deliveredAt: null }] });
+  const command = {
+    id: randomUUID(),
+    boardId: board.id,
+    type,
+    token,
+    createdBy,
+    createdAt: nowMs,
+    deliveredAt: null,
+    ackedAt: null,
+    expireAt: new Date(nowMs + COMMAND_RETENTION_MS),
+  };
+  await db.commands.insert(command);
+  return command;
+}
+
+export async function takeNextCommand({ db, now }, boardId) {
+  const nowMs = now();
+  const filter = { boardId, deliveredAt: null, createdAt: { $gt: nowMs - COMMAND_LIFETIME_SECONDS * 1000 } };
+  const next = await db.commands.findOneAndUpdate(filter, { $set: { deliveredAt: nowMs } }, { sort: { createdAt: 1 } });
+  return next ? { id: next.id, type: next.type, token: next.token } : null;
+}

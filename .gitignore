@@ -1,0 +1,12 @@
+node_modules/
+data/
+data-board/
+*.log
+.env
+target/
+dist/
+gen/
+.kurulum.json
+.vercel/
+cikti/
+.vercel-deploy

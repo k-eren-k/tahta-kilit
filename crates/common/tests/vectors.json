@@ -1,0 +1,54 @@
+{
+  "school": {
+    "publicKey": "MCowBQYDK2VwAyEAd0Bs8uSZxcCNbzBN5vc4eClVwzUoVPlwAIH3Igd3qPs=",
+    "privateKey": "MC4CAQAwBQYDK2VwBCIEIFUjtAVsxPwGp65BGF075fzQ1I+xhTYZGCcLN3RTNUK7"
+  },
+  "board": {
+    "publicKey": "MCowBQYDK2VwAyEAiBsBYkmtZXGuPd2/0hsiOkslx1LRMzvNFhAKlCQEMLs=",
+    "privateKey": "MC4CAQAwBQYDK2VwBCIEIPMkjye5c12mmSRsNIvYbPotdRCclXXdN8UyZPaG6mnL"
+  },
+  "unlock": {
+    "payload": {
+      "v": 1,
+      "typ": "unlock",
+      "jti": "jti-unlock-1",
+      "skid": "sk1",
+      "bid": "board-1",
+      "sub": "teacher-1",
+      "src": "phone",
+      "iat": 1000,
+      "exp": 1120,
+      "dur": 45
+    },
+    "token": "eyJ2IjoxLCJ0eXAiOiJ1bmxvY2siLCJqdGkiOiJqdGktdW5sb2NrLTEiLCJza2lkIjoic2sxIiwiYmlkIjoiYm9hcmQtMSIsInN1YiI6InRlYWNoZXItMSIsInNyYyI6InBob25lIiwiaWF0IjoxMDAwLCJleHAiOjExMjAsImR1ciI6NDV9.8zBvceRB8LFz6kUPpgOmm_NwDFlfDoGIKN3Nafhhs4z901dT-Tlx9sXS7yDdVdBSV9pMC6iDeNl2x1cJwTXlAg"
+  },
+  "usb": {
+    "payload": {
+      "v": 1,
+      "typ": "usb",
+      "jti": "jti-usb-1",
+      "skid": "sk1",
+      "sub": "teacher-1",
+      "ser": "22ee4f2310c059140bc67606a4148b04137fba05a4860f546cf7e1e600f12b9b",
+      "iat": 1000,
+      "nbf": 1000,
+      "exp": 99999,
+      "dur": 480
+    },
+    "token": "eyJ2IjoxLCJ0eXAiOiJ1c2IiLCJqdGkiOiJqdGktdXNiLTEiLCJza2lkIjoic2sxIiwic3ViIjoidGVhY2hlci0xIiwic2VyIjoiMjJlZTRmMjMxMGMwNTkxNDBiYzY3NjA2YTQxNDhiMDQxMzdmYmEwNWE0ODYwZjU0NmNmN2UxZTYwMGYxMmI5YiIsImlhdCI6MTAwMCwibmJmIjoxMDAwLCJleHAiOjk5OTk5LCJkdXIiOjQ4MH0.4jxvzkvlNmmjp8tPN3Zt5HfdJw8OAc53xPaG5gBZhTewJxcWYBPWL5dhquu6_UmwfV5FMXww_XuS1IYZFagIBA",
+    "serial": "SERIAL-1"
+  },
+  "request": {
+    "method": "POST",
+    "path": "/v1/board/poll",
+    "timestamp": "1700000000",
+    "nonce": "fixed-nonce",
+    "body": "{\"state\":\"locked\",\"unlockedUntil\":null}",
+    "signingString": "POST\n/v1/board/poll\n1700000000\nfixed-nonce\n57519dfd09eeee13ac7d77e8d29e009772bbdacc0a53fb3ee5cd2d3912cf5ae2",
+    "signature": "Hvv-ecEkV-Dy2dvx2szbo2v_6DTSSxw3oUkmnj6NDsJ3R5RHaKHMcfN_09XqJxRDzM-BFnNLg-G2G58WqodsAA"
+  },
+  "sha256": {
+    "input": "merhaba",
+    "hex": "4c6bcdd55f3153e1939669ab1ec039e4059174dc25abdfcb2f58868849b4d61b"
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Tahta Kilit",
+  "version": "0.2.0",
+  "identifier": "com.tahtakilit.board",
+  "build": {
+    "frontendDist": "../dist",
+    "devUrl": "http://localhost:1423",
+    "beforeDevCommand": "npm run dev",
+    "beforeBuildCommand": "npm run build"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Tahta Kilit",
+        "fullscreen": true,
+        "alwaysOnTop": true,
+        "decorations": false,
+        "resizable": false,
+        "skipTaskbar": true,
+        "closable": false,
+        "minimizable": false,
+        "maximizable": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; img-src 'self' data:; style-src 'self' 'unsafe-inline'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["deb", "nsis"],
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
+    "category": "Utility",
+    "shortDescription": "Akıllı tahta kilit ekranı",
+    "linux": {
+      "deb": {
+        "depends": ["libwebkit2gtk-4.1-0", "libgtk-3-0"],
+        "files": {
+          "/usr/lib/tahtakilit/tahtakilit-daemon": "../../../../target/release/tahtakilit-daemon",
+          "/lib/systemd/system/tahtakilit-daemon.service": "../../packaging/tahtakilit-daemon.service",
+          "/lib/systemd/system/tahtakilit-ui.service": "../../packaging/tahtakilit-ui.service",
+          "/etc/lightdm/lightdm.conf.d/50-tahtakilit.conf": "../../packaging/50-tahtakilit.conf",
+          "/etc/X11/xorg.conf.d/10-tahtakilit.conf": "../../packaging/10-tahtakilit.conf",
+          "/usr/lib/tahtakilit/grant-display-access.sh": "../../packaging/grant-display-access.sh",
+          "/etc/tahtakilit/daemon.env": "../../packaging/daemon.env"
+        },
+        "preInstallScript": "../../packaging/preinst.sh",
+        "postInstallScript": "../../packaging/postinst.sh",
+        "preRemoveScript": "../../packaging/prerm.sh"
+      }
+    }
+  }
+}

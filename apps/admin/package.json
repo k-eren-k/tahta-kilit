@@ -1,0 +1,16 @@
+{
+  "name": "@tahta/admin",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@tahta/web-kit": "*",
+    "@tauri-apps/api": "^2.12.4",
+    "@tauri-apps/plugin-barcode-scanner": "^2.5.3"
+  }
+}

@@ -1,0 +1,12 @@
+[package]
+name = "tahta-kilit-daemon"
+version = "0.2.0"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "tahtakilit-daemon"
+path = "src/main.rs"
+
+[dependencies]
+tahta-board-core = { path = "../core" }

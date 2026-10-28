@@ -1,0 +1,206 @@
+use crate::api::BoardApi;
+use crate::clock::{wall_clock, Clock, NowFn};
+use crate::events::EventQueue;
+use crate::http::{Transport, UreqTransport};
+use crate::identity::IdentityStore;
+use crate::lock::lock_now;
+use crate::machine::{Event, State};
+use crate::pacing::next_delay_ms;
+use crate::pairing::pairing_step;
+use crate::poll::poll_step;
+use crate::runtime::{fresh_runtime, Core, KeyReader};
+use crate::schedule::should_auto_lock;
+use crate::usb::{default_read_key_file, usb_step};
+use crate::usb_drives::{default_provider, UsbProvider};
+use serde::Serialize;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::thread::{self, JoinHandle};
+use std::time::Duration;
+
+const LOCAL_TICK_MS: u64 = 1000;
+const SLICE_MS: u64 = 100;
+
+pub struct DaemonOptions {
+    pub api_url: String,
+    pub data_dir: PathBuf,
+    pub transport: Arc<dyn Transport>,
+    pub system_now: NowFn,
+    pub hostname: String,
+    pub usb_provider: Box<dyn UsbProvider>,
+    pub read_key_file: KeyReader,
+}
+
+impl DaemonOptions {
+    pub fn new(api_url: &str, data_dir: PathBuf) -> Self {
+        Self {
+            api_url: api_url.to_string(),
+            data_dir,
+            transport: Arc::new(UreqTransport::new()),
+            system_now: wall_clock(),
+            hostname: system_hostname(),
+            usb_provider: default_provider(),
+            read_key_file: Box::new(|mountpoint| default_read_key_file(mountpoint)),
+        }
+    }
+}
+
+fn system_hostname() -> String {
+    let from_env = std::env::var("HOSTNAME").or_else(|_| std::env::var("COMPUTERNAME")).unwrap_or_default();
+    if !from_env.trim().is_empty() {
+        return from_env.trim().to_string();
+    }
+    let from_file = std::fs::read_to_string("/etc/hostname").unwrap_or_default();
+    if from_file.trim().is_empty() { "tahta".to_string() } else { from_file.trim().to_string() }
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct View {
+    pub screen: String,
+    pub code: Option<String>,
+    pub class_name: String,
+    pub online: bool,
+    pub notice: Option<String>,
+    pub unlocked_until: Option<i64>,
+}
+
+pub struct Daemon {
+    core: Arc<Core>,
+    running: Arc<AtomicBool>,
+    handles: Mutex<Vec<JoinHandle<()>>>,
+}
+
+impl Daemon {
+    pub fn new(options: DaemonOptions) -> Self {
+        let clock = Clock::new(options.data_dir.join("clock.json"), options.system_now);
+        let identity_store = IdentityStore::new(&options.data_dir);
+        let revoked = identity_store.load_revoked();
+        let core = Core {
+            rt: Mutex::new(fresh_runtime(revoked)),
+            api: BoardApi::new(&options.api_url, options.transport, clock.clone()),
+            clock,
+            identity_store,
+            events: EventQueue::new(&options.data_dir),
+            hostname: options.hostname,
+            usb_provider: options.usb_provider,
+            read_key: options.read_key_file,
+        };
+        Self { core: Arc::new(core), running: Arc::new(AtomicBool::new(false)), handles: Mutex::new(Vec::new()) }
+    }
+
+    pub fn state(&self) -> State {
+        self.core.runtime().state
+    }
+
+    pub fn view(&self) -> View {
+        let rt = self.core.runtime();
+        let screen = match rt.state {
+            State::Unlocked => "unlocked",
+            State::Pairing => "pairing",
+            _ => "locked",
+        };
+        View {
+            screen: screen.into(),
+            code: rt.pairing.as_ref().map(|pairing| pairing.code.clone()),
+            class_name: rt.identity.as_ref().map(|identity| identity.class_name.clone()).unwrap_or_default(),
+            online: rt.online,
+            notice: rt.notice.as_ref().map(|notice| notice.kind.to_string()),
+            unlocked_until: (rt.state == State::Unlocked).then_some(rt.unlocked_until),
+        }
+    }
+
+    pub fn boot_step(&self) {
+        let mut rt = self.core.runtime();
+        rt.identity = self.core.identity_store.load();
+        let paired = rt.identity.as_ref().is_some_and(|identity| identity.is_paired());
+        rt.dispatch(if paired { Event::IdentityPresent } else { Event::IdentityMissing });
+    }
+
+    pub fn network_step(&self) {
+        let state = self.core.runtime().state;
+        let outcome = match state {
+            State::Boot => {
+                self.boot_step();
+                Ok(())
+            }
+            State::Pairing => pairing_step(&self.core),
+            _ => poll_step(&self.core),
+        };
+        if outcome.is_err() {
+            let mut rt = self.core.runtime();
+            rt.online = false;
+            rt.failures += 1;
+        }
+    }
+
+    pub fn local_step(&self) {
+        usb_step(&self.core);
+        self.expiry_step();
+    }
+
+    fn expiry_step(&self) {
+        let core = &self.core;
+        core.clock.touch();
+        let now = core.clock.now();
+        let trusted = core.clock.trusted();
+        let mut rt = core.runtime();
+        if rt.notice.as_ref().is_some_and(|notice| now >= notice.until) {
+            rt.notice = None;
+        }
+        if rt.state != State::Unlocked {
+            return;
+        }
+        let config = rt.identity.as_ref().and_then(|identity| identity.config.clone());
+        if now >= rt.unlocked_until || !trusted || should_auto_lock(config.as_ref(), rt.unlocked_at, now) {
+            lock_now(&mut rt);
+        }
+    }
+
+    fn delay(&self) -> u64 {
+        let rt = self.core.runtime();
+        let config = rt.identity.as_ref().and_then(|identity| identity.config.clone());
+        next_delay_ms(rt.state, rt.failures, config.as_ref(), self.core.clock.now())
+    }
+}
+
+fn sleep_while_running(running: &AtomicBool, total_ms: u64) {
+    let mut waited = 0;
+    while waited < total_ms && running.load(Ordering::SeqCst) {
+        thread::sleep(Duration::from_millis(SLICE_MS));
+        waited += SLICE_MS;
+    }
+}
+
+impl Daemon {
+    pub fn start(self: &Arc<Self>) {
+        self.running.store(true, Ordering::SeqCst);
+        self.boot_step();
+        let local = Arc::clone(self);
+        let network = Arc::clone(self);
+        let mut handles = self.handles.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        handles.push(thread::spawn(move || {
+            while local.running.load(Ordering::SeqCst) {
+                local.local_step();
+                sleep_while_running(&local.running, LOCAL_TICK_MS);
+            }
+        }));
+        handles.push(thread::spawn(move || {
+            while network.running.load(Ordering::SeqCst) {
+                let before = network.state();
+                network.network_step();
+                let delay = if network.state() == before { network.delay() } else { 0 };
+                sleep_while_running(&network.running, delay);
+            }
+        }));
+    }
+
+    pub fn stop(&self) {
+        self.running.store(false, Ordering::SeqCst);
+        let handles: Vec<_> = self.handles.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).drain(..).collect();
+        for handle in handles {
+            let _ = handle.join();
+        }
+    }
+}
