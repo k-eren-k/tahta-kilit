@@ -31,7 +31,7 @@ Bitince **cikti** klasörü açılır:
 - `tahta-kilit-admin.apk`: müdür telefonuna
 - Tahta için bir `.exe` (Windows) ve bir `.deb` (Pardus)
 
-Yönetici girişi: kullanıcı `mudur`, parola `.kurulum.json` dosyasındaki `adminPass`. Bu dosyayı kimseyle paylaşmayın.
+Yönetici girişi: kullanıcı `mudur`, parola şu dosyadaki `adminPass` değeri: `C:\Users\KULLANICI_ADINIZ\.tahtakilit\kurulum.json`. Bu dosyayı kimseyle paylaşmayın.
 
 ## Telefon APK dosyalarını bilgisayarda derlemek
 APK için Android SDK ve NDK gerekir; bu yüzden APK `yayinla.bat` ile GitHub üzerinde derlenir. Windows tahta exe dosyasını ise `derle.bat` ile kendi bilgisayarınızda derleyebilirsiniz (cikti-pc klasörü).
@@ -49,3 +49,20 @@ APK dosyasını telefona gönderin (kablo, Drive veya e-posta). Açınca "bilinm
 
 - Pencerede kırmızı **HATA** yazarsa o satırları (parolalar hariç) bana gönderin.
 - Kurulumu tekrar çalıştırmak güvenlidir; ayarlar `.kurulum.json` içinde saklanır, tekrar sorulmaz.
+
+## Tahta kilidinin korumaları
+
+- **Pardus:** Ctrl+Alt+F1-F6 (konsol), Ctrl+Alt+Backspace, Ctrl+Alt+Del, SysRq tuşları, uyku ve kapak kapatma kapalıdır. Ekran servisi kapanırsa 0,3 saniyede yeniden başlar.
+- **Windows:** Kilitliyken klavye tamamen kapalıdır (Win tuşu, Alt+Tab, Alt+F4 dahil). Görev Yöneticisi, Kayıt Defteri, oturumu kilitleme/kapatma ve parola değiştirme engellenir. Uygulama her açılışta kendiliğinden başlar.
+- **Her ikisi:** Pencere tam ekran ve her zaman en üsttedir, her 0,4 saniyede zorla geri getirilir. Sağ tık, kaydırma, dokunma hareketleri ve kısayol tuşları kapalıdır.
+- **Kurtarma yolu (yönetici):** Yönetici uygulamasında tahtayı silerseniz tahta eşleşme ekranına döner ve kilitler (klavye, Görev Yöneticisi vb.) tamamen kalkar.
+- **Fiziksel erişim:** Güç düğmesi, USB'den açılış, BIOS ve Windows Güvenli Mod yazılımla engellenemez. BIOS/GRUB'a parola koyup USB'den açılışı kapatın, tahtaya kilitli bilgisayar kasası kullanın.
+
+## Güncelleme (sonraki sürümler)
+
+İlk kurulumdan sonra yeni zip geldiğinde kurulumu baştan yapmayın:
+1. Yeni zip'i herhangi bir klasöre açın (eski klasörü silmenize gerek yok).
+2. **guncelle.bat** dosyasına çift tıklayın.
+3. Mevcut Vercel projeniz güncellenir, aynı GitHub deposuna yüklenir ve yeni APK/exe derlenip `cikti` klasörüne iner.
+
+Atlas adresi, parolalar ve sunucu adresi korunur; tekrar sorulmaz. Bunun için ilk kurulumun (`kur.bat`) başarıyla bitmiş olması gerekir. Bilgiler `C:\Users\KULLANICI_ADINIZ\.tahtakilit` klasöründe saklanır.

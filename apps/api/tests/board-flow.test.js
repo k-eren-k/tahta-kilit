@@ -57,6 +57,18 @@ describe('tahta yaşam döngüsü', () => {
     assert.equal((await admin.post('/v1/admin/boards/pair', { code, className: '6-B' })).status, 400);
   });
 
+  it('uzun bekleyen sorgu komut gelince hemen döner', async () => {
+    const daemon = createTestDaemon({ url: server.url, clock, directory: temporaryDirectory(), waitMs: 6000 });
+    const board = await pairDaemon({ daemon, admin, className: '7-Z' });
+    const started = Date.now();
+    const waiting = daemon.networkStep();
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    assert.equal((await teacher.post(`/v1/teacher/boards/${board.id}/unlock`, { minutes: 5 })).status, 200);
+    await waiting;
+    assert.ok(Date.now() - started < 3000, 'komut beklemeden gelmeli');
+    assert.equal(daemon.view().screen, 'unlocked');
+  });
+
   it('öğretmen açar, süre bitince kendiliğinden kilitlenir', async () => {
     const daemon = createTestDaemon({ url: server.url, clock, directory: temporaryDirectory() });
     const board = await pairDaemon({ daemon, admin, className: '7-A' });

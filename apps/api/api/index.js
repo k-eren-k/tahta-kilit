@@ -49205,9 +49205,9 @@ async function queueCommand({ db, now, school }, { board, type, minutes, subject
   const key = activeSigningKey(school);
   const nowMs = now();
   const token = encodeToken(buildPayload({ type, board, subject, minutes, key, nowMs }), key.privateKey);
-  await db.commands.delete({ $or: [{ createdAt: { $lt: nowMs - COMMAND_RETENTION_MS } }, { boardId: board.id, deliveredAt: null }] });
+  const id = randomUUID3();
   const command = {
-    id: randomUUID3(),
+    id,
     boardId: board.id,
     type,
     token,
@@ -49217,7 +49217,10 @@ async function queueCommand({ db, now, school }, { board, type, minutes, subject
     ackedAt: null,
     expireAt: new Date(nowMs + COMMAND_RETENTION_MS)
   };
-  await db.commands.insert(command);
+  await Promise.all([
+    db.commands.delete({ id: { $ne: id }, $or: [{ createdAt: { $lt: nowMs - COMMAND_RETENTION_MS } }, { boardId: board.id, deliveredAt: null }] }),
+    db.commands.insert(command)
+  ]);
   return command;
 }
 async function takeNextCommand({ db, now }, boardId) {
@@ -49244,6 +49247,8 @@ async function writeAudit(db, nowMs, { actor, action, boardId = null, method = n
 
 // src/routes/board.js
 var MAX_EVENTS = 100;
+var MAX_WAIT_MS = 8e3;
+var CHECK_EVERY_MS = 200;
 var MAX_UNLOCK_REPORT_MS = 24 * 60 * 60 * 1e3;
 async function revokedList(ctx) {
   const keys = await ctx.db.usbKeys.find({ revokedAt: { $ne: null }, validUntil: { $gt: ctx.now() } });
@@ -49254,13 +49259,26 @@ function reportedExpiry(ctx) {
   const nowMs = ctx.now();
   return Number.isFinite(value) && value > nowMs && value < nowMs + MAX_UNLOCK_REPORT_MS ? value : null;
 }
+function requestedWait(ctx) {
+  const value = Number(ctx.body.waitMs);
+  return Number.isFinite(value) && value > 0 ? Math.min(value, MAX_WAIT_MS) : 0;
+}
+async function waitForCommand(ctx, waitMs) {
+  const deadline = Date.now() + waitMs;
+  for (; ; ) {
+    const command = await takeNextCommand(ctx, ctx.board.id);
+    if (command || Date.now() + CHECK_EVERY_MS >= deadline) return command;
+    await new Promise((resolve2) => setTimeout(resolve2, CHECK_EVERY_MS));
+  }
+}
 async function poll(ctx) {
   const reported = ctx.body.state === "unlocked" ? "unlocked" : "locked";
   const unlockedUntil = reported === "unlocked" ? reportedExpiry(ctx) : null;
   await ctx.db.boards.update({ id: ctx.board.id }, { $set: { lastSeenAt: ctx.now(), state: reported, unlockedUntil } });
+  const command = await waitForCommand(ctx, requestedWait(ctx));
   return {
     serverTime: ctx.now(),
-    command: await takeNextCommand(ctx, ctx.board.id),
+    command,
     revokedJtis: await revokedList(ctx),
     config: await boardConfig(ctx, ctx.board)
   };
@@ -49428,28 +49446,33 @@ async function visibleBoards(ctx) {
 }
 async function listBoards(ctx) {
   const nowMs = ctx.now();
-  const boards = (await visibleBoards(ctx)).map((board) => describeBoard(board, nowMs));
-  const { defaultUnlockMinutes, maxUnlockMinutes } = await loadSettings(ctx.db, ctx.school.id);
+  const [found, settings] = await Promise.all([visibleBoards(ctx), loadSettings(ctx.db, ctx.school.id)]);
+  const boards = found.map((board) => describeBoard(board, nowMs));
+  const { defaultUnlockMinutes, maxUnlockMinutes } = settings;
   return { boards, defaultUnlockMinutes, maxUnlockMinutes, serverTime: nowMs };
 }
 async function findBoard(ctx) {
-  const board = (await visibleBoards(ctx)).find((entry) => entry.id === ctx.params.id);
+  const allowed = ctx.user.record.allowedBoardIds;
+  const restricted = Array.isArray(allowed) && allowed.length > 0;
+  if (restricted && !allowed.includes(ctx.params.id)) throw new ApiError(404, "not_found");
+  const board = await ctx.db.boards.findOne({ id: ctx.params.id });
   if (!board) throw new ApiError(404, "not_found");
   return board;
 }
 async function issue(ctx, type) {
-  const board = await findBoard(ctx);
+  const [board, settings] = await Promise.all([findBoard(ctx), loadSettings(ctx.db, ctx.school.id)]);
   if (describeBoard(board, ctx.now()).status === "offline") throw new ApiError(409, "board_offline");
-  const settings = await loadSettings(ctx.db, ctx.school.id);
   const minutes = type === "unlock" ? integer(ctx.body.minutes, { min: 1, max: settings.maxUnlockMinutes, fallback: settings.defaultUnlockMinutes }) : void 0;
-  const command = await queueCommand(ctx, { board, type, minutes, subject: ctx.user.record.id, createdBy: `teacher:${ctx.user.record.id}` });
-  await writeAudit(ctx.db, ctx.now(), {
-    actor: `teacher:${ctx.user.record.id}`,
-    action: `${type}_requested`,
-    boardId: board.id,
-    method: "phone",
-    meta: { minutes: minutes ?? null }
-  });
+  const [command] = await Promise.all([
+    queueCommand(ctx, { board, type, minutes, subject: ctx.user.record.id, createdBy: `teacher:${ctx.user.record.id}` }),
+    writeAudit(ctx.db, ctx.now(), {
+      actor: `teacher:${ctx.user.record.id}`,
+      action: `${type}_requested`,
+      boardId: board.id,
+      method: "phone",
+      meta: { minutes: minutes ?? null }
+    })
+  ]);
   return { commandId: command.id };
 }
 function register4(router) {

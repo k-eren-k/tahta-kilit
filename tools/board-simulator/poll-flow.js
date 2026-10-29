@@ -27,7 +27,7 @@ function forgetIdentity(rt) {
 
 export async function pollStep(rt) {
   try {
-    const response = await rt.api.poll(rt.state, rt.unlockedUntil);
+    const response = await rt.api.poll(rt.state, rt.unlockedUntil, rt.waitMs);
     absorb(rt, response);
     rt.online = true;
     rt.failures = 0;

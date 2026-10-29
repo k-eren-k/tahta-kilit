@@ -1,5 +1,5 @@
 import '@tahta/web-kit/style.css';
-import { createClient } from '@tahta/web-kit/api.js';
+import { createClient, warmServer } from '@tahta/web-kit/api.js';
 import { renderChangePassword, renderLogin, renderServerSetup } from '@tahta/web-kit/auth-views.js';
 import { needsServerSetup } from '@tahta/web-kit/server.js';
 import { watchConnectivity } from '@tahta/web-kit/dom.js';
@@ -17,4 +17,5 @@ function start() {
 }
 
 watchConnectivity();
+warmServer();
 start();

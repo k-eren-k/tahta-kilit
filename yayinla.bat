@@ -17,6 +17,7 @@ if errorlevel 1 gh auth login --web --git-protocol https
 
 echo * text=auto eol=lf> .gitattributes
 if not exist .git git init -b main
+call :attach
 git add .
 git commit -m "guncelleme"
 
@@ -30,6 +31,9 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+
+if not exist "%USERPROFILE%\.tahtakilit" mkdir "%USERPROFILE%\.tahtakilit"
+git remote get-url origin > "%USERPROFILE%\.tahtakilit\repo.txt"
 
 echo Derleme baslatiliyor, birkac saniye bekleyin...
 timeout /t 15 /nobreak >nul
@@ -51,3 +55,17 @@ echo.
 echo Bitti. APK ve exe dosyalari cikti klasorunde.
 start "" cikti
 pause
+exit /b 0
+
+:attach
+git remote | findstr /r "." >nul
+if not errorlevel 1 exit /b 0
+set "REPO_URL="
+if exist "%USERPROFILE%\.tahtakilit\repo.txt" set /p REPO_URL=<"%USERPROFILE%\.tahtakilit\repo.txt"
+if "%REPO_URL%"=="" for /f "delims=" %%u in ('gh repo view tahta-kilit --json url --jq .url 2^>nul') do set "REPO_URL=%%u"
+if "%REPO_URL%"=="" exit /b 0
+git remote add origin %REPO_URL%
+git fetch origin main
+git update-ref refs/heads/main FETCH_HEAD
+git reset -q
+exit /b 0

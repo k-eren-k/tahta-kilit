@@ -4,11 +4,16 @@ import { ICON_URL } from './brand.js';
 import { checkServer, getServerUrl, hasBuiltInServer, isNativeApp, normalizeServerUrl, setServerUrl } from './server.js';
 
 export function renderLogin(root, { title, role, client, onDone }) {
-  const username = h('input', { type: 'text', autocomplete: 'username', autocapitalize: 'none', required: true });
-  const password = h('input', { type: 'password', autocomplete: 'current-password', required: true });
-  const submit = h('button', { type: 'submit', class: 'button button-primary action' }, T.login);
+  const username = h('input', { type: 'text', autocomplete: 'username', autocapitalize: 'none', required: true, placeholder: T.username, 'aria-label': T.username });
+  const password = h('input', { type: 'password', autocomplete: 'current-password', required: true, placeholder: T.password, 'aria-label': T.password });
+  const submit = h('button', { type: 'submit', class: 'button button-primary button-large action' }, T.login);
   const change = isNativeApp() && !hasBuiltInServer() ? h('button', { type: 'button', class: 'button pill-button', onClick: () => renderServerSetup(root, { client, onDone: () => renderLogin(root, { title, role, client, onDone }) }) }, `${T.serverCurrent(getServerUrl())} · ${T.serverChange}`) : null;
-  const form = h('form', { class: 'card stack', onSubmit: handleSubmit }, h('img', { class: 'brand-login', src: ICON_URL, alt: '' }), h('h1', {}, title), field(T.username, username), field(T.password, password), submit, change);
+  const form = h('form', { class: 'login', onSubmit: handleSubmit },
+    h('img', { class: 'brand-login', src: ICON_URL, alt: '' }),
+    h('div', { class: 'login-heading' }, h('h1', {}, T.appName), h('p', { class: 'muted' }, title)),
+    h('div', { class: 'group' }, username, password),
+    submit,
+    change);
 
   async function handleSubmit(event) {
     event.preventDefault();

@@ -8,6 +8,12 @@ export class ClientError extends Error {
   }
 }
 
+export function warmServer() {
+  const ping = () => fetch(`${getServerUrl()}/v1/health`, { cache: 'no-store' }).catch(() => null);
+  ping();
+  return setInterval(ping, 240_000);
+}
+
 export function createClient(storageKey) {
   let session = readSession();
   let refreshing = null;
@@ -60,6 +66,32 @@ export function createClient(storageKey) {
     return refreshing;
   }
 
+  const cachePrefix = `${storageKey}.cache.`;
+
+  function peek(path) {
+    try {
+      return JSON.parse(localStorage.getItem(cachePrefix + path));
+    } catch {
+      return null;
+    }
+  }
+
+  function remember(path, value) {
+    try {
+      localStorage.setItem(cachePrefix + path, JSON.stringify(value));
+    } catch {
+      return;
+    }
+  }
+
+  function forgetCache() {
+    try {
+      Object.keys(localStorage).filter((key) => key.startsWith(cachePrefix)).forEach((key) => localStorage.removeItem(key));
+    } catch {
+      return;
+    }
+  }
+
   async function call(method, path, body) {
     try {
       return await send(method, path, body, session && session.accessToken);
@@ -73,7 +105,12 @@ export function createClient(storageKey) {
 
   return {
     session: () => session,
-    get: (path) => call('GET', path),
+    peek,
+    async get(path) {
+      const value = await call('GET', path);
+      remember(path, value);
+      return value;
+    },
     post: (path, body = {}) => call('POST', path, body),
     patch: (path, body = {}) => call('PATCH', path, body),
     remove: (path) => call('DELETE', path),
@@ -88,6 +125,7 @@ export function createClient(storageKey) {
     async logout() {
       const refreshToken = session && session.refreshToken;
       setSession(null);
+      forgetCache();
       if (refreshToken) await send('POST', '/v1/auth/logout', { refreshToken }).catch(() => null);
     },
   };

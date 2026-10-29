@@ -7,7 +7,7 @@ function lockIcon() {
   const svg = svgElement('svg', { viewBox: '0 0 48 56', class: 'lock-icon', 'aria-hidden': 'true' });
   svg.append(
     svgElement('rect', { x: 6, y: 22, width: 36, height: 30, rx: 7, fill: 'currentColor' }),
-    svgElement('path', { d: 'M14 22v-6a10 10 0 0 1 20 0v6', fill: 'none', stroke: 'currentColor', 'stroke-width': 5, 'stroke-linecap': 'round' }),
+    svgElement('path', { class: 'shackle', d: 'M14 22v-6a10 10 0 0 1 20 0v6', fill: 'none', stroke: 'currentColor', 'stroke-width': 5, 'stroke-linecap': 'round' }),
     svgElement('circle', { cx: 24, cy: 37, r: 4, fill: '#f5f5f7' }),
   );
   return svg;
@@ -34,11 +34,10 @@ function buildNotice(kind) {
   return node;
 }
 
-function buildChip(view) {
-  const chip = element('div', view.online ? 'chip chip-online' : 'chip');
-  chip.append(element('span', 'dot'), element('span', 'chip-name', view.className || tr.unnamedClass));
-  chip.append(element('span', 'chip-state', view.online ? tr.online : tr.offline));
-  return chip;
+function buildStatus(view) {
+  const status = element('div', view.online ? 'status status-online' : 'status');
+  status.append(element('span', 'dot'), element('span', '', view.online ? tr.online : tr.offline));
+  return status;
 }
 
 export function renderLocked(root, view) {
@@ -46,8 +45,11 @@ export function renderLocked(root, view) {
   const clock = element('div', 'clock-big');
   const date = element('div', 'date');
   const stage = element('div', 'stage');
-  stage.append(lockIcon(), clock, date, buildChip(view));
-  root.replaceChildren(buildNotice(view.notice), stage, element('div', 'hint', tr.lockedHint));
+  const className = element('div', 'class-name', view.className || tr.unnamedClass);
+  const footer = element('div', 'footer');
+  footer.append(buildStatus(view), element('div', 'hint', tr.lockedHint));
+  stage.append(lockIcon(), clock, date, className);
+  root.replaceChildren(buildNotice(view.notice), stage, footer);
 
   function tick() {
     const now = new Date();
@@ -58,5 +60,5 @@ export function renderLocked(root, view) {
   }
 
   tick();
-  return { tick };
+  return { tick, open: () => root.classList.add('screen-opening') };
 }

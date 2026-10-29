@@ -30,6 +30,7 @@ pub struct DaemonOptions {
     pub hostname: String,
     pub usb_provider: Box<dyn UsbProvider>,
     pub read_key_file: KeyReader,
+    pub long_poll_ms: u64,
 }
 
 impl DaemonOptions {
@@ -42,6 +43,7 @@ impl DaemonOptions {
             hostname: system_hostname(),
             usb_provider: default_provider(),
             read_key_file: Box::new(|mountpoint| default_read_key_file(mountpoint)),
+            long_poll_ms: std::env::var("TAHTA_LONG_POLL_MS").ok().and_then(|value| value.parse().ok()).unwrap_or(8000),
         }
     }
 }
@@ -79,7 +81,7 @@ impl Daemon {
         let revoked = identity_store.load_revoked();
         let core = Core {
             rt: Mutex::new(fresh_runtime(revoked)),
-            api: BoardApi::new(&options.api_url, options.transport, clock.clone()),
+            api: BoardApi::new(&options.api_url, options.transport, clock.clone(), options.long_poll_ms),
             clock,
             identity_store,
             events: EventQueue::new(&options.data_dir),
@@ -161,7 +163,7 @@ impl Daemon {
     fn delay(&self) -> u64 {
         let rt = self.core.runtime();
         let config = rt.identity.as_ref().and_then(|identity| identity.config.clone());
-        next_delay_ms(rt.state, rt.failures, config.as_ref(), self.core.clock.now())
+        next_delay_ms(rt.state, rt.failures, config.as_ref(), self.core.clock.now(), self.core.api.wait_ms() > 0)
     }
 }
 

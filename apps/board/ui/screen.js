@@ -3,6 +3,7 @@ import { encodeQr, qrToSvg } from './qr.js';
 import { subscribe } from './transport.js';
 import { element } from './dom.js';
 import { renderLocked } from './locked.js';
+import { lockDownPage } from './hardening.js';
 
 const root = document.getElementById('screen');
 const CLOCK_MS = 5000;
@@ -47,6 +48,7 @@ function render(view) {
   if (key === lastKey) return;
   lastKey = key;
   if (view.screen === 'pairing') return renderPairing(view);
+  if (view.screen === 'unlocked' && lockedUi) return lockedUi.open();
   lockedUi = renderLocked(root, view);
 }
 
@@ -54,5 +56,6 @@ function tickClock() {
   if (lockedUi) lockedUi.tick();
 }
 
+lockDownPage();
 subscribe(render);
 setInterval(tickClock, CLOCK_MS);

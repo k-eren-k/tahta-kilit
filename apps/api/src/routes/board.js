@@ -5,6 +5,8 @@ import { boardConfig } from './pairing.js';
 import { text } from '../validate.js';
 
 const MAX_EVENTS = 100;
+const MAX_WAIT_MS = 8000;
+const CHECK_EVERY_MS = 200;
 const MAX_UNLOCK_REPORT_MS = 24 * 60 * 60 * 1000;
 
 async function revokedList(ctx) {
@@ -18,13 +20,28 @@ function reportedExpiry(ctx) {
   return Number.isFinite(value) && value > nowMs && value < nowMs + MAX_UNLOCK_REPORT_MS ? value : null;
 }
 
+function requestedWait(ctx) {
+  const value = Number(ctx.body.waitMs);
+  return Number.isFinite(value) && value > 0 ? Math.min(value, MAX_WAIT_MS) : 0;
+}
+
+async function waitForCommand(ctx, waitMs) {
+  const deadline = Date.now() + waitMs;
+  for (;;) {
+    const command = await takeNextCommand(ctx, ctx.board.id);
+    if (command || Date.now() + CHECK_EVERY_MS >= deadline) return command;
+    await new Promise((resolve) => setTimeout(resolve, CHECK_EVERY_MS));
+  }
+}
+
 async function poll(ctx) {
   const reported = ctx.body.state === 'unlocked' ? 'unlocked' : 'locked';
   const unlockedUntil = reported === 'unlocked' ? reportedExpiry(ctx) : null;
   await ctx.db.boards.update({ id: ctx.board.id }, { $set: { lastSeenAt: ctx.now(), state: reported, unlockedUntil } });
+  const command = await waitForCommand(ctx, requestedWait(ctx));
   return {
     serverTime: ctx.now(),
-    command: await takeNextCommand(ctx, ctx.board.id),
+    command,
     revokedJtis: await revokedList(ctx),
     config: await boardConfig(ctx, ctx.board),
   };

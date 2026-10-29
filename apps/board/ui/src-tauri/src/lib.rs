@@ -1,5 +1,7 @@
 mod guard;
 mod source;
+#[cfg(windows)]
+mod winlock;
 
 use serde_json::{json, Value};
 use std::sync::Mutex;
@@ -26,6 +28,10 @@ pub fn publish(app: &AppHandle, view: Value) {
 }
 
 pub fn run() {
+    #[cfg(windows)]
+    if !winlock::single_instance() {
+        return;
+    }
     tauri::Builder::default()
         .manage(Shared { view: Mutex::new(locked_offline()) })
         .invoke_handler(tauri::generate_handler![current_view])

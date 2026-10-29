@@ -5,7 +5,7 @@ import { createEventQueue } from './events.js';
 import { createIdentityStore } from './identity.js';
 import { STATES, transition } from './machine.js';
 
-export function createRuntime({ apiUrl, dataDir, fetchImpl, systemNow, hostname, usbProvider, readKeyFile }) {
+export function createRuntime({ apiUrl, dataDir, fetchImpl, systemNow, hostname, usbProvider, readKeyFile, waitMs = 0 }) {
   const clock = createClockGuard({ file: join(dataDir, 'clock.json'), systemNow });
   const identityStore = createIdentityStore(dataDir);
   const rt = {
@@ -18,6 +18,7 @@ export function createRuntime({ apiUrl, dataDir, fetchImpl, systemNow, hostname,
     failures: 0,
     notice: null,
     hostname,
+    waitMs,
     clock,
     identityStore,
     events: createEventQueue(dataDir),

@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-const TIMEOUT: Duration = Duration::from_secs(10);
+const TIMEOUT: Duration = Duration::from_secs(20);
 
 pub struct Request {
     pub method: String,

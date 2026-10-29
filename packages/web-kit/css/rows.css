@@ -1,0 +1,160 @@
+.grouped {
+  background: var(--surface);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.row-item {
+  width: 100%;
+  min-height: 60px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  position: relative;
+}
+
+.row-item + .row-item::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  inset-inline: 16px 0;
+  height: 0.5px;
+  background: var(--border);
+}
+
+.row-item-action {
+  cursor: pointer;
+  transition: background 0.15s var(--ease);
+}
+
+.row-item-action:active {
+  background: var(--fill);
+}
+
+.row-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.row-title {
+  font-weight: 560;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row-subtitle {
+  color: var(--muted);
+  font-size: 0.85rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row-tail {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 0.85rem;
+  flex-shrink: 0;
+}
+
+.row-badges {
+  display: flex;
+  gap: 6px;
+}
+
+.row-chevron {
+  font-size: 1.4rem;
+  line-height: 1;
+  color: rgba(60, 60, 67, 0.3);
+}
+
+.avatar {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #ffffff;
+  font-size: 0.85rem;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+
+.status-dot {
+  width: 10px;
+  height: 10px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #aeaeb2;
+}
+
+.status-dot-unlocked {
+  background: #34c759;
+}
+
+.status-dot-revoked {
+  background: #ff3b30;
+}
+
+.sheet {
+  background: var(--bg);
+}
+
+.sheet-head {
+  text-align: center;
+}
+
+.sheet-action {
+  width: 100%;
+  min-height: 54px;
+  border: 0;
+  background: transparent;
+  color: var(--primary);
+  font: inherit;
+  font-size: 1.05rem;
+  cursor: pointer;
+  position: relative;
+}
+
+.sheet-action + .sheet-action::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  inset-inline: 0;
+  height: 0.5px;
+  background: var(--border);
+}
+
+.sheet-action:active {
+  background: var(--fill);
+}
+
+.sheet-danger {
+  color: var(--danger);
+}
+
+.sheet-cancel {
+  width: 100%;
+  min-height: 54px;
+  background: var(--surface);
+  font-weight: 650;
+}
+
+.more-button {
+  min-width: 46px;
+  padding-inline: 12px;
+  letter-spacing: 1px;
+}

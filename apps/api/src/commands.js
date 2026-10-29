@@ -43,9 +43,9 @@ export async function queueCommand({ db, now, school }, { board, type, minutes, 
   const key = activeSigningKey(school);
   const nowMs = now();
   const token = encodeToken(buildPayload({ type, board, subject, minutes, key, nowMs }), key.privateKey);
-  await db.commands.delete({ $or: [{ createdAt: { $lt: nowMs - COMMAND_RETENTION_MS } }, { boardId: board.id, deliveredAt: null }] });
+  const id = randomUUID();
   const command = {
-    id: randomUUID(),
+    id,
     boardId: board.id,
     type,
     token,
@@ -55,7 +55,10 @@ export async function queueCommand({ db, now, school }, { board, type, minutes, 
     ackedAt: null,
     expireAt: new Date(nowMs + COMMAND_RETENTION_MS),
   };
-  await db.commands.insert(command);
+  await Promise.all([
+    db.commands.delete({ id: { $ne: id }, $or: [{ createdAt: { $lt: nowMs - COMMAND_RETENTION_MS } }, { boardId: board.id, deliveredAt: null }] }),
+    db.commands.insert(command),
+  ]);
   return command;
 }
 

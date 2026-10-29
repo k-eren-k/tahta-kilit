@@ -2,9 +2,11 @@ import { T } from '@tahta/web-kit/tr.js';
 import { confirmDialog, dialog, field, h, mount, showError, toast } from '@tahta/web-kit/dom.js';
 import { createServerClock, matchesQuery, relativeTime, remainingText } from '@tahta/web-kit/format.js';
 import { chipRow, emptyState, minutePicker, searchBox } from '@tahta/web-kit/widgets.js';
+import { actionSheet } from '@tahta/web-kit/rows.js';
+import { changedSince, startPolling } from '@tahta/web-kit/poller.js';
 import { scanPairingCode, scanSupported } from './scanner.js';
 
-const REFRESH_MS = 5000;
+const REFRESH_MS = 2500;
 const STATUS_TEXT = { locked: T.statusLocked, unlocked: T.statusUnlocked, offline: T.statusOffline };
 const FILTERS = [
   { id: 'all', label: T.filterAll },
@@ -72,13 +74,20 @@ export function renderBoards(root, { client }) {
       h('div', { class: 'row' },
         h('button', { class: 'button button-unlock action', onClick: () => askMinutes(board, state.settings, unlock) }, T.unlock),
         h('button', { class: 'button action', disabled: board.status === 'locked', onClick: () => run(() => client.post(`/v1/admin/boards/${board.id}/lock`), T.lockSent) }, T.lock),
-        h('button', { class: 'button action', onClick: () => askName(T.rename, board.className, rename) }, T.rename),
-        h('button', { class: 'button button-danger action', onClick: remove }, T.delete)));
+        h('button', {
+          class: 'button action more-button',
+          'aria-label': T.more,
+          onClick: () => actionSheet(board.className, STATUS_TEXT[board.status], [
+            { label: T.rename, run: () => askName(T.rename, board.className, rename) },
+            { label: T.delete, danger: true, run: remove },
+          ]),
+        }, '···')));
   }
 
   function drawList() {
     const shown = state.boards.filter((board) => (state.filter === 'all' || board.status === state.filter) && matchesQuery([board.className], state.query));
     const empty = state.boards.length ? emptyState(T.noResults) : emptyState(T.noBoards, T.noBoardsHelp);
+    if (!changedSince(list, [shown, state.boards.length, Math.floor(clock.now() / 60000)])) return;
     mount(list, ...(shown.length ? shown.map(card) : [empty]));
   }
 
@@ -90,13 +99,17 @@ export function renderBoards(root, { client }) {
     }));
   }
 
+  function show(data, settings, fresh) {
+    if (fresh) clock.update(data.serverTime);
+    state.boards = data.boards;
+    state.settings = settings.settings;
+    drawList();
+  }
+
   async function load() {
     try {
       const [data, settings] = await Promise.all([client.get('/v1/admin/boards'), client.get('/v1/admin/settings')]);
-      clock.update(data.serverTime);
-      state.boards = data.boards;
-      state.settings = settings.settings;
-      drawList();
+      show(data, settings, true);
     } catch (error) {
       showError(error);
     }
@@ -111,7 +124,8 @@ export function renderBoards(root, { client }) {
   });
   mount(root, h('div', { class: 'row' }, add, lockAll), search, filters, list);
   drawFilters();
-  load();
-  const timer = setInterval(load, REFRESH_MS);
-  return () => clearInterval(timer);
+  const cachedBoards = client.peek('/v1/admin/boards');
+  const cachedSettings = client.peek('/v1/admin/settings');
+  if (cachedBoards && cachedSettings) show(cachedBoards, cachedSettings, false);
+  return startPolling(load, REFRESH_MS);
 }

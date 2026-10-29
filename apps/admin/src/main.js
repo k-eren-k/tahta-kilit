@@ -1,11 +1,10 @@
 import '@tahta/web-kit/style.css';
-import { createClient } from '@tahta/web-kit/api.js';
+import { createClient, warmServer } from '@tahta/web-kit/api.js';
 import { renderChangePassword, renderLogin, renderServerSetup } from '@tahta/web-kit/auth-views.js';
 import { needsServerSetup } from '@tahta/web-kit/server.js';
 import { h, mount, watchConnectivity } from '@tahta/web-kit/dom.js';
 import { T } from '@tahta/web-kit/tr.js';
 import { icon } from '@tahta/web-kit/icons.js';
-import { navBar } from '@tahta/web-kit/widgets.js';
 import { renderOverview } from './overview.js';
 import { renderBoards } from './boards.js';
 import { renderTeachers } from './teachers.js';
@@ -23,7 +22,6 @@ const TABS = [
   ['logs', T.tabLogs, renderLogs],
   ['settings', T.tabSettings, renderSettings],
 ];
-const TITLES = { overview: 'Özet', boards: 'Tahtalar', teachers: 'Öğretmenler', keys: 'Flash Anahtarlar', logs: 'Günlük', settings: 'Ayarlar' };
 let cleanup = null;
 
 function stopCurrent() {
@@ -38,12 +36,9 @@ function renderShell(activeId) {
   const buttons = TABS.map(([id, label]) =>
     h('button', { class: 'tab', 'aria-current': id === activeId ? 'page' : false, onClick: () => renderShell(id) }, h('span', { class: 'tab-icon' }, icon(id)), label),
   );
-  const top = navBar(TITLES[activeId], session.user && session.user.fullName ? session.user.fullName : '',
-    h('button', { class: 'nav-link', onClick: () => openPassword(activeId) }, T.myPassword),
-    h('button', { class: 'nav-link', onClick: logoutNow }, T.logout));
-  mount(root, h('main', { class: 'page' }, top, content), h('nav', { class: 'tabs' }, ...buttons));
+  mount(root, h('main', { class: 'page' }, content), h('nav', { class: 'tabs' }, ...buttons));
   const render = TABS.find(([id]) => id === activeId)[2];
-  const result = render(content, { client, go: renderShell });
+  const result = render(content, { client, go: renderShell, account: { name: session.user && session.user.fullName, onPassword: () => openPassword(activeId), onLogout: logoutNow } });
   cleanup = typeof result === 'function' ? result : null;
 }
 
@@ -68,4 +63,5 @@ function start() {
 }
 
 watchConnectivity();
+warmServer();
 start();

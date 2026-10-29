@@ -45,8 +45,9 @@ export function createDaemon({
   hostname = systemHostname(),
   usbProvider = listUsbDrives,
   readKeyFile = defaultReadKeyFile,
+  waitMs = 0,
 }) {
-  const rt = createRuntime({ apiUrl, dataDir, fetchImpl, systemNow, hostname, usbProvider, readKeyFile });
+  const rt = createRuntime({ apiUrl, dataDir, fetchImpl, systemNow, hostname, usbProvider, readKeyFile, waitMs });
   const usbStep = createUsbStep();
   let running = false;
   let timers = [];

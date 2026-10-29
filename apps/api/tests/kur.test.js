@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { createApp } from '../src/app.js';
 import { interpret, waitForHealth } from '../../../tools/kur/health.js';
-import { createState, mongoUriProblem, projectUrl, randomText } from '../../../tools/kur/state.js';
+import { createState, homeStateFile, mongoUriProblem, projectUrl, randomText } from '../../../tools/kur/state.js';
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -82,6 +82,10 @@ describe('kurulum betiği', () => {
     const pkg = JSON.parse(readFileSync(join(target, 'package.json'), 'utf8'));
     assert.equal(pkg.type, 'module');
     assert.equal(pkg.dependencies, undefined);
+  });
+
+  it('durum dosyası kullanıcı klasöründe tutulur', () => {
+    assert.equal(homeStateFile('/home/ali'), join('/home/ali', '.tahtakilit', 'kurulum.json'));
   });
 
   it('sağlık yanıtlarını anlaşılır yorumlar', () => {

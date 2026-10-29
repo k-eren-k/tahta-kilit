@@ -9,6 +9,10 @@ body {
   overflow: hidden;
   cursor: none;
   user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
+  overscroll-behavior: none;
   font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', system-ui, 'Segoe UI', Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
@@ -118,12 +122,14 @@ body {
 }
 
 .clock-big {
-  font-size: 25vmin;
-  font-weight: 200;
+  font-family: ui-rounded, 'SF Pro Rounded', 'Segoe UI Variable Display', 'Nunito', -apple-system, 'Inter', system-ui, sans-serif;
+  font-size: 24vmin;
+  font-weight: 700;
   line-height: 1;
-  letter-spacing: -1vmin;
+  letter-spacing: -0.8vmin;
   font-variant-numeric: tabular-nums;
   color: #1d1d1f;
+  text-shadow: 0 1.2vmin 3vmin rgba(0, 0, 0, 0.08);
 }
 
 .date {
@@ -133,55 +139,58 @@ body {
   text-transform: capitalize;
 }
 
-.chip {
-  display: flex;
-  align-items: center;
-  gap: 1.4vmin;
-  margin-top: 3vmin;
-  padding: 1.5vmin 3.4vmin;
-  border: 0.1vmin solid rgba(255, 255, 255, 0.7);
+.class-name {
+  margin-top: 2.4vmin;
+  padding: 1.2vmin 4vmin;
   border-radius: 99vmin;
   background: rgba(255, 255, 255, 0.72);
   -webkit-backdrop-filter: saturate(180%) blur(3vmin);
   backdrop-filter: saturate(180%) blur(3vmin);
   box-shadow: 0 0.4vmin 1.2vmin rgba(0, 0, 0, 0.05), 0 2vmin 5vmin rgba(0, 0, 0, 0.08);
-  font-size: 3vmin;
-}
-
-.chip-name {
-  font-weight: 600;
+  font-size: 4.4vmin;
+  font-weight: 650;
+  letter-spacing: -0.1vmin;
   color: #1d1d1f;
 }
 
-.chip-state {
-  font-size: 2.2vmin;
-  font-weight: 600;
-  color: #6e6e73;
+.footer {
+  position: absolute;
+  bottom: 3vmin;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.8vmin;
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 0.9vmin;
+  font-size: 1.7vmin;
+  font-weight: 500;
+  color: #86868b;
+}
+
+.status-online {
+  color: #1c8a3c;
 }
 
 .dot {
-  width: 1.5vmin;
-  height: 1.5vmin;
+  width: 1.1vmin;
+  height: 1.1vmin;
   border-radius: 50%;
   background: #94a3b8;
 }
 
-.chip-online .dot {
+.status-online .dot {
   background: #34c759;
-  box-shadow: 0 0 1.4vmin rgba(52, 199, 89, 0.55);
 }
 
-.chip-online .chip-state {
-  color: #12803a;
-}
 
 .hint {
-  position: absolute;
-  bottom: 4vmin;
-  left: 0;
-  right: 0;
-  text-align: center;
-  font-size: 2.2vmin;
+  font-size: 1.6vmin;
   color: #86868b;
 }
 
@@ -211,4 +220,73 @@ body {
 .notice-warning {
   background: rgba(255, 159, 10, 0.16);
   color: #b25e00;
+}
+
+.shackle {
+  transform-box: fill-box;
+  transform-origin: 100% 100%;
+  transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.screen-opening .lock-icon {
+  color: #34c759;
+  animation: icon-pop 0.5s cubic-bezier(0.32, 0.72, 0, 1) forwards;
+}
+
+.screen-opening .shackle {
+  transform: translateY(-2.6px) rotate(24deg);
+}
+
+.screen-opening .stage {
+  animation: stage-away 0.4s 0.1s cubic-bezier(0.32, 0.72, 0, 1) forwards;
+}
+
+.screen-opening .footer,
+.screen-opening .notice {
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+
+.screen-opening::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 38%, rgba(52, 199, 89, 0.22), transparent 60%);
+  opacity: 0;
+  animation: glow 0.6s ease-out forwards;
+  pointer-events: none;
+}
+
+@keyframes icon-pop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.28);
+  }
+  100% {
+    transform: scale(1.1);
+  }
+}
+
+@keyframes stage-away {
+  to {
+    opacity: 0;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes glow {
+  40% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen-opening .stage {
+    animation-duration: 0.01s;
+  }
 }

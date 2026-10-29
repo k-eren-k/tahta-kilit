@@ -2,6 +2,7 @@ import { T } from '@tahta/web-kit/tr.js';
 import { confirmDialog, dialog, field, h, mount, showError } from '@tahta/web-kit/dom.js';
 import { matchesQuery } from '@tahta/web-kit/format.js';
 import { emptyState, searchBox } from '@tahta/web-kit/widgets.js';
+import { actionSheet, avatar, groupedList, row } from '@tahta/web-kit/rows.js';
 
 function showSecret(message, secret) {
   const close = h('button', { class: 'button button-primary', onClick: () => node.close() }, T.ok);
@@ -42,26 +43,25 @@ export function renderTeachers(root, { client }) {
     if (result && result.temporaryPassword) showSecret(T.teacherCreated, result.temporaryPassword);
   }
 
+  function openActions(teacher) {
+    actionSheet(teacher.fullName, teacher.username, [
+      { label: T.resetPassword, run: () => reset(teacher) },
+      { label: teacher.disabled ? T.enable : T.disable, run: () => run(() => client.patch(`/v1/admin/teachers/${teacher.id}`, { disabled: !teacher.disabled })) },
+      { label: T.delete, danger: true, run: async () => (await confirmDialog(T.confirmDeleteTeacher)) && run(() => client.remove(`/v1/admin/teachers/${teacher.id}`)) },
+    ]);
+  }
+
   function card(teacher) {
-    return h(
-      'div',
-      { class: 'card stack' },
-      h('div', { class: 'row spread' }, h('h2', {}, teacher.fullName), h('div', { class: 'row' },
-        teacher.mustChangePassword ? h('span', { class: 'badge badge-offline' }, T.mustChangeBadge) : null,
-        teacher.disabled ? h('span', { class: 'badge badge-revoked' }, T.disabled) : null)),
-      h('p', { class: 'muted' }, teacher.username),
-      h('div', { class: 'row' },
-        h('button', { class: 'button action', onClick: () => reset(teacher) }, T.resetPassword),
-        h('button', { class: 'button action', onClick: () => run(() => client.patch(`/v1/admin/teachers/${teacher.id}`, { disabled: !teacher.disabled })) }, teacher.disabled ? T.enable : T.disable),
-        h('button', { class: 'button button-danger action', onClick: async () => (await confirmDialog(T.confirmDeleteTeacher)) && run(() => client.remove(`/v1/admin/teachers/${teacher.id}`)) }, T.delete),
-      ),
-    );
+    const badges = h('span', { class: 'row-badges' },
+      teacher.mustChangePassword ? h('span', { class: 'badge badge-offline' }, T.mustChangeBadge) : null,
+      teacher.disabled ? h('span', { class: 'badge badge-revoked' }, T.disabled) : null);
+    return row({ leading: avatar(teacher.fullName), title: teacher.fullName, subtitle: teacher.username, trailing: badges, onClick: () => openActions(teacher) });
   }
 
   function draw() {
     const shown = teachers.filter((teacher) => matchesQuery([teacher.fullName, teacher.username], query));
     const empty = teachers.length ? emptyState(T.noResults) : emptyState(T.noTeachers, T.teacherHint);
-    mount(list, ...(shown.length ? shown.map(card) : [empty]));
+    mount(list, shown.length ? groupedList(shown.map(card)) : empty);
   }
 
   async function load() {

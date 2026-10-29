@@ -33,11 +33,12 @@ export function pageHeader(title, subtitle, ...actions) {
   return h('header', { class: 'row spread header' }, text, h('div', { class: 'row' }, ...actions));
 }
 
-export function navBar(title, subtitle, ...actions) {
-  return h('header', { class: 'navbar' },
-    h('div', { class: 'nav-actions' }, ...actions),
-    h('h1', { class: 'large-title' }, title),
-    subtitle ? h('p', { class: 'muted' }, subtitle) : null);
+export function accountCard({ name, onPassword, onLogout }) {
+  return h('div', { class: 'card stack account' },
+    h('div', {}, h('h2', {}, name || T.appName), h('p', { class: 'muted' }, T.appName)),
+    h('div', { class: 'row' },
+      h('button', { class: 'button', onClick: onPassword }, T.myPassword),
+      h('button', { class: 'button button-danger', onClick: onLogout }, T.logout)));
 }
 
 export function minutePicker({ maximum, fallback }) {

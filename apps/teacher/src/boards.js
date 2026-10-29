@@ -2,9 +2,12 @@ import { T } from '@tahta/web-kit/tr.js';
 import { renderChangePassword } from '@tahta/web-kit/auth-views.js';
 import { confirmDialog, dialog, h, mount, showError, toast } from '@tahta/web-kit/dom.js';
 import { createServerClock, matchesQuery, relativeTime, remainingText } from '@tahta/web-kit/format.js';
-import { emptyState, minutePicker, navBar, searchBox, statTile } from '@tahta/web-kit/widgets.js';
+import { changedSince, startPolling } from '@tahta/web-kit/poller.js';
+import { emptyState, minutePicker, accountCard, searchBox, statTile } from '@tahta/web-kit/widgets.js';
 
-const REFRESH_MS = 4000;
+const REFRESH_MS = 2000;
+const BOARDS_PATH = '/v1/teacher/boards';
+const PENDING_MS = 6000;
 const SEARCH_THRESHOLD = 5;
 const STATUS_TEXT = { locked: T.statusLocked, unlocked: T.statusUnlocked, offline: T.statusOffline };
 
@@ -39,17 +42,17 @@ function summary(boards) {
 
 export function renderBoards(root, { client, onLogout }) {
   const clock = createServerClock();
-  const state = { boards: [], query: '', defaults: { fallback: 40, max: 120 } };
+  const state = { pending: new Map(), boards: [], query: '', defaults: { fallback: 40, max: 120 } };
   const list = h('div', { class: 'stack' }, h('p', { class: 'muted' }, T.loading));
   const tiles = h('div');
   const searchHolder = h('div');
-  let timer = null;
+  let stopPolling = () => {};
 
   async function post(path, body, message) {
     try {
       await client.post(path, body);
       toast(message);
-      await load();
+      load();
       return true;
     } catch (error) {
       showError(error);
@@ -58,25 +61,50 @@ export function renderBoards(root, { client, onLogout }) {
   }
 
   const actions = {
-    unlock: (board) => openUnlockDialog(board, state.defaults, (target, minutes) => post(`/v1/teacher/boards/${target.id}/unlock`, { minutes }, T.unlockSent)),
-    lock: async (board) => (await confirmDialog(`${board.className}: ${T.confirmLock}`)) && post(`/v1/teacher/boards/${board.id}/lock`, {}, T.lockSent),
+    unlock: (board) => openUnlockDialog(board, state.defaults, async (target, minutes) => {
+      const sent = await post(`/v1/teacher/boards/${target.id}/unlock`, { minutes }, T.unlockSent);
+      if (sent) expect(target.id, 'unlocked', minutes);
+      return sent;
+    }),
+    lock: async (board) => (await confirmDialog(`${board.className}: ${T.confirmLock}`)) && (await post(`/v1/teacher/boards/${board.id}/lock`, {}, T.lockSent)) && expect(board.id, 'locked', 0),
   };
 
   function draw() {
     const shown = state.boards.filter((board) => matchesQuery([board.className], state.query));
+    if (!changedSince(list, [shown, state.boards.length, Math.floor(clock.now() / 60000)])) return;
     const empty = state.boards.length ? emptyState(T.noResults) : emptyState(T.noBoards);
     mount(tiles, ...(state.boards.length ? [summary(state.boards)] : []));
     mount(searchHolder, ...(state.boards.length > SEARCH_THRESHOLD ? [search] : []));
     mount(list, ...(shown.length ? shown.map((board) => boardCard(board, clock, actions)) : [empty]));
   }
 
+  function overlay(board) {
+    const pending = state.pending.get(board.id);
+    if (!pending) return board;
+    if (Date.now() > pending.expires || board.status === pending.status) {
+      state.pending.delete(board.id);
+      return board;
+    }
+    return { ...board, status: pending.status, unlockedUntil: pending.unlockedUntil };
+  }
+
+  function show(data, fresh) {
+    if (fresh) clock.update(data.serverTime);
+    state.defaults = { fallback: data.defaultUnlockMinutes, max: data.maxUnlockMinutes };
+    state.boards = data.boards.map(overlay);
+    draw();
+  }
+
+  function expect(boardId, status, minutes) {
+    const unlockedUntil = status === 'unlocked' ? clock.now() + minutes * 60000 : null;
+    state.pending.set(boardId, { status, unlockedUntil, expires: Date.now() + PENDING_MS });
+    state.boards = state.boards.map(overlay);
+    draw();
+  }
+
   async function load() {
     try {
-      const data = await client.get('/v1/teacher/boards');
-      clock.update(data.serverTime);
-      state.defaults = { fallback: data.defaultUnlockMinutes, max: data.maxUnlockMinutes };
-      state.boards = data.boards;
-      draw();
+      show(await client.get(BOARDS_PATH), true);
     } catch (error) {
       if (error.status === 401) return leave();
       showError(error);
@@ -84,7 +112,7 @@ export function renderBoards(root, { client, onLogout }) {
   }
 
   function leave() {
-    clearInterval(timer);
+    stopPolling();
     client.logout().then(onLogout);
   }
 
@@ -93,14 +121,14 @@ export function renderBoards(root, { client, onLogout }) {
     draw();
   });
   const name = client.session() && client.session().user ? client.session().user.fullName : '';
-  const password = h('button', { class: 'nav-link', onClick: () => onPassword(timer) }, T.myPassword);
-  const logout = h('button', { class: 'nav-link', onClick: leave }, T.logout);
-  mount(root, h('main', { class: 'page' }, navBar(T.teacherTitle, T.hello(name), password, logout), tiles, searchHolder, list));
-  load();
-  timer = setInterval(load, REFRESH_MS);
+  const account = accountCard({ name, onPassword: () => onPassword(stopPolling), onLogout: leave });
+  mount(root, h('main', { class: 'page' }, tiles, searchHolder, list, account));
+  const cached = client.peek(BOARDS_PATH);
+  if (cached) show(cached, false);
+  stopPolling = startPolling(load, REFRESH_MS);
 
   function onPassword(current) {
-    clearInterval(current);
+    current();
     const back = () => renderBoards(root, { client, onLogout });
     renderChangePassword(root, { client, onDone: back, onCancel: back });
   }

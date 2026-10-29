@@ -22,11 +22,16 @@ pub struct BoardApi {
     base_url: String,
     transport: Arc<dyn Transport>,
     clock: Clock,
+    wait_ms: u64,
 }
 
 impl BoardApi {
-    pub fn new(base_url: &str, transport: Arc<dyn Transport>, clock: Clock) -> Self {
-        Self { base_url: base_url.trim_end_matches('/').to_string(), transport, clock }
+    pub fn new(base_url: &str, transport: Arc<dyn Transport>, clock: Clock, wait_ms: u64) -> Self {
+        Self { base_url: base_url.trim_end_matches('/').to_string(), transport, clock, wait_ms }
+    }
+
+    pub fn wait_ms(&self) -> u64 {
+        self.wait_ms
     }
 
     fn headers(&self, method: &str, path: &str, body: &str, identity: Option<&Identity>) -> Result<Vec<(String, String)>, ApiError> {
@@ -84,7 +89,7 @@ impl BoardApi {
 
     pub fn poll(&self, identity: &Identity, state: &str, unlocked_until: i64) -> Result<Value, ApiError> {
         let until = if unlocked_until > 0 { json!(unlocked_until) } else { Value::Null };
-        self.send_signed("POST", "/v1/board/poll", &json!({ "state": state, "unlockedUntil": until }), identity)
+        self.send_signed("POST", "/v1/board/poll", &json!({ "state": state, "unlockedUntil": until, "waitMs": self.wait_ms }), identity)
     }
 
     pub fn acknowledge(&self, identity: &Identity, command_id: &str, ok: bool, reason: &str) -> Result<Value, ApiError> {

@@ -4,6 +4,7 @@
   "installCommand": "echo atla",
   "buildCommand": "echo atla",
   "outputDirectory": "public",
-  "functions": { "api/index.js": { "maxDuration": 15 } },
+  "regions": ["fra1"],
+  "functions": { "api/index.js": { "maxDuration": 30 } },
   "rewrites": [{ "source": "/v1/(.*)", "destination": "/api/index.js" }]
 }

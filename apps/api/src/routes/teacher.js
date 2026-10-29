@@ -12,32 +12,37 @@ async function visibleBoards(ctx) {
 
 async function listBoards(ctx) {
   const nowMs = ctx.now();
-  const boards = (await visibleBoards(ctx)).map((board) => describeBoard(board, nowMs));
-  const { defaultUnlockMinutes, maxUnlockMinutes } = await loadSettings(ctx.db, ctx.school.id);
+  const [found, settings] = await Promise.all([visibleBoards(ctx), loadSettings(ctx.db, ctx.school.id)]);
+  const boards = found.map((board) => describeBoard(board, nowMs));
+  const { defaultUnlockMinutes, maxUnlockMinutes } = settings;
   return { boards, defaultUnlockMinutes, maxUnlockMinutes, serverTime: nowMs };
 }
 
 async function findBoard(ctx) {
-  const board = (await visibleBoards(ctx)).find((entry) => entry.id === ctx.params.id);
+  const allowed = ctx.user.record.allowedBoardIds;
+  const restricted = Array.isArray(allowed) && allowed.length > 0;
+  if (restricted && !allowed.includes(ctx.params.id)) throw new ApiError(404, 'not_found');
+  const board = await ctx.db.boards.findOne({ id: ctx.params.id });
   if (!board) throw new ApiError(404, 'not_found');
   return board;
 }
 
 async function issue(ctx, type) {
-  const board = await findBoard(ctx);
+  const [board, settings] = await Promise.all([findBoard(ctx), loadSettings(ctx.db, ctx.school.id)]);
   if (describeBoard(board, ctx.now()).status === 'offline') throw new ApiError(409, 'board_offline');
-  const settings = await loadSettings(ctx.db, ctx.school.id);
   const minutes = type === 'unlock'
     ? integer(ctx.body.minutes, { min: 1, max: settings.maxUnlockMinutes, fallback: settings.defaultUnlockMinutes })
     : undefined;
-  const command = await queueCommand(ctx, { board, type, minutes, subject: ctx.user.record.id, createdBy: `teacher:${ctx.user.record.id}` });
-  await writeAudit(ctx.db, ctx.now(), {
-    actor: `teacher:${ctx.user.record.id}`,
-    action: `${type}_requested`,
-    boardId: board.id,
-    method: 'phone',
-    meta: { minutes: minutes ?? null },
-  });
+  const [command] = await Promise.all([
+    queueCommand(ctx, { board, type, minutes, subject: ctx.user.record.id, createdBy: `teacher:${ctx.user.record.id}` }),
+    writeAudit(ctx.db, ctx.now(), {
+      actor: `teacher:${ctx.user.record.id}`,
+      action: `${type}_requested`,
+      boardId: board.id,
+      method: 'phone',
+      meta: { minutes: minutes ?? null },
+    }),
+  ]);
   return { commandId: command.id };
 }
 

@@ -1,6 +1,7 @@
 import { T } from '@tahta/web-kit/tr.js';
 import { confirmDialog, dialog, field, formatTime, h, mount, showError } from '@tahta/web-kit/dom.js';
 import { emptyState } from '@tahta/web-kit/widgets.js';
+import { actionSheet, avatar, groupedList, row } from '@tahta/web-kit/rows.js';
 
 const STATUS_TEXT = { active: T.keyActive, revoked: T.keyRevoked, expired: T.keyExpired };
 const STATUS_CLASS = { active: 'unlocked', revoked: 'revoked', expired: 'locked' };
@@ -53,17 +54,17 @@ export function renderKeys(root, { client }) {
   }
 
   function card(key) {
-    return h('div', { class: 'card stack' },
-      h('div', { class: 'row spread' }, h('h2', {}, key.teacherName), h('span', { class: `badge badge-${STATUS_CLASS[key.status]}` }, STATUS_TEXT[key.status])),
-      h('div', { class: 'meta' }, h('span', {}, `${T.keyIssuedOn}: ${formatTime(key.validFrom)}`), h('span', {}, `${T.validUntil}: ${formatTime(key.validUntil)}`)),
-      key.status === 'active' ? h('button', { class: 'button button-danger action', onClick: () => revoke(key) }, T.revoke) : null);
+    const badge = h('span', { class: `badge badge-${STATUS_CLASS[key.status]}` }, STATUS_TEXT[key.status]);
+    const subtitle = `${T.validUntil}: ${formatTime(key.validUntil)}`;
+    const open = key.status === 'active' ? () => actionSheet(key.teacherName, subtitle, [{ label: T.revoke, danger: true, run: () => revoke(key) }]) : null;
+    return row({ leading: avatar(key.teacherName), title: key.teacherName, subtitle, trailing: badge, onClick: open });
   }
 
   async function load() {
     try {
       const { keys } = await client.get('/v1/admin/usb-keys');
       const sorted = [...keys].sort((left, right) => STATUS_ORDER[left.status] - STATUS_ORDER[right.status] || right.validFrom - left.validFrom);
-      mount(list, ...(sorted.length ? sorted.map(card) : [emptyState(T.noKeys, T.keysInfo)]));
+      mount(list, sorted.length ? groupedList(sorted.map(card)) : emptyState(T.noKeys, T.keysInfo));
     } catch (error) {
       showError(error);
     }

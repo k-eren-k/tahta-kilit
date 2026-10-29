@@ -2,6 +2,7 @@ import { T, actionNames } from '@tahta/web-kit/tr.js';
 import { h, mount, showError } from '@tahta/web-kit/dom.js';
 import { clockTime, createServerClock, dayLabel, matchesQuery } from '@tahta/web-kit/format.js';
 import { chipRow, emptyState, searchBox } from '@tahta/web-kit/widgets.js';
+import { groupedList, row, statusDot } from '@tahta/web-kit/rows.js';
 
 const FILTERS = [
   { id: 'all', label: T.logFilterAll, test: () => true },
@@ -12,30 +13,31 @@ const FILTERS = [
   { id: 'settings', label: T.logFilterSettings, test: (action) => action === 'settings_updated' },
 ];
 
+function tone(action) {
+  if (action.includes('denied') || action.includes('revoked') || action.includes('failed') || action.includes('rejected')) return 'revoked';
+  if (action.includes('unlock') || action.includes('opened')) return 'unlocked';
+  return 'locked';
+}
+
 function line(entry) {
   const name = actionNames[entry.action] || entry.action;
-  const place = entry.className ? ` · ${entry.className}` : '';
-  return h('div', { class: 'log-line' }, h('div', {}, `${name}${place}`), h('div', { class: 'muted' }, clockTime(entry.at)));
+  return row({ leading: statusDot(tone(entry.action)), title: name, subtitle: entry.className || null, trailing: h('span', { class: 'muted' }, clockTime(entry.at)) });
 }
 
 function grouped(entries, nowMs) {
-  const nodes = [];
-  let current = '';
+  const days = [];
   for (const entry of entries) {
     const label = dayLabel(entry.at, nowMs);
-    if (label !== current) {
-      current = label;
-      nodes.push(h('h3', { class: 'day-heading' }, label));
-    }
-    nodes.push(line(entry));
+    if (!days.length || days.at(-1).label !== label) days.push({ label, rows: [] });
+    days.at(-1).rows.push(line(entry));
   }
-  return nodes;
+  return days.flatMap((day) => [h('h3', { class: 'day-heading' }, day.label), groupedList(day.rows)]);
 }
 
 export function renderLogs(root, { client }) {
   const clock = createServerClock();
   const state = { logs: [], filter: 'all', query: '' };
-  const list = h('div', { class: 'card' }, h('p', { class: 'muted' }, T.loading));
+  const list = h('div', { class: 'stack' }, h('p', { class: 'muted' }, T.loading));
   const filters = h('div');
 
   function draw() {

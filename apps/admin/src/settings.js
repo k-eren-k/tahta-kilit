@@ -1,4 +1,5 @@
 import { T } from '@tahta/web-kit/tr.js';
+import { accountCard } from '@tahta/web-kit/widgets.js';
 import { field, h, mount, showError, toast } from '@tahta/web-kit/dom.js';
 
 const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
@@ -15,7 +16,7 @@ function selectedDays(boxes) {
   return boxes.map((box) => box.querySelector('input')).filter((input) => input.checked).map((input) => Number(input.value));
 }
 
-export async function renderSettings(root, { client }) {
+export async function renderSettings(root, { client, account }) {
   let settings;
   try {
     ({ settings } = await client.get('/v1/admin/settings'));
@@ -56,5 +57,5 @@ export async function renderSettings(root, { client }) {
     field(T.autoLockAt, autoLock),
     h('p', { class: 'muted' }, T.autoLockHelp),
     submit);
-  mount(root, form);
+  mount(root, form, accountCard(account));
 }

@@ -44,7 +44,7 @@ export function createBoardApi({ baseUrl, fetchImpl = fetch, clock, getIdentity 
   return {
     pairingStart: (publicKey, hostname) => send('POST', '/v1/pairing/start', { publicKey, hostname }, false),
     pairingStatus: (pairingId) => send('GET', `/v1/pairing/${pairingId}/status`, undefined, false),
-    poll: (state, unlockedUntil) => sendSigned('POST', '/v1/board/poll', { state, unlockedUntil: unlockedUntil || null }),
+    poll: (state, unlockedUntil, waitMs = 0) => sendSigned('POST', '/v1/board/poll', { state, unlockedUntil: unlockedUntil || null, waitMs }),
     acknowledge: (commandId, ok, reason) => sendSigned('POST', '/v1/board/command-ack', { commandId, ok, reason }),
     sendEvents: (events) => sendSigned('POST', '/v1/board/events', { events }),
   };

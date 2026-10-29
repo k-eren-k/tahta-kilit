@@ -48,6 +48,7 @@ pub fn build_rig(api_url: &str, directory: &Path) -> Rig {
     let mut options = DaemonOptions::new(api_url, directory.to_path_buf());
     options.system_now = Arc::new(move || real() + skew.load(Ordering::SeqCst));
     options.hostname = "test-tahta".into();
+    options.long_poll_ms = 0;
     options.usb_provider = Box::new(Provider(usb.clone()));
     let files = Arc::clone(&usb.files);
     options.read_key_file = Box::new(move |mountpoint| files.lock().unwrap().get(mountpoint).cloned());

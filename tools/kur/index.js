@@ -1,14 +1,16 @@
-import { existsSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { waitForHealth } from './health.js';
 import { run } from './shell.js';
-import { createState, loadState, mongoUriProblem, projectUrl, saveState } from './state.js';
+import { createState, homeStateFile, loadState, mongoUriProblem, projectUrl, saveState } from './state.js';
 import { createVercel, productionEnv } from './vercel.js';
 import { prepareDeployDir } from './deploy-dir.js';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
-const STATE_FILE = resolve(ROOT, '.kurulum.json');
+const STATE_FILE = homeStateFile();
+const LEGACY_STATE_FILE = resolve(ROOT, '.kurulum.json');
+const UPDATE_MODE = process.argv.includes('--guncelle');
 const URL_FILE = resolve(ROOT, 'api-url.txt');
 
 function fail(message, output = '') {
@@ -38,30 +40,48 @@ function checkDatabase(state) {
   if (!result.ok) fail('Veritabanına bağlanılamadı. Parolayı, kullanıcı adını ve Atlas > Network Access > 0.0.0.0/0 ayarını kontrol edin.', result.output);
 }
 
-async function deploy(state) {
-  const directory = prepareDeployDir(ROOT);
-  const plain = createVercel(run, directory);
-  if (!plain.loggedIn()) {
-    console.log('\nTarayıcıda Vercel girişi açılacak, onaylayın.');
-    console.log('Sonra "Install Vercel Plugin..." diye sorarsa n yazıp Enter basın (gerekmiyor).');
-    if (!plain.login().ok) fail('Vercel girişi tamamlanamadı.');
-  }
-  const vercel = plain;
+function linkFile(directory) {
+  return join(directory, '.vercel', 'project.json');
+}
+
+function restoreLink(directory, state) {
+  mkdirSync(dirname(linkFile(directory)), { recursive: true });
+  writeFileSync(linkFile(directory), JSON.stringify(state.vercelLink));
+}
+
+function loginIfNeeded(vercel) {
+  if (vercel.loggedIn()) return;
+  console.log('\nTarayıcıda Vercel girişi açılacak, onaylayın.');
+  console.log('Sonra "Install Vercel Plugin..." diye sorarsa n yazıp Enter basın (gerekmiyor).');
+  if (!vercel.login().ok) fail('Vercel girişi tamamlanamadı.');
+}
+
+function firstSetup(vercel, directory, state) {
   console.log('\nVercel projesi hazırlanıyor...');
   console.log('Soru gelirse hesabınızı/ekibinizi seçin (ok tuşları + Enter). Diğer sorulara Enter basın.');
-  const linked = vercel.link(state.projectName);
-  if (!linked.ok) fail('Vercel projesi oluşturulamadı. Yukarıdaki mesajı gönderin.');
+  if (!vercel.link(state.projectName).ok) fail('Vercel projesi oluşturulamadı. Yukarıdaki mesajı gönderin.');
+  state.vercelLink = JSON.parse(readFileSync(linkFile(directory), 'utf8'));
   for (const [key, value] of Object.entries(productionEnv(state))) {
     const added = vercel.setEnv(key, value);
     if (!added.ok) fail(`${key} Vercel'e yazılamadı.`, added.output);
   }
+}
+
+async function deploy(state) {
+  const directory = prepareDeployDir(ROOT);
+  const vercel = createVercel(run, directory);
+  loginIfNeeded(vercel);
+  if (UPDATE_MODE) restoreLink(directory, state);
+  else firstSetup(vercel, directory, state);
   console.log('Sunucu yükleniyor (1-2 dakika)...');
   const deployed = vercel.deploy();
   if (!deployed.ok) fail('Vercel yüklemesi başarısız.', deployed.output);
+  state.deployed = true;
 }
 
 async function main() {
-  const state = loadState(STATE_FILE) || createState();
+  const state = loadState(STATE_FILE) || loadState(LEGACY_STATE_FILE) || (UPDATE_MODE ? null : createState());
+  if (!state || (UPDATE_MODE && !(state.deployed && state.vercelLink))) fail('Önce kur.bat ile ilk kurulumu bir kez tamamlayın; güncelleme ondan sonra çalışır.');
   if (!state.mongoUri) await askMongoUri(state);
   saveState(STATE_FILE, state);
   if (!existsSync(resolve(ROOT, 'node_modules'))) run('npm', ['install'], { cwd: ROOT, inherit: true });
@@ -72,9 +92,10 @@ async function main() {
   const health = await waitForHealth(url);
   console.log(health.message);
   if (!health.ok) fail('Sunucu hazır değil. Yukarıdaki mesajı bana gönderin; parolaları göndermeyin.');
+  saveState(STATE_FILE, state);
   writeFileSync(URL_FILE, `${url}\n`);
   console.log(`\nSunucu adresi: ${url}`);
-  console.log('Yönetici girişi: kullanıcı mudur, parola .kurulum.json dosyasındaki adminPass değeri.');
+  console.log(`Yönetici girişi: kullanıcı mudur, parola şu dosyadaki adminPass değeri: ${STATE_FILE}`);
 }
 
 main();

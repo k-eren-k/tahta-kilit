@@ -1,6 +1,7 @@
 export const T = {
   login: 'Giriş Yap',
   logout: 'Çıkış',
+  more: 'Daha fazla',
   username: 'Kullanıcı adı',
   password: 'Parola',
   currentPassword: 'Mevcut parola',

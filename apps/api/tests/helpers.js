@@ -113,7 +113,7 @@ export async function createTeacher(admin, url, username = 'ogretmen1', fullName
   return { teacher, record: created.json.teacher };
 }
 
-export function createTestDaemon({ url, clock, directory, drives = () => [], skew = () => 0 }) {
+export function createTestDaemon({ url, clock, directory, drives = () => [], skew = () => 0, waitMs = 0 }) {
   return createDaemon({
     apiUrl: url,
     dataDir: directory,
@@ -121,6 +121,7 @@ export function createTestDaemon({ url, clock, directory, drives = () => [], ske
     systemNow: () => clock.now() + skew(),
     hostname: 'test-tahta',
     usbProvider: drives,
+    waitMs,
   });
 }
 

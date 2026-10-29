@@ -1,0 +1,8 @@
+!macro NSIS_HOOK_POSTINSTALL
+  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Run" "TahtaKilit" '"$INSTDIR\${MAINBINARYNAME}.exe"'
+  Exec '"$INSTDIR\${MAINBINARYNAME}.exe"'
+!macroend
+
+!macro NSIS_HOOK_PREUNINSTALL
+  DeleteRegValue HKLM "Software\Microsoft\Windows\CurrentVersion\Run" "TahtaKilit"
+!macroend
