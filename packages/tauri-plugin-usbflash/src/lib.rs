@@ -40,7 +40,7 @@ fn write_key(_uri: String, _content: String) -> Result<bool, String> {
 pub fn init<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("usbflash")
         .invoke_handler(tauri::generate_handler![list_devices, request_permission, pick_folder, write_key])
-        .setup(|app, api| {
+        .setup(|_app, api| {
             #[cfg(target_os = "android")]
             let _handle = api.register_android_plugin("com.tahtakilit.usbflash", "UsbFlashPlugin")?;
             Ok(())
