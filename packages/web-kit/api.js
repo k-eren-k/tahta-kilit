@@ -1,5 +1,7 @@
 import { getServerUrl } from './server.js';
 
+const REQUEST_TIMEOUT_MS = 15_000;
+
 export class ClientError extends Error {
   constructor(code, status, message) {
     super(message || code);
@@ -39,13 +41,22 @@ export function createClient(storageKey) {
   async function send(method, path, body, token) {
     const headers = { 'content-type': 'application/json' };
     if (token) headers.authorization = `Bearer ${token}`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
     let response;
+    let json = {};
     try {
-      response = await fetch(`${getServerUrl()}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
-    } catch {
-      throw new ClientError('offline', 0);
+      response = await fetch(`${getServerUrl()}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: controller.signal });
+      try {
+        json = await response.json();
+      } catch (error) {
+        if (error && error.name === 'AbortError') throw error;
+      }
+    } catch (error) {
+      throw new ClientError(error && error.name === 'AbortError' ? 'timeout' : 'offline', 0);
+    } finally {
+      clearTimeout(timer);
     }
-    const json = await response.json().catch(() => ({}));
     if (response.ok) return json;
     const error = json.error || {};
     throw new ClientError(error.code || 'server_error', response.status, error.message);
@@ -67,6 +78,7 @@ export function createClient(storageKey) {
   }
 
   const cachePrefix = `${storageKey}.cache.`;
+  const inflight = new Map();
 
   function peek(path) {
     try {
@@ -106,10 +118,17 @@ export function createClient(storageKey) {
   return {
     session: () => session,
     peek,
-    async get(path) {
-      const value = await call('GET', path);
-      remember(path, value);
-      return value;
+    get(path) {
+      if (!inflight.has(path)) {
+        const request = call('GET', path)
+          .then((value) => {
+            remember(path, value);
+            return value;
+          })
+          .finally(() => inflight.delete(path));
+        inflight.set(path, request);
+      }
+      return inflight.get(path);
     },
     post: (path, body = {}) => call('POST', path, body),
     patch: (path, body = {}) => call('PATCH', path, body),

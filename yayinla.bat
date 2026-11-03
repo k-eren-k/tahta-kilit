@@ -17,12 +17,17 @@ if errorlevel 1 gh auth login --web --git-protocol https
 
 echo * text=auto eol=lf> .gitattributes
 if not exist .git git init -b main
+git config user.name >nul 2>nul || git config user.name "Tahta Kilit"
+git config user.email >nul 2>nul || git config user.email "tahta-kilit@users.noreply.github.com"
 call :attach
 git add .
 git commit -m "guncelleme"
 
 git remote | findstr /r "." >nul
 if errorlevel 1 gh repo create tahta-kilit --private --source . --remote origin
+
+where node >nul 2>nul
+if not errorlevel 1 node tools\android-key\index.js
 
 git branch -M main
 git push -u origin main
@@ -35,9 +40,16 @@ if errorlevel 1 (
 if not exist "%USERPROFILE%\.tahtakilit" mkdir "%USERPROFILE%\.tahtakilit"
 git remote get-url origin > "%USERPROFILE%\.tahtakilit\repo.txt"
 
+for /f %%i in ('git rev-parse HEAD') do set "SHA=%%i"
 echo Derleme baslatiliyor, birkac saniye bekleyin...
-timeout /t 15 /nobreak >nul
-for /f %%i in ('gh run list --limit 1 --json databaseId --jq ".[0].databaseId"') do set "RUN_ID=%%i"
+set "RUN_ID="
+for /l %%n in (1,1,24) do if not defined RUN_ID call :findrun
+if not defined RUN_ID (
+  echo.
+  echo GitHub derlemeyi baslatmadi. Depodaki Actions sekmesine bakin: gh repo view --web
+  pause
+  exit /b 1
+)
 
 echo Derleme basladi, yaklasik 15-30 dakika surer. Pencereyi kapatmayin.
 gh run watch %RUN_ID% --exit-status
@@ -55,6 +67,11 @@ echo.
 echo Bitti. APK ve exe dosyalari cikti klasorunde.
 start "" cikti
 pause
+exit /b 0
+
+:findrun
+for /f %%i in ('gh run list --commit %SHA% --limit 1 --json databaseId --jq ".[0].databaseId // empty" 2^>nul') do set "RUN_ID=%%i"
+if not defined RUN_ID timeout /t 5 /nobreak >nul
 exit /b 0
 
 :attach

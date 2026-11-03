@@ -1,70 +1,70 @@
-import { T, actionNames } from '@tahta/web-kit/tr.js';
-import { h, mount, showError } from '@tahta/web-kit/dom.js';
-import { clockTime, createServerClock, dayLabel, matchesQuery } from '@tahta/web-kit/format.js';
-import { chipRow, emptyState, searchBox } from '@tahta/web-kit/widgets.js';
-import { groupedList, row, statusDot } from '@tahta/web-kit/rows.js';
+import { filterChips } from '@tahta/web-kit/choices.js';
+import { h } from '@tahta/web-kit/dom.js';
+import { matchesQuery } from '@tahta/web-kit/format.js';
+import { searchInput } from '@tahta/web-kit/forms.js';
+import { createConnectionNotice } from '@tahta/web-kit/notices.js';
+import { changedSince, startPolling } from '@tahta/web-kit/poller.js';
+import { A } from '@tahta/web-kit/tr-admin.js';
+import { emptyState, failureState, skeletons } from '@tahta/web-kit/widgets.js';
+import { logDetail, logGroups, logName } from './activity.js';
+import { createLoader } from './requests.js';
 
+const PATH = '/v1/admin/logs?limit=300';
+const REFRESH_MS = 20_000;
 const FILTERS = [
-  { id: 'all', label: T.logFilterAll, test: () => true },
-  { id: 'login', label: T.logFilterLogin, test: (action) => action.startsWith('login') || action === 'password_changed' },
-  { id: 'board', label: T.logFilterBoard, test: (action) => action.startsWith('board') || action.includes('lock') },
-  { id: 'teacher', label: T.logFilterTeacher, test: (action) => action.startsWith('teacher') },
-  { id: 'key', label: T.logFilterKey, test: (action) => action.startsWith('usb') },
-  { id: 'settings', label: T.logFilterSettings, test: (action) => action === 'settings_updated' },
+  { id: 'all', label: A.logFilterAll, test: () => true },
+  { id: 'login', label: A.logFilterLogin, test: (action) => action.startsWith('login') || action === 'password_changed' },
+  { id: 'board', label: A.logFilterBoard, test: (action) => action.startsWith('board') || action.includes('lock') },
+  { id: 'teacher', label: A.logFilterTeacher, test: (action) => action.startsWith('teacher') },
+  { id: 'key', label: A.logFilterKey, test: (action) => action.startsWith('usb') },
+  { id: 'settings', label: A.logFilterSettings, test: (action) => action === 'settings_updated' },
 ];
 
-function tone(action) {
-  if (action.includes('denied') || action.includes('revoked') || action.includes('failed') || action.includes('rejected')) return 'revoked';
-  if (action.includes('unlock') || action.includes('opened')) return 'unlocked';
-  return 'locked';
-}
+export function renderLogs(screen, { client, onSessionEnd }) {
+  const cached = client.peek(PATH);
+  const state = { logs: cached ? cached.logs : null, filter: 'all', query: '' };
+  let poller = null;
 
-function line(entry) {
-  const name = actionNames[entry.action] || entry.action;
-  return row({ leading: statusDot(tone(entry.action)), title: name, subtitle: entry.className || null, trailing: h('span', { class: 'muted' }, clockTime(entry.at)) });
-}
-
-function grouped(entries, nowMs) {
-  const days = [];
-  for (const entry of entries) {
-    const label = dayLabel(entry.at, nowMs);
-    if (!days.length || days.at(-1).label !== label) days.push({ label, rows: [] });
-    days.at(-1).rows.push(line(entry));
-  }
-  return days.flatMap((day) => [h('h3', { class: 'day-heading' }, day.label), groupedList(day.rows)]);
-}
-
-export function renderLogs(root, { client }) {
-  const clock = createServerClock();
-  const state = { logs: [], filter: 'all', query: '' };
-  const list = h('div', { class: 'stack' }, h('p', { class: 'muted' }, T.loading));
-  const filters = h('div');
-
-  function draw() {
-    const rule = FILTERS.find((entry) => entry.id === state.filter);
-    const shown = state.logs.filter((entry) => rule.test(entry.action) && matchesQuery([actionNames[entry.action], entry.action, entry.className], state.query));
-    mount(list, ...(shown.length ? grouped(shown, clock.now()) : [emptyState(T.noLogs)]));
-  }
-
-  function drawFilters() {
-    mount(filters, chipRow(FILTERS, state.filter, (id) => {
-      state.filter = id;
-      drawFilters();
+  const connection = createConnectionNotice(() => poller && poller.now());
+  const listHost = h('div', { class: 'stack' });
+  const search = searchInput({
+    placeholder: A.searchLogs,
+    onInput: (value) => {
+      state.query = value;
       draw();
-    }));
-  }
-
-  const search = searchBox(T.searchLogs, (value) => {
-    state.query = value;
+    },
+  });
+  const chips = filterChips((id) => {
+    state.filter = id;
     draw();
   });
-  mount(root, search, filters, list);
-  drawFilters();
-  Promise.all([client.get('/v1/admin/logs?limit=300'), client.get('/v1/admin/overview')])
-    .then(([{ logs }, overview]) => {
-      clock.update(overview.serverTime);
+  chips.update(FILTERS, state.filter);
+
+  function draw() {
+    if (!state.logs) return;
+    const rule = FILTERS.find((entry) => entry.id === state.filter);
+    const shown = state.logs.filter((entry) => rule.test(entry.action) && matchesQuery([logName(entry.action), entry.action, logDetail(entry)], state.query));
+    listHost.replaceChildren(...(shown.length ? logGroups(shown) : [emptyState({ iconName: 'logs', title: A.noLogs })]));
+  }
+
+  const guard = createLoader({
+    onSessionEnd,
+    onSuccess: () => connection.show(null),
+    onFailure: (error) => (state.logs ? connection.show(error) : listHost.replaceChildren(failureState(error, () => poller.now()))),
+  });
+
+  const refresh = () =>
+    guard(async () => {
+      const { logs } = await client.get(PATH);
+      const first = logs[0];
+      if (state.logs && !changedSince(state, `${logs.length}:${first ? first.id : ''}`)) return;
       state.logs = logs;
       draw();
-    })
-    .catch(showError);
+    });
+
+  screen.append(connection.node, search.node, chips.node, listHost);
+  if (state.logs) draw();
+  else listHost.replaceChildren(...skeletons(4, 'row'));
+  poller = startPolling(refresh, REFRESH_MS);
+  return () => poller();
 }

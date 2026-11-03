@@ -6,6 +6,9 @@ use tahta_common::{evaluate, Context, Verdict};
 fn decide(core: &Core, command: &Value) -> (bool, String) {
     let kind = command["type"].as_str().unwrap_or_default();
     let token = command["token"].as_str().unwrap_or_default();
+    if kind != "unlock" && kind != "lock" {
+        return (false, "bad_type".into());
+    }
     let mut rt = core.runtime();
     let Some(config) = rt.identity.as_ref().and_then(|identity| identity.config.clone()) else {
         return (false, "no_config".into());

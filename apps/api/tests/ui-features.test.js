@@ -36,7 +36,7 @@ describe('biçimlendirme', () => {
 
   it('göreli zamanı yazar', () => {
     assert.equal(relativeTime(null, now), 'Hiç görülmedi');
-    assert.equal(relativeTime(now - 5000, now), 'Az önce');
+    assert.equal(relativeTime(now - 5000, now), 'az önce');
     assert.equal(relativeTime(now - 40_000, now), '40 sn önce');
     assert.equal(relativeTime(now - 5 * MINUTE, now), '5 dk önce');
     assert.equal(relativeTime(now - 3 * 60 * MINUTE, now), '3 sa önce');

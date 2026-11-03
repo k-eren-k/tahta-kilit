@@ -1,61 +1,60 @@
+import { accountRows, appFooter } from '@tahta/web-kit/account-panel.js';
+import { guarded, h } from '@tahta/web-kit/dom.js';
+import { toast } from '@tahta/web-kit/toast.js';
+import { A } from '@tahta/web-kit/tr-admin.js';
 import { T } from '@tahta/web-kit/tr.js';
-import { accountCard } from '@tahta/web-kit/widgets.js';
-import { field, h, mount, showError, toast } from '@tahta/web-kit/dom.js';
+import { failureState, sectionLabel, skeletons } from '@tahta/web-kit/widgets.js';
+import { createAttempt, createLoader } from './requests.js';
+import { createSettingsForm, toRequest, validateValues } from './settings-form.js';
 
-const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
+const PATH = '/v1/admin/settings';
 
-function numberInput(value) {
-  return h('input', { type: 'number', min: '1', max: '720', value: String(value), inputmode: 'numeric' });
-}
+export function renderSettings(screen, { client, context, onSessionEnd }) {
+  const attempt = createAttempt(onSessionEnd);
+  const cached = client.peek(PATH);
+  const formHost = h('div', { class: 'stack' });
+  const saveButton = h('button', { type: 'button', class: 'btn btn-primary btn-small', onClick: save }, T.save);
+  const saveBar = h('div', { class: 'save-bar', hidden: true }, h('span', {}, A.unsavedChanges), saveButton);
+  let form = null;
+  let saved = null;
 
-function timeInput(value) {
-  return h('input', { type: 'time', value });
-}
-
-function selectedDays(boxes) {
-  return boxes.map((box) => box.querySelector('input')).filter((input) => input.checked).map((input) => Number(input.value));
-}
-
-export async function renderSettings(root, { client, account }) {
-  let settings;
-  try {
-    ({ settings } = await client.get('/v1/admin/settings'));
-  } catch (error) {
-    return showError(error);
-  }
-  const max = numberInput(settings.maxUnlockMinutes);
-  const fallback = numberInput(settings.defaultUnlockMinutes);
-  const start = timeInput(settings.schoolHours.start);
-  const end = timeInput(settings.schoolHours.end);
-  const autoLock = timeInput(settings.autoLockAt);
-  const dayBoxes = DAY_ORDER.map((day) => h('label', { class: 'day-box' }, h('input', { type: 'checkbox', value: String(day), checked: settings.schoolHours.days.includes(day) }), T.dayNames[day]));
-  const submit = h('button', { type: 'submit', class: 'button button-primary action' }, T.save);
-
-  async function save(event) {
-    event.preventDefault();
-    try {
-      await client.patch('/v1/admin/settings', {
-        maxUnlockMinutes: Number(max.value),
-        defaultUnlockMinutes: Number(fallback.value),
-        schoolHours: { start: start.value, end: end.value, days: selectedDays(dayBoxes) },
-        autoLockAt: autoLock.value,
-      });
-      toast(T.settingsSaved);
-    } catch (error) {
-      showError(error);
-    }
+  function refreshBar() {
+    saveBar.hidden = !form || JSON.stringify(form.read()) === JSON.stringify(saved);
+    screen.classList.toggle('screen-fab', !saveBar.hidden);
   }
 
-  const form = h('form', { class: 'card stack', onSubmit: save },
-    h('h2', {}, T.settingsTitle),
-    field(T.maxUnlock, max),
-    field(T.defaultUnlock, fallback),
-    field(T.schoolStart, start),
-    field(T.schoolEnd, end),
-    h('div', { class: 'field' }, h('span', { class: 'field-label' }, T.schoolDays), h('div', { class: 'days' }, ...dayBoxes)),
-    h('p', { class: 'muted' }, T.settingsHelp),
-    field(T.autoLockAt, autoLock),
-    h('p', { class: 'muted' }, T.autoLockHelp),
-    submit);
-  mount(root, form, accountCard(account));
+  function build(settings) {
+    form = createSettingsForm(settings, refreshBar);
+    saved = form.read();
+    formHost.replaceChildren(form.node);
+    refreshBar();
+  }
+
+  async function save() {
+    const values = form.read();
+    const problem = validateValues(values);
+    if (problem) return toast(problem, 'error');
+    const done = await guarded(saveButton, () => attempt(() => client.patch(PATH, toRequest(values))));
+    if (!done) return;
+    saved = values;
+    refreshBar();
+    toast(A.settingsSaved);
+    client.get(PATH).catch(() => null);
+  }
+
+  const guard = createLoader({ onSessionEnd, onFailure: (error) => formHost.replaceChildren(failureState(error, load)) });
+  const load = () =>
+    guard(async () => {
+      const { settings } = await client.get(PATH);
+      if (!form || saveBar.hidden) build(settings);
+    });
+
+  const account = h('div', { class: 'stack' }, sectionLabel(A.accountTitle), accountRows({ client, onLogout: onSessionEnd }), appFooter());
+  screen.append(formHost, account);
+  document.body.append(saveBar);
+  context.onLeave(() => saveBar.remove());
+  if (cached) build(cached.settings);
+  else formHost.replaceChildren(...skeletons(3));
+  load();
+  return null;
 }

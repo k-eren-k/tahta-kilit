@@ -94,10 +94,10 @@ async function lock(ctx) {
 
 async function lockAll(ctx) {
   const boards = await ctx.db.boards.find({});
-  for (const board of boards) {
-    await queueCommand(ctx, { board, type: 'lock', subject: ctx.user.id, createdBy: `admin:${ctx.user.id}` });
-    await audit(ctx, 'lock_requested', board, { bulk: true });
-  }
+  await Promise.all(boards.map((board) => Promise.all([
+    queueCommand(ctx, { board, type: 'lock', subject: ctx.user.id, createdBy: `admin:${ctx.user.id}` }),
+    audit(ctx, 'lock_requested', board, { bulk: true }),
+  ])));
   return { count: boards.length };
 }
 

@@ -32,6 +32,7 @@ export function startBoard({ apiUrl, index, bench }) {
     hostname: `tahta-${index + 1}`,
     usbProvider: bench ? () => bench.drives : () => [],
     readKeyFile: bench ? (mountpoint) => bench.files.get(mountpoint) ?? null : () => null,
+    waitMs: 8000,
   });
   daemon.start();
   return daemon;

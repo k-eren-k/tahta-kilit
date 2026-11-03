@@ -14,7 +14,8 @@
 
 Repo ayarları:
 - Variables: `API_URL` (Windows exe'ye gömülen API adresi), `ALLOW_CLEARTEXT=true` (yalnız `http://` API ile denemede)
-- Secrets (isteğe bağlı): `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Verilmezse APK geçici test anahtarıyla imzalanır; kurulabilir ama güncelleme zinciri için kendi anahtarınızı verin.
+- Secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. `yayinla.bat` bunları `tools/android-key` ile bir kere üretip GitHub'a yükler (PKCS12, 10000 gün; OpenSSL Git for Windows ile gelir). Yedek `%USERPROFILE%\.tahtakilit\android` klasörüne yazılır. Secret yoksa `tools/sign-apk.sh` geçici anahtar kullanır ve iş günlüğüne uyarı yazar; bu APK kurulur ama bir sonraki sürüm üzerine kurulamaz (silip yeniden kurmak gerekir).
+- Sürüm kodu (`versionCode`): `build.yml` her derlemede dakika cinsinden zaman damgasını verir; yeni APK her zaman eskisinden büyük olur ve güncelleme olarak kurulur.
 
 ## Yerelde (Linux)
 ```

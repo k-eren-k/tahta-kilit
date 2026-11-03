@@ -1,6 +1,9 @@
-import { T } from '@tahta/web-kit/tr.js';
-import { dialog, h, toast } from '@tahta/web-kit/dom.js';
+import { h } from '@tahta/web-kit/dom.js';
 import { isNativeApp } from '@tahta/web-kit/server.js';
+import { openSheet } from '@tahta/web-kit/sheet.js';
+import { toast } from '@tahta/web-kit/toast.js';
+import { A } from '@tahta/web-kit/tr-admin.js';
+import { T } from '@tahta/web-kit/tr.js';
 
 const SCAN_INTERVAL_MS = 300;
 const CODE_PATTERN = /tahtakilit:(\d{6})/;
@@ -28,12 +31,12 @@ async function scanNative() {
   let permission = await plugin.checkPermissions();
   if (permission !== 'granted') permission = await plugin.requestPermissions();
   if (permission !== 'granted') {
-    toast(T.cameraDenied, 'error');
+    toast(A.cameraDenied, 'error');
     return null;
   }
   document.documentElement.classList.add('scanning');
-  const cancel = h('button', { class: 'button', onClick: () => plugin.cancel() }, T.closeCamera);
-  const overlay = h('div', { class: 'scan-overlay' }, h('p', {}, T.scanning), cancel);
+  const cancel = h('button', { type: 'button', class: 'btn', onClick: () => plugin.cancel() }, A.closeCamera);
+  const overlay = h('div', { class: 'scan-overlay' }, h('p', {}, A.scanning), h('div', { class: 'scan-frame' }), cancel);
   document.body.append(overlay);
   try {
     const result = await plugin.scan({ windowed: true, formats: [plugin.Format.QRCode] });
@@ -51,23 +54,28 @@ async function scanBrowser() {
   try {
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
   } catch {
-    toast(T.cameraDenied, 'error');
+    toast(A.cameraDenied, 'error');
     return null;
   }
   return new Promise((resolve) => {
-    const video = h('video', { class: 'video', autoplay: true, playsinline: true, muted: true });
+    const video = h('video', { class: 'video', autoplay: true, playsinline: true });
+    video.muted = true;
     video.srcObject = stream;
+    video.play().catch(() => null);
     const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
     let active = true;
-    const close = h('button', { class: 'button', onClick: () => finish(null) }, T.closeCamera);
-    const node = dialog(T.scanQr, h('div', { class: 'stack' }, video, h('p', { class: 'muted' }, T.scanning)), [close]);
-    node.addEventListener('close', () => finish(null));
+    const handle = openSheet({
+      title: A.scanQr,
+      body: h('div', { class: 'stack' }, video, h('p', { class: 'muted' }, A.scanning)),
+      footer: [h('button', { type: 'button', class: 'btn', onClick: () => finish(null) }, T.cancel)],
+      onClose: () => finish(null),
+    });
 
     function finish(code) {
       if (!active) return;
       active = false;
       stream.getTracks().forEach((track) => track.stop());
-      if (node.open) node.close();
+      handle.close();
       resolve(code);
     }
 

@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
-const PUSH_INTERVAL_MS: u64 = 200;
+const PUSH_INTERVAL_MS: u64 = 50;
 
 fn encode(view: &View) -> Vec<u8> {
     let mut line = serde_json::to_vec(view).unwrap_or_default();

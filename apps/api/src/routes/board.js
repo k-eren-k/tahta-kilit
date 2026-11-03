@@ -1,5 +1,5 @@
 import { ApiError } from '../http.js';
-import { takeNextCommand } from '../commands.js';
+import { takeNextCommand, waitForWake } from '../commands.js';
 import { writeAudit } from '../audit.js';
 import { boardConfig } from './pairing.js';
 import { text } from '../validate.js';
@@ -30,28 +30,30 @@ async function waitForCommand(ctx, waitMs) {
   for (;;) {
     const command = await takeNextCommand(ctx, ctx.board.id);
     if (command || Date.now() + CHECK_EVERY_MS >= deadline) return command;
-    await new Promise((resolve) => setTimeout(resolve, CHECK_EVERY_MS));
+    await waitForWake(ctx.board.id, CHECK_EVERY_MS);
   }
 }
 
 async function poll(ctx) {
   const reported = ctx.body.state === 'unlocked' ? 'unlocked' : 'locked';
   const unlockedUntil = reported === 'unlocked' ? reportedExpiry(ctx) : null;
-  await ctx.db.boards.update({ id: ctx.board.id }, { $set: { lastSeenAt: ctx.now(), state: reported, unlockedUntil } });
-  const command = await waitForCommand(ctx, requestedWait(ctx));
-  return {
-    serverTime: ctx.now(),
-    command,
-    revokedJtis: await revokedList(ctx),
-    config: await boardConfig(ctx, ctx.board),
-  };
+  const touched = ctx.db.boards.update({ id: ctx.board.id }, { $set: { lastSeenAt: ctx.now(), state: reported, unlockedUntil } });
+  const [command] = await Promise.all([waitForCommand(ctx, requestedWait(ctx)), touched]);
+  const [revokedJtis, config] = await Promise.all([revokedList(ctx), boardConfig(ctx, ctx.board)]);
+  return { serverTime: ctx.now(), command, revokedJtis, config };
+}
+
+async function applyAcknowledged(ctx, command) {
+  const unlocking = command.type === 'unlock';
+  const until = unlocking && command.minutes ? ctx.now() + command.minutes * 60_000 : null;
+  await ctx.db.boards.update({ id: ctx.board.id }, { $set: { lastSeenAt: ctx.now(), state: unlocking ? 'unlocked' : 'locked', unlockedUntil: until } });
 }
 
 async function acknowledge(ctx) {
   const commandId = text(ctx.body.commandId, { min: 1, max: 80 });
-  const command = await ctx.db.commands.findOne({ id: commandId, boardId: ctx.board.id });
+  const command = await ctx.db.commands.findOneAndUpdate({ id: commandId, boardId: ctx.board.id }, { $set: { ackedAt: ctx.now() } });
   if (!command) throw new ApiError(404, 'not_found');
-  await ctx.db.commands.update({ id: command.id }, { $set: { ackedAt: ctx.now() } });
+  if (ctx.body.ok) await applyAcknowledged(ctx, command);
   const action = ctx.body.ok ? `command_${command.type}_applied` : `command_${command.type}_rejected`;
   await writeAudit(ctx.db, ctx.now(), {
     actor: `board:${ctx.board.id}`,
@@ -65,15 +67,14 @@ async function acknowledge(ctx) {
 
 async function events(ctx) {
   const list = Array.isArray(ctx.body.events) ? ctx.body.events.slice(0, MAX_EVENTS) : [];
-  for (const event of list) {
-    await writeAudit(ctx.db, ctx.now(), {
+  await Promise.all(list.map((event) =>
+    writeAudit(ctx.db, ctx.now(), {
       actor: `board:${ctx.board.id}`,
       action: String(event.action || 'event').slice(0, 60),
       boardId: ctx.board.id,
       method: 'usb',
       meta: { at: Number(event.at) || null, jti: String(event.jti || '').slice(0, 80), reason: String(event.reason || '').slice(0, 80) },
-    });
-  }
+    })));
   return { accepted: list.length };
 }
 

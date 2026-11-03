@@ -36,7 +36,7 @@ function resolveSchool(document, config) {
 }
 
 async function ensureAdmin(db, school, config) {
-  if ((await db.admins.count({})) > 0) return null;
+  if (await db.admins.findOne({})) return null;
   const plain = config.adminPass || temporaryPassword();
   const admin = {
     id: randomUUID(),
@@ -66,8 +66,7 @@ export async function ensureSeed(db, config) {
   const existing = await db.schools.findOne({});
   const document = existing || (await createSchool(db, config));
   const school = resolveSchool(document, config);
-  await ensureSettings(db, school);
-  const generatedPassword = await ensureAdmin(db, school, config);
+  const [, generatedPassword] = await Promise.all([ensureSettings(db, school), ensureAdmin(db, school, config)]);
   return { school, generatedPassword };
 }
 

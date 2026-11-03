@@ -8,7 +8,7 @@ function lockIcon() {
   svg.append(
     svgElement('rect', { x: 6, y: 22, width: 36, height: 30, rx: 7, fill: 'currentColor' }),
     svgElement('path', { class: 'shackle', d: 'M14 22v-6a10 10 0 0 1 20 0v6', fill: 'none', stroke: 'currentColor', 'stroke-width': 5, 'stroke-linecap': 'round' }),
-    svgElement('circle', { cx: 24, cy: 37, r: 4, fill: '#f5f5f7' }),
+    svgElement('circle', { cx: 24, cy: 37, r: 4, fill: '#0b1020' }),
   );
   return svg;
 }
@@ -36,20 +36,27 @@ function buildNotice(kind) {
 
 function buildStatus(view) {
   const status = element('div', view.online ? 'status status-online' : 'status');
-  status.append(element('span', 'dot'), element('span', '', view.online ? tr.online : tr.offline));
+  status.append(
+    element('span', 'dot'),
+    element('span', '', view.online ? tr.online : tr.offline),
+  );
   return status;
 }
 
 export function renderLocked(root, view) {
   root.className = 'screen screen-locked';
+  const bg = element('div', 'ambient');
+  bg.append(element('span', 'blob blob-a'), element('span', 'blob blob-b'), element('span', 'blob blob-c'));
   const clock = element('div', 'clock-big');
   const date = element('div', 'date');
+  const iconWrap = element('div', 'lock-wrap');
+  iconWrap.append(element('span', 'pulse-ring'), lockIcon());
   const stage = element('div', 'stage');
   const className = element('div', 'class-name', view.className || tr.unnamedClass);
   const footer = element('div', 'footer');
   footer.append(buildStatus(view), element('div', 'hint', tr.lockedHint));
-  stage.append(lockIcon(), clock, date, className);
-  root.replaceChildren(buildNotice(view.notice), stage, footer);
+  stage.append(iconWrap, clock, date, className);
+  root.replaceChildren(buildNotice(view.notice), bg, stage, footer);
 
   function tick() {
     const now = new Date();

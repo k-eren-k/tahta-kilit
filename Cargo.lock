@@ -3178,7 +3178,7 @@ dependencies = [
 
 [[package]]
 name = "tahta-board-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "chrono",
  "serde",
@@ -3190,7 +3190,7 @@ dependencies = [
 
 [[package]]
 name = "tahta-common"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base64 0.22.1",
  "ed25519-dalek",
@@ -3202,7 +3202,7 @@ dependencies = [
 
 [[package]]
 name = "tahta-kilit-admin"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "tauri",
  "tauri-build",
@@ -3211,7 +3211,7 @@ dependencies = [
 
 [[package]]
 name = "tahta-kilit-board"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "serde_json",
  "tahta-board-core",
@@ -3222,14 +3222,14 @@ dependencies = [
 
 [[package]]
 name = "tahta-kilit-daemon"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "tahta-board-core",
 ]
 
 [[package]]
 name = "tahta-kilit-teacher"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "tauri",
  "tauri-build",

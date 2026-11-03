@@ -1,0 +1,42 @@
+.scanning,
+.scanning body {
+  background: transparent !important;
+}
+
+.scanning #app,
+.scanning .sheet,
+.scanning .scrim,
+.scanning .tabbar,
+.scanning .fab {
+  visibility: hidden;
+}
+
+.scan-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  padding: calc(var(--safe-top) + 48px) 24px calc(var(--safe-bottom) + 40px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  color: #ffffff;
+  font-weight: 650;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+}
+
+.scan-frame {
+  width: min(70vw, 280px);
+  aspect-ratio: 1;
+  border: 3px solid #ffffff;
+  border-radius: 24px;
+  box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.35);
+}
+
+.video {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius-control);
+  background: #000000;
+  object-fit: cover;
+}

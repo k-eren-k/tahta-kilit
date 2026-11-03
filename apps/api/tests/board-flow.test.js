@@ -69,6 +69,28 @@ describe('tahta yaşam döngüsü', () => {
     assert.equal(daemon.view().screen, 'unlocked');
   });
 
+  it('uzun bekleyen sorgu aynı süreçte beklemeden uyanır', async () => {
+    const daemon = createTestDaemon({ url: server.url, clock, directory: temporaryDirectory(), waitMs: 6000 });
+    const board = await pairDaemon({ daemon, admin, className: '7-Y' });
+    const waiting = daemon.networkStep();
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    const sent = Date.now();
+    await teacher.post(`/v1/teacher/boards/${board.id}/unlock`, { minutes: 5 });
+    await waiting;
+    assert.ok(Date.now() - sent < 150, 'komut 150 ms içinde ulaşmalı');
+  });
+
+  it('onay gelince tahta durumu hemen açık görünür', async () => {
+    const daemon = createTestDaemon({ url: server.url, clock, directory: temporaryDirectory() });
+    const board = await pairDaemon({ daemon, admin, className: '7-X' });
+    await daemon.networkStep();
+    await teacher.post(`/v1/teacher/boards/${board.id}/unlock`, { minutes: 30 });
+    await daemon.networkStep();
+    const listed = (await teacher.get('/v1/teacher/boards')).json.boards.find((entry) => entry.id === board.id);
+    assert.equal(listed.status, 'unlocked');
+    assert.ok(listed.unlockedUntil > clock.now());
+  });
+
   it('öğretmen açar, süre bitince kendiliğinden kilitlenir', async () => {
     const daemon = createTestDaemon({ url: server.url, clock, directory: temporaryDirectory() });
     const board = await pairDaemon({ daemon, admin, className: '7-A' });

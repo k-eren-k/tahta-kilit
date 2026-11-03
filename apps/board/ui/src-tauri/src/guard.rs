@@ -8,7 +8,7 @@ use crate::winlock;
 
 static HIDE_PENDING: AtomicBool = AtomicBool::new(false);
 static ENFORCING: AtomicBool = AtomicBool::new(true);
-const UNLOCK_ANIMATION: Duration = Duration::from_millis(650);
+const UNLOCK_ANIMATION: Duration = Duration::from_millis(350);
 const ENFORCE_EVERY: Duration = Duration::from_millis(400);
 
 fn cover_monitor(window: &tauri::WebviewWindow) {

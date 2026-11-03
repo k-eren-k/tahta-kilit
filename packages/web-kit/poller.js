@@ -1,11 +1,20 @@
+const DEFAULT_BOOST_MS = 8000;
+const DEFAULT_FAST_MS = 700;
+
 export function startPolling(task, intervalMs) {
   let stopped = false;
   let running = false;
   let timer = null;
+  let boostUntil = 0;
+  let fastMs = DEFAULT_FAST_MS;
+
+  function delay() {
+    return Date.now() < boostUntil ? Math.min(fastMs, intervalMs) : intervalMs;
+  }
 
   function schedule() {
     clearTimeout(timer);
-    if (!stopped) timer = setTimeout(tick, intervalMs);
+    if (!stopped) timer = setTimeout(tick, delay());
   }
 
   async function tick() {
@@ -28,11 +37,28 @@ export function startPolling(task, intervalMs) {
 
   document.addEventListener('visibilitychange', onVisible);
   tick();
-  return () => {
+
+  function stop() {
     stopped = true;
     clearTimeout(timer);
     document.removeEventListener('visibilitychange', onVisible);
+  }
+
+  stop.nudge = (durationMs = DEFAULT_BOOST_MS, fast = DEFAULT_FAST_MS) => {
+    boostUntil = Date.now() + durationMs;
+    fastMs = fast;
+    if (running || stopped) return;
+    clearTimeout(timer);
+    timer = setTimeout(tick, Math.min(fast, 300));
   };
+
+  stop.now = () => {
+    if (running || stopped) return;
+    clearTimeout(timer);
+    tick();
+  };
+
+  return stop;
 }
 
 export function changedSince(holder, value) {

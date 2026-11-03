@@ -16,5 +16,5 @@ Proje kökündeki `api-url.txt` dosyasının ilk satırına API adresinizi yazı
 Sunucu kodunu değiştirirseniz `npm run bundle -w @tahta/api` ile `apps/api/api/index.js` yeniden üretilmelidir. Vercel bu dosyayı olduğu gibi çalıştırır, kurulum yapmaz; testlerden biri dosyanın güncel olup olmadığını denetler.
 
 ## Tahta (Pardus, X11)
-`sudo apt install ./tahta-kilit_0.2.0_amd64.deb`. Paket kullanıcıyı, servisi ve ekranı kurar ve etkinleştirir. Adres pakete gömülüdür; değiştirmek için `/etc/tahtakilit/daemon.env` içindeki `API_URL=` satırına yazıp `sudo systemctl restart tahtakilit-daemon tahtakilit-ui` çalıştırın.
+`sudo apt install ./tahta-kilit_0.3.0_amd64.deb`. Paket kullanıcıyı, servisi ve ekranı kurar ve etkinleştirir. Adres pakete gömülüdür; değiştirmek için `/etc/tahtakilit/daemon.env` içindeki `API_URL=` satırına yazıp `sudo systemctl restart tahtakilit-daemon tahtakilit-ui` çalıştırın.
 Ekran, servisle `/run/tahtakilit/ui.sock` üzerinden konuşur; bu kanalda yalnızca durum okunur, komut kabul edilmez.

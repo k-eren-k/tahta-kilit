@@ -40,6 +40,27 @@ APK için Android SDK ve NDK gerekir; bu yüzden APK `yayinla.bat` ile GitHub ü
 
 APK dosyasını telefona gönderin (kablo, Drive veya e-posta). Açınca "bilinmeyen kaynaklara izin ver" çıkarsa izin verin. Uygulama açılınca sunucu adresi sormaz, doğrudan giriş ekranı gelir.
 
+Yeni sürüm geldiğinde eski uygulamayı silmeyin; yeni APK'yı üzerine kurun. Giriş ve tercihler korunur.
+
+### Android imza anahtarı (kaybetmeyin)
+
+`yayinla.bat` (ve onu çağıran `kur.bat`, `guncelle.bat`) ilk çalışmada bir imza anahtarı üretir ve GitHub'a gizli olarak yükler. Yedeği şu klasöre konur:
+
+`C:\Users\KULLANICI_ADINIZ\.tahtakilit\android`
+
+Bu klasörü bir flash belleğe de kopyalayın ve kimseyle paylaşmayın. Kaybolursa telefonlardaki iki uygulamayı silip yeniden kurmanız gerekir. Anahtar üretilemezse pencere bir uyarı yazar; APK yine kurulur ama sonraki sürümü üzerine kurmak yerine silip yeniden kurmanız gerekir.
+
+## Uygulamalar (kısaca)
+
+**Yönetici uygulaması** (alt sekmeler):
+- **Özet**: açık, kilitli ve çevrimdışı tahta sayıları (dokununca o tahtalar listelenir), şu an açık tahtalar ve "Tümünü kilitle", son hareketler.
+- **Tahtalar**: her tahtayı açın veya kilitleyin, süre seçin, +10 dk uzatın. Üç nokta menüsünden adı değişir veya tahta silinir. "Tahta ekle" ile tahtadaki 6 haneli kodu girin (ya da QR kodu kameraya gösterin).
+- **Öğretmen**: öğretmen ekleyin, parolasını sıfırlayın, devre dışı bırakın. "Flash anahtarlar" bölümünde belleğin seri numarasıyla anahtar verin veya iptal edin.
+- **Günlük**: kim, ne zaman, hangi tahtayı açtı; süzün ve arayın.
+- **Ayarlar**: en uzun ve varsayılan süre, okul saatleri ve günleri, otomatik kilit saati. Değişiklik yapınca altta "Kaydet" çıkar.
+
+**Öğretmen uygulaması**: tahtalar listelenir; "Aç" tek dokunuşla açar, saat düğmesiyle başka süre seçilir. Açıkken geri sayım görünür, +10 dk uzatılır, "Kilitle" kapatır. Yıldızla sık kullanılan tahtalar başa alınır.
+
 ## 5. Tahtaya kurulum
 
 - **Windows tahta**: exe dosyasını çalıştırıp kurun. Açılışta kendiliğinden başlar.

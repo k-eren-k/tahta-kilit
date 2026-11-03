@@ -12,7 +12,8 @@ Pardus akıllı tahtalarını açılışta kilitleyen; öğretmenin telefondan y
 | Yönetici uygulaması (`apps/admin`) | Tauri 2 mobil | Ayrı APK |
 | API (`apps/api`) | Node, Vercel uyumlu, MongoDB | Sunucu |
 | Flash yazıcı (`apps/usb-writer`) | Node komut satırı | – |
-| Ortak kod (`crates/common`, `packages/protocol`, `packages/web-kit`) | Rust ve JS | – |
+| Mobil arayüz kiti (`packages/web-kit`) | Düz HTML/CSS/JS | Yönetici ve öğretmen uygulamalarında ortak |
+| Ortak kod (`crates/common`, `packages/protocol`) | Rust ve JS | – |
 
 Rust ve JS tarafı aynı imza/token biçimini kullanır; uyumluluk `crates/common/tests` ile ortak test vektörlerinden doğrulanır.
 
@@ -69,3 +70,4 @@ APK ve Windows `.exe` bu repoda GitHub Actions ile üretilir (`.github/workflows
 - `docs/decisions.md`: plandan farklar ve nedenleri
 - `docs/roadmap.md`: faz durumu
 - `docs/api.md`: uç noktalar
+- `docs/ui.md`: mobil arayüz kiti ve ekranlar

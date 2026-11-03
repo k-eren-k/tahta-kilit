@@ -1,6 +1,6 @@
 {
   "name": "@tahta/usb-writer",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "bin": { "tahta-flash": "writer.js" },

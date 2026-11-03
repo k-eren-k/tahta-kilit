@@ -169,6 +169,8 @@ describe('yoklama aralığı', () => {
   it('kilitliyken okul saatinde 5 sn, açıkken 20 sn', () => {
     assert.equal(nextDelayMs(runtime('locked')), 5000);
     assert.equal(nextDelayMs(runtime('unlocked')), 20_000);
+    assert.equal(nextDelayMs({ ...runtime('unlocked'), waitMs: 8000 }), 150);
+    assert.equal(nextDelayMs({ ...runtime('locked'), waitMs: 8000 }), 150);
   });
 
   it('hatada üstel geri çekilme en fazla 60 sn + sapma', () => {

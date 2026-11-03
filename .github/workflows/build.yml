@@ -68,7 +68,8 @@ jobs:
         working-directory: apps/${{ matrix.app }}
         run: |
           export NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
-          npx tauri android build --apk --target aarch64 --target armv7 --ci
+          VERSION_CODE=$(( $(date +%s) / 60 ))
+          npx tauri android build --apk --target aarch64 --target armv7 --ci --config "{\"bundle\":{\"android\":{\"versionCode\":$VERSION_CODE}}}"
       - name: APK imzala
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}

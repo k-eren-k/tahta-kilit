@@ -2,13 +2,13 @@ use crate::machine::State;
 use crate::schedule::in_school_hours;
 use tahta_common::BoardConfig;
 
-const HELD_MS: u64 = 150;
+const HELD_MS: u64 = 50;
 const PAIRING_MS: u64 = 2000;
 const LOCKED_SCHOOL_MS: u64 = 5000;
-const LOCKED_IDLE_MS: u64 = 60_000;
+const LOCKED_IDLE_MS: u64 = 15_000;
 const UNLOCKED_MS: u64 = 20_000;
-const BACKOFF_BASE_MS: u64 = 2000;
-const BACKOFF_MAX_MS: u64 = 60_000;
+const BACKOFF_BASE_MS: u64 = 1000;
+const BACKOFF_MAX_MS: u64 = 10_000;
 
 fn jitter_fraction() -> f64 {
     let nanos = std::time::SystemTime::now()

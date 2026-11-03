@@ -1,5 +1,3 @@
-import { T } from './tr.js';
-
 const PROPERTY_NAMES = new Set(['value', 'checked', 'disabled', 'selected']);
 
 export function h(tag, props = {}, ...children) {
@@ -18,48 +16,30 @@ export function mount(root, ...nodes) {
   root.replaceChildren(...nodes);
 }
 
-export function toast(message, kind = 'info') {
-  const node = h('div', { class: `toast toast-${kind}`, role: 'status' }, message);
-  document.body.append(node);
-  setTimeout(() => node.remove(), 3500);
+export function vibrate(milliseconds = 12) {
+  try {
+    if (navigator.vibrate) navigator.vibrate(milliseconds);
+  } catch {
+    return;
+  }
 }
 
-export function showError(error) {
-  toast(error.code === 'offline' ? T.offlineError : error.message || T.genericError, 'error');
+export function setBusy(button, busy) {
+  button.disabled = busy;
+  button.classList.toggle('is-busy', busy);
+  const spinner = button.querySelector(':scope > .spinner');
+  if (busy && !spinner) button.prepend(h('span', { class: 'spinner', 'aria-hidden': 'true' }));
+  if (!busy && spinner) spinner.remove();
 }
 
-export function field(label, input) {
-  return h('label', { class: 'field' }, h('span', { class: 'field-label' }, label), input);
-}
-
-export function dialog(title, body, actions) {
-  const node = h('dialog', { class: 'dialog' }, h('h2', {}, title), body, h('div', { class: 'row' }, actions));
-  document.body.append(node);
-  node.addEventListener('close', () => node.remove());
-  node.showModal();
-  return node;
-}
-
-export function confirmDialog(message) {
-  return new Promise((resolve) => {
-    const yes = h('button', { class: 'button button-danger action', onClick: () => finish(true) }, T.ok);
-    const no = h('button', { class: 'button', onClick: () => finish(false) }, T.cancel);
-    const node = dialog(message, h('div'), [no, yes]);
-    function finish(answer) {
-      node.close();
-      resolve(answer);
-    }
-    node.addEventListener('cancel', () => resolve(false));
-  });
-}
-
-export function watchConnectivity() {
-  const banner = h('div', { class: 'offline-banner', role: 'alert' }, T.offlineBanner);
-  document.body.prepend(banner);
-  const update = () => document.body.classList.toggle('is-offline', !navigator.onLine);
-  window.addEventListener('online', update);
-  window.addEventListener('offline', update);
-  update();
+export async function guarded(button, task) {
+  if (button.classList.contains('is-busy')) return undefined;
+  setBusy(button, true);
+  try {
+    return await task();
+  } finally {
+    setBusy(button, false);
+  }
 }
 
 export function formatTime(milliseconds) {

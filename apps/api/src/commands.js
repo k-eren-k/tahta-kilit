@@ -6,6 +6,25 @@ export const COMMAND_LIFETIME_SECONDS = 120;
 export const OFFLINE_AFTER_MS = 150_000;
 const COMMAND_RETENTION_MS = 60 * 60 * 1000;
 
+const sleepers = new Map();
+
+export function waitForWake(boardId, ms) {
+  return new Promise((resolve) => {
+    const finish = () => {
+      clearTimeout(timer);
+      sleepers.get(boardId)?.delete(finish);
+      resolve();
+    };
+    const timer = setTimeout(finish, ms);
+    if (!sleepers.has(boardId)) sleepers.set(boardId, new Set());
+    sleepers.get(boardId).add(finish);
+  });
+}
+
+function wake(boardId) {
+  for (const finish of [...(sleepers.get(boardId) || [])]) finish();
+}
+
 export function boardStatus(board, nowMs) {
   if (!board.lastSeenAt || nowMs - board.lastSeenAt > OFFLINE_AFTER_MS) return 'offline';
   return board.state === 'unlocked' ? 'unlocked' : 'locked';
@@ -48,6 +67,7 @@ export async function queueCommand({ db, now, school }, { board, type, minutes, 
     id,
     boardId: board.id,
     type,
+    minutes: minutes || null,
     token,
     createdBy,
     createdAt: nowMs,
@@ -59,6 +79,7 @@ export async function queueCommand({ db, now, school }, { board, type, minutes, 
     db.commands.delete({ id: { $ne: id }, $or: [{ createdAt: { $lt: nowMs - COMMAND_RETENTION_MS } }, { boardId: board.id, deliveredAt: null }] }),
     db.commands.insert(command),
   ]);
+  wake(board.id);
   return command;
 }
 

@@ -29,12 +29,16 @@ fn absorb(core: &Core, response: &Value) {
         .unwrap_or_default();
     let mut rt = core.runtime();
     if let (Some(identity), Some(config)) = (rt.identity.as_mut(), config) {
-        identity.class_name = config.class_name.clone();
-        identity.config = Some(config);
-        core.identity_store.save(identity);
+        if identity.config.as_ref() != Some(&config) {
+            identity.class_name = config.class_name.clone();
+            identity.config = Some(config);
+            core.identity_store.save(identity);
+        }
     }
-    core.identity_store.save_revoked(&revoked);
-    rt.revoked = revoked;
+    if rt.revoked != revoked {
+        core.identity_store.save_revoked(&revoked);
+        rt.revoked = revoked;
+    }
     rt.online = true;
     rt.failures = 0;
 }
@@ -60,10 +64,10 @@ pub fn poll_step(core: &Core) -> Result<(), String> {
     match core.api.poll(&identity, label, until) {
         Ok(response) => {
             absorb(core, &response);
-            flush_events(core);
             if response["command"].is_object() {
                 handle_command(core, &response["command"]);
             }
+            flush_events(core);
             Ok(())
         }
         Err(ApiError { status: 410, .. }) => {

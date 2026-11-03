@@ -1,100 +1,87 @@
-import { T } from '@tahta/web-kit/tr.js';
-import { confirmDialog, dialog, field, formatTime, h, mount, showError } from '@tahta/web-kit/dom.js';
-import { emptyState } from '@tahta/web-kit/widgets.js';
-import { actionSheet, avatar, groupedList, row } from '@tahta/web-kit/rows.js';
+import { dateText } from '@tahta/web-kit/format.js';
+import { h } from '@tahta/web-kit/dom.js';
+import { avatar, listOf, row } from '@tahta/web-kit/rows.js';
+import { actionSheet, confirmSheet } from '@tahta/web-kit/sheets.js';
+import { showError, toast } from '@tahta/web-kit/toast.js';
+import { A } from '@tahta/web-kit/tr-admin.js';
+import { emptyState, failureState, skeletons } from '@tahta/web-kit/widgets.js';
+import { openIssueSheet } from './key-sheets.js';
+import { createAttempt, createLoader } from './requests.js';
 
-const STATUS_TEXT = { active: T.keyActive, revoked: T.keyRevoked, expired: T.keyExpired };
-const STATUS_CLASS = { active: 'unlocked', revoked: 'revoked', expired: 'locked' };
-const STATUS_ORDER = { active: 0, expired: 1, revoked: 2 };
+const PATH = '/v1/admin/usb-keys';
+const ORDER = { active: 0, expired: 1, revoked: 2 };
+const BADGES = { active: ['badge badge-good', A.keyActive], expired: ['badge', A.keyExpired], revoked: ['badge badge-bad', A.keyRevoked] };
 
-function downloadKey(token, fileName) {
-  const url = URL.createObjectURL(new Blob([token], { type: 'application/octet-stream' }));
-  const link = h('a', { href: url, download: fileName });
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+function keyRow(key, onOpen) {
+  const [className, text] = BADGES[key.status];
+  return row({
+    leading: avatar(key.teacherName),
+    title: key.teacherName,
+    subtitle: `${A.until} ${dateText(key.validUntil, { short: true })}`,
+    trailing: h('span', { class: className }, text),
+    onClick: key.status === 'active' ? () => onOpen(key) : null,
+  });
 }
 
-function showReady(issued) {
-  const again = h('button', { class: 'button action', onClick: () => downloadKey(issued.token, issued.fileName) }, T.download);
-  const done = h('button', { class: 'button button-primary', onClick: () => node.close() }, T.ok);
-  const steps = h('ol', { class: 'steps' }, ...T.keySteps.map((step) => h('li', {}, step)));
-  const node = dialog(T.keyReady, h('div', { class: 'stack' }, h('p', {}, T.keyDownloaded), steps, h('p', { class: 'muted' }, T.keyForOne)), [again, done]);
-}
+export function renderKeys(host, { client, context, onSessionEnd }) {
+  const attempt = createAttempt(onSessionEnd);
+  const cached = client.peek(PATH);
+  const state = { keys: cached ? cached.keys : null };
+  const listHost = h('div', { class: 'stack' });
+  const note = h('p', { class: 'muted', hidden: true }, A.keysInfo);
+  let opening = false;
 
-function openIssueDialog(teachers, settings, onIssue) {
-  const teacher = h('select', { 'aria-label': T.teacher }, ...teachers.map((entry) => h('option', { value: entry.id }, entry.fullName)));
-  const serial = h('input', { type: 'text', autocapitalize: 'characters', autocomplete: 'off', maxlength: '100' });
-  const days = h('input', { type: 'number', min: '1', max: '365', value: '30', inputmode: 'numeric' });
-  const minutes = h('input', { type: 'number', min: '1', max: String(settings.maxUnlockMinutes * 6), value: '480', inputmode: 'numeric' });
-  const cancel = h('button', { class: 'button', onClick: () => node.close() }, T.cancel);
-  const create = h('button', {
-    class: 'button button-primary action',
-    onClick: async () => {
-      const body = { teacherId: teacher.value, serialNumber: serial.value.trim(), validDays: Number(days.value), durationMinutes: Number(minutes.value) };
-      if (await onIssue(body)) node.close();
-    },
-  }, T.createKey);
-  const form = h('div', { class: 'stack' }, field(T.teacher, teacher), field(T.serialNumber, serial), h('p', { class: 'muted' }, T.serialHelp), field(T.validDays, days), field(T.keyMinutes, minutes));
-  const node = dialog(T.newKey, form, [cancel, create]);
-}
+  const guard = createLoader({ onSessionEnd, onFailure: (error) => (state.keys ? showError(error) : listHost.replaceChildren(failureState(error, refresh))) });
+  const refresh = () =>
+    guard(async () => {
+      state.keys = (await client.get(PATH)).keys;
+      draw();
+    });
 
-export function renderKeys(root, { client }) {
-  const list = h('div', { class: 'stack' });
+  function draw() {
+    note.hidden = state.keys.length === 0;
+    if (state.keys.length === 0) return listHost.replaceChildren(emptyState({ iconName: 'keys', title: A.noKeys, text: A.keysInfo }));
+    const sorted = [...state.keys].sort((left, right) => ORDER[left.status] - ORDER[right.status] || right.validFrom - left.validFrom);
+    listHost.replaceChildren(listOf(sorted.map((key) => keyRow(key, openActions))));
+  }
 
   async function revoke(key) {
-    if (!(await confirmDialog(`${T.revoke}: ${key.teacherName}?`))) return;
-    try {
-      await client.post(`/v1/admin/usb-keys/${key.jti}/revoke`);
-      await load();
-    } catch (error) {
-      showError(error);
+    if (!(await confirmSheet({ title: A.revoke, message: A.revokeAsk(key.teacherName), confirmLabel: A.revoke, danger: true }))) return;
+    if (await attempt(() => client.post(`${PATH}/${key.jti}/revoke`, {}))) {
+      toast(A.keyRevokedDone);
+      refresh();
     }
   }
 
-  function card(key) {
-    const badge = h('span', { class: `badge badge-${STATUS_CLASS[key.status]}` }, STATUS_TEXT[key.status]);
-    const subtitle = `${T.validUntil}: ${formatTime(key.validUntil)}`;
-    const open = key.status === 'active' ? () => actionSheet(key.teacherName, subtitle, [{ label: T.revoke, danger: true, run: () => revoke(key) }]) : null;
-    return row({ leading: avatar(key.teacherName), title: key.teacherName, subtitle, trailing: badge, onClick: open });
-  }
-
-  async function load() {
-    try {
-      const { keys } = await client.get('/v1/admin/usb-keys');
-      const sorted = [...keys].sort((left, right) => STATUS_ORDER[left.status] - STATUS_ORDER[right.status] || right.validFrom - left.validFrom);
-      mount(list, sorted.length ? groupedList(sorted.map(card)) : emptyState(T.noKeys, T.keysInfo));
-    } catch (error) {
-      showError(error);
-    }
-  }
-
-  async function issue(body) {
-    try {
-      const issued = await client.post('/v1/admin/usb-keys/issue', body);
-      downloadKey(issued.token, issued.fileName);
-      showReady(issued);
-      await load();
-      return true;
-    } catch (error) {
-      showError(error);
-      return false;
-    }
+  function openActions(key) {
+    actionSheet({ title: key.teacherName, subtitle: `${A.validUntil}: ${dateText(key.validUntil)}`, actions: [{ label: A.revoke, icon: 'close', danger: true, run: () => revoke(key) }] });
   }
 
   async function openIssue() {
-    try {
+    if (opening) return;
+    opening = true;
+    const loaded = await attempt(async () => {
       const [{ teachers }, { settings }] = await Promise.all([client.get('/v1/admin/teachers'), client.get('/v1/admin/settings')]);
-      const active = teachers.filter((teacher) => !teacher.disabled);
-      if (active.length === 0) return showError({ message: T.noActiveTeachers });
-      openIssueDialog(active, settings, issue);
-    } catch (error) {
-      showError(error);
-    }
+      return { teachers: teachers.filter((teacher) => !teacher.disabled), settings };
+    });
+    opening = false;
+    if (!loaded) return;
+    if (loaded.teachers.length === 0) return toast(A.noActiveTeachers, 'error');
+    openIssueSheet({
+      ...loaded,
+      onSessionEnd,
+      onIssue: async (body) => {
+        const issued = await client.post(`${PATH}/issue`, body);
+        refresh();
+        return issued;
+      },
+    });
   }
 
-  const add = h('button', { class: 'button button-primary action', onClick: openIssue }, T.newKey);
-  mount(root, h('div', { class: 'row' }, add), h('p', { class: 'muted' }, T.keysInfo), list);
-  load();
+  host.append(note, listHost);
+  context.fab({ icon: 'key', label: A.newKey, onClick: openIssue });
+  if (state.keys) draw();
+  else listHost.replaceChildren(...skeletons(3, 'row'));
+  refresh();
+  return null;
 }

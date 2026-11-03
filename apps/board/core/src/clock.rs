@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex};
 
 const TOLERANCE_MS: i64 = 5 * 60 * 1000;
 const SAVE_INTERVAL_MS: i64 = 30_000;
+const OFFSET_SAVE_MS: i64 = 2000;
 
 pub type NowFn = Arc<dyn Fn() -> i64 + Send + Sync>;
 
@@ -70,9 +71,11 @@ impl Clock {
 
     pub fn observe_server_time(&self, server_ms: i64) {
         let mut inner = self.guard();
-        inner.saved.offset = server_ms - (self.system_now)();
+        let offset = server_ms - (self.system_now)();
+        let shifted = (offset - inner.saved.offset).abs() > OFFSET_SAVE_MS;
+        inner.saved.offset = offset;
         inner.saved.last_known = server_ms;
-        self.save(&mut inner, true);
+        self.save(&mut inner, shifted);
     }
 
     pub fn touch(&self) {

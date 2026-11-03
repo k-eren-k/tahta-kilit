@@ -47,6 +47,15 @@ export function dayLabel(milliseconds, nowMs) {
   return new Date(milliseconds).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'long' });
 }
 
+export function countdownText(remainingMs) {
+  const total = Math.max(0, Math.ceil(remainingMs / SECOND_MS));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = total % 60;
+  const pad = (value) => String(value).padStart(2, '0');
+  return hours ? `${hours}:${pad(minutes)}:${pad(seconds)}` : `${pad(minutes)}:${pad(seconds)}`;
+}
+
 export function clockTime(milliseconds) {
   return new Date(milliseconds).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
 }
@@ -55,4 +64,17 @@ export function matchesQuery(values, query) {
   const needle = query.trim().toLocaleLowerCase('tr-TR');
   if (!needle) return true;
   return values.some((value) => String(value || '').toLocaleLowerCase('tr-TR').includes(needle));
+}
+
+export function durationText(minutes) {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (hours === 0) return `${rest} ${T.minutesShort}`;
+  if (rest === 0) return `${hours} ${T.hoursShort}`;
+  return `${hours} ${T.hoursShort} ${rest} ${T.minutesShort}`;
+}
+
+export function dateText(milliseconds, { short = false } = {}) {
+  const options = short ? undefined : { day: 'numeric', month: 'long', year: 'numeric' };
+  return new Date(milliseconds).toLocaleDateString('tr-TR', options);
 }

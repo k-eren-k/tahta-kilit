@@ -1,54 +1,45 @@
-import { T } from './tr.js';
 import { h } from './dom.js';
-import { quickMinutes } from './format.js';
+import { icon } from './icons.js';
+import { errorMessage } from './toast.js';
+import { T } from './tr.js';
 
-export function statTile(label, value, tone = 'neutral') {
-  return h('div', { class: `tile tile-${tone}` }, h('div', { class: 'tile-value' }, String(value)), h('div', { class: 'tile-label' }, label));
+export function statTile({ label, tone = 'neutral', onClick }) {
+  const value = h('span', { class: 'tile-value' }, '–');
+  const node = h(onClick ? 'button' : 'div', { class: `tile tile-${tone}`, type: onClick ? 'button' : false }, value, h('span', { class: 'tile-label' }, label));
+  if (onClick) node.addEventListener('click', onClick);
+  return {
+    node,
+    set(next) {
+      const text = String(next);
+      if (value.textContent !== text) value.textContent = text;
+    },
+    tone(next) {
+      const classes = `tile tile-${next}`;
+      if (node.className !== classes) node.className = classes;
+    },
+  };
 }
 
-export function chipRow(values, selected, onPick) {
-  const buttons = values.map((value) =>
-    h('button', {
-      type: 'button',
-      class: value.id === selected ? 'chip chip-active' : 'chip',
-      'aria-pressed': value.id === selected ? 'true' : 'false',
-      onClick: () => onPick(value.id),
-    }, value.label),
-  );
-  return h('div', { class: 'chips', role: 'group' }, ...buttons);
+export function emptyState({ iconName = 'boards', title, text, action }) {
+  const button = action ? h('button', { type: 'button', class: 'btn btn-tonal', onClick: action.onClick }, action.label) : null;
+  return h('div', { class: 'empty fade-in' }, h('span', { class: 'empty-icon' }, icon(iconName)), h('p', { class: 'empty-title' }, title), text ? h('p', { class: 'muted' }, text) : null, button);
 }
 
-export function searchBox(placeholder, onInput) {
-  const input = h('input', { type: 'search', class: 'search', placeholder, 'aria-label': placeholder, autocomplete: 'off' });
-  input.addEventListener('input', () => onInput(input.value));
-  return input;
+export function skeletons(count, kind = 'card') {
+  return Array.from({ length: count }, () => h('div', { class: `skeleton skeleton-${kind}`, 'aria-hidden': 'true' }));
 }
 
-export function emptyState(title, help) {
-  return h('div', { class: 'empty' }, h('p', { class: 'empty-title' }, title), help ? h('p', { class: 'muted' }, help) : null);
+export function notice(kind, text, ...extra) {
+  const iconName = kind === 'good' ? 'check' : 'alert';
+  return h('div', { class: `notice notice-${kind}`, role: 'status' }, icon(iconName), h('span', { class: 'grow' }, text), ...extra);
 }
 
-export function pageHeader(title, subtitle, ...actions) {
-  const text = h('div', {}, h('h1', {}, title), subtitle ? h('p', { class: 'muted' }, subtitle) : null);
-  return h('header', { class: 'row spread header' }, text, h('div', { class: 'row' }, ...actions));
+export function sectionLabel(text, ...tail) {
+  if (tail.length === 0) return h('h3', { class: 'section-label' }, text);
+  return h('div', { class: 'section-row' }, h('h3', { class: 'section-label' }, text), ...tail);
 }
 
-export function accountCard({ name, onPassword, onLogout }) {
-  return h('div', { class: 'card stack account' },
-    h('div', {}, h('h2', {}, name || T.appName), h('p', { class: 'muted' }, T.appName)),
-    h('div', { class: 'row' },
-      h('button', { class: 'button', onClick: onPassword }, T.myPassword),
-      h('button', { class: 'button button-danger', onClick: onLogout }, T.logout)));
-}
-
-export function minutePicker({ maximum, fallback }) {
-  const input = h('input', { type: 'number', min: '1', max: String(maximum), value: String(fallback), inputmode: 'numeric', 'aria-label': T.minutes });
-  const holder = h('div', { class: 'stack' });
-  const draw = () => holder.replaceChildren(chipRow(quickMinutes(maximum).map((value) => ({ id: value, label: `${value} dk` })), Number(input.value), (value) => {
-    input.value = String(value);
-    draw();
-  }));
-  input.addEventListener('input', draw);
-  draw();
-  return { input, node: h('div', { class: 'stack' }, h('span', { class: 'field-label' }, T.quickMinutes), holder, h('label', { class: 'field' }, h('span', { class: 'field-label' }, T.minutes), input)) };
+export function failureState(error, onRetry) {
+  const network = error && (error.code === 'offline' || error.code === 'timeout');
+  return emptyState({ iconName: 'offline', title: network ? T.connectionProblem : errorMessage(error), action: { label: T.retry, onClick: onRetry } });
 }

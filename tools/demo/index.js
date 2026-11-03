@@ -45,6 +45,7 @@ async function main() {
   await new Promise((resolveListen) => api.server.listen(PORTS.api, '127.0.0.1', resolveListen));
   const admin = createClient(API_URL);
   await admin.login('admin', 'mudur', PASSWORD);
+  await admin.call('PATCH', '/v1/admin/settings', { schoolHours: { start: '00:00', end: '23:59', days: [0, 1, 2, 3, 4, 5, 6] }, autoLockAt: '23:59' });
   const teachers = await createTeachers(admin);
   const bench = createUsbBench();
   const boards = [];
