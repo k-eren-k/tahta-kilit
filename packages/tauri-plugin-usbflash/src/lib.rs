@@ -42,7 +42,7 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
         .invoke_handler(tauri::generate_handler![list_devices, request_permission, pick_folder, write_key])
         .setup(|app, api| {
             #[cfg(target_os = "android")]
-            tauri::plugin::register_android_plugin!(app, api, "com.tahtakilit.usbflash", "UsbFlashPlugin")?;
+            let _handle = api.register_android_plugin("com.tahtakilit.usbflash", "UsbFlashPlugin")?;
             Ok(())
         })
         .build()
