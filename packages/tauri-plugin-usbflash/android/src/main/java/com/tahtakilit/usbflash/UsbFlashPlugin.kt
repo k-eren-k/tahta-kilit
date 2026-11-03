@@ -10,7 +10,9 @@ import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import android.net.Uri
 import android.os.Build
+import androidx.activity.result.ActivityResult
 import androidx.documentfile.provider.DocumentFile
+import app.tauri.annotation.ActivityCallback
 import app.tauri.annotation.Command
 import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
@@ -67,7 +69,8 @@ class UsbFlashPlugin(private val activity: Activity) : Plugin(activity) {
 
     @Command
     fun request_permission(invoke: Invoke) {
-        val deviceName = invoke.getString("deviceName") ?: return invoke.reject("deviceName gerekli")
+        val deviceName = invoke.getArgs().getString("deviceName", null)
+            ?: return invoke.reject("deviceName gerekli")
         val device = usbManager().deviceList[deviceName] ?: return invoke.reject("bellek bulunamadi")
         if (usbManager().hasPermission(device)) {
             val result = JSObject()
@@ -105,23 +108,21 @@ class UsbFlashPlugin(private val activity: Activity) : Plugin(activity) {
         startActivityForResult(invoke, intent, "folderPicked")
     }
 
-    override fun handleCallback(invoke: Invoke, result: (Int, Intent?) -> Unit) {
-        result(0, null)
-    }
-
-    fun onFolderPicked(invoke: Invoke, data: Intent?) {
-        val uri = data?.data ?: return invoke.reject("klasor secilmedi")
+    @ActivityCallback
+    private fun folderPicked(invoke: Invoke, activityResult: ActivityResult) {
+        val uri = activityResult.data?.data ?: return invoke.reject("klasor secilmedi")
         val takeFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         activity.contentResolver.takePersistableUriPermission(uri, takeFlags)
-        val result = JSObject()
-        result.put("uri", uri.toString())
-        invoke.resolve(result)
+        val response = JSObject()
+        response.put("uri", uri.toString())
+        invoke.resolve(response)
     }
 
     @Command
     fun write_key(invoke: Invoke) {
-        val uriString = invoke.getString("uri") ?: return invoke.reject("uri gerekli")
-        val content = invoke.getString("content") ?: return invoke.reject("content gerekli")
+        val args = invoke.getArgs()
+        val uriString = args.getString("uri", null) ?: return invoke.reject("uri gerekli")
+        val content = args.getString("content", null) ?: return invoke.reject("content gerekli")
         try {
             val root = DocumentFile.fromTreeUri(activity, Uri.parse(uriString))
                 ?: return invoke.reject("bellek acilamadi")

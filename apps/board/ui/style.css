@@ -20,6 +20,7 @@ body {
   min-width: 320px;
   min-height: 100%;
   margin: 0;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Roboto", "Noto Sans", sans-serif;
 }
 
 * {
@@ -113,7 +114,7 @@ body {
 }
 
 .clock-big {
-  font-family: ui-rounded, 'SF Pro Rounded', 'Segoe UI Variable Display', 'Inter', system-ui, sans-serif;
+  font-family: inherit;
   font-size: clamp(4.5rem, 23vmin, 16rem);
   font-weight: 700;
   line-height: 1;
