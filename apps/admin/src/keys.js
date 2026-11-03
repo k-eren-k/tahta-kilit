@@ -64,18 +64,27 @@ export function renderKeys(host, { client, context, onSessionEnd }) {
       const [{ teachers }, { settings }] = await Promise.all([client.get('/v1/admin/teachers'), client.get('/v1/admin/settings')]);
       return { teachers: teachers.filter((teacher) => !teacher.disabled), settings };
     });
-    opening = false;
-    if (!loaded) return;
-    if (loaded.teachers.length === 0) return toast(A.noActiveTeachers, 'error');
-    openIssueSheet({
-      ...loaded,
-      onSessionEnd,
-      onIssue: async (body) => {
-        const issued = await client.post(`${PATH}/issue`, body);
-        refresh();
-        return issued;
-      },
-    });
+    if (!loaded) {
+      opening = false;
+      return;
+    }
+    if (loaded.teachers.length === 0) {
+      opening = false;
+      return toast(A.noActiveTeachers, 'error');
+    }
+    try {
+      await openIssueSheet({
+        ...loaded,
+        onSessionEnd,
+        onIssue: async (body) => {
+          const issued = await client.post(`${PATH}/issue`, body);
+          refresh();
+          return issued;
+        },
+      });
+    } finally {
+      opening = false;
+    }
   }
 
   host.append(note, listHost);

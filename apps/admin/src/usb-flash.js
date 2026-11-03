@@ -1,6 +1,8 @@
 import { invoke } from '@tauri-apps/api/core';
 
-const ANDROID = window.__TAURI_INTERNALS__?.os === 'android' || /android/i.test(navigator.userAgent);
+const ANDROID =
+  typeof window !== 'undefined' &&
+  (window.__TAURI_INTERNALS__?.os === 'android' || /android/i.test(navigator.userAgent));
 
 export async function isUsbFlashSupported() {
   if (!ANDROID) return false;
