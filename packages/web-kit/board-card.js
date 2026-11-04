@@ -1,4 +1,3 @@
-import { canExtend, EXTEND_STEP_MINUTES } from './board-view.js';
 import { h } from './dom.js';
 import { clockTime, countdownText, relativeTime } from './format.js';
 import { icon } from './icons.js';
@@ -13,7 +12,7 @@ function statusInfo(view) {
   return { text: STATUS_TEXT[view.status], tone: view.status };
 }
 
-export function createBoardCard({ clock, getMinutes, getMaximum, actions, tool }) {
+export function createBoardCard({ clock, actions, tool }) {
   return function create() {
     let view = null;
     let signature = '';
@@ -50,28 +49,30 @@ export function createBoardCard({ clock, getMinutes, getMaximum, actions, tool }
       }
       if (mode !== 'note') info.replaceChildren(note);
       mode = 'note';
+      if (view.status === 'unlocked') {
+        setText(note, T.staysOpen);
+        return;
+      }
       const seen = `${T.lastSeen}: ${relativeTime(view.lastSeenAt, clock.now())}`;
       setText(note, view.status === 'offline' ? `${T.offlineHint} ${seen}` : seen);
     }
 
     function drawActions() {
-      const minutes = getMinutes();
-      const extendable = view.until ? canExtend(view.until, clock.now(), getMaximum()) : false;
-      const key = [view.status, view.busy, minutes, extendable].join('|');
+      const key = [view.status, view.busy, Boolean(view.until)].join('|');
       if (key === signature) return;
       signature = key;
       const busy = Boolean(view.busy);
       if (view.status === 'unlocked') {
-        buttons.replaceChildren(
-          h('button', { type: 'button', class: 'btn btn-danger', disabled: busy, onClick: () => actions.lock(view) }, icon('lock'), T.lock),
-          h('button', { type: 'button', class: 'btn btn-tonal', disabled: busy || !extendable, onClick: () => actions.extend(view) }, T.extendBy(EXTEND_STEP_MINUTES)),
-        );
+        const keepOpen = view.until
+          ? h('button', { type: 'button', class: 'btn btn-tonal', disabled: busy, onClick: () => actions.extend(view) }, T.keepOpen)
+          : null;
+        const lockButton = h('button', { type: 'button', class: 'btn btn-danger', disabled: busy, onClick: () => actions.lock(view) }, icon('lock'), T.lock);
+        buttons.replaceChildren(...(keepOpen ? [lockButton, keepOpen] : [lockButton]));
         return;
       }
       const offline = view.status === 'offline';
       buttons.replaceChildren(
-        h('button', { type: 'button', class: 'btn btn-primary', disabled: offline || busy, onClick: () => actions.unlock(view, getMinutes()) }, icon('unlock'), T.unlockFor(minutes)),
-        h('button', { type: 'button', class: 'btn btn-tonal btn-icon', 'aria-label': T.chooseDuration, title: T.chooseDuration, disabled: offline || busy, onClick: () => actions.pick(view) }, icon('clock')),
+        h('button', { type: 'button', class: 'btn btn-primary', disabled: offline || busy, onClick: () => actions.unlock(view) }, icon('unlock'), T.unlock),
       );
     }
 

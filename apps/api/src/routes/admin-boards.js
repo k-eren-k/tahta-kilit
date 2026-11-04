@@ -3,8 +3,7 @@ import { ApiError } from '../http.js';
 import { DuplicateKeyError } from '../db/errors.js';
 import { describeBoard, queueCommand } from '../commands.js';
 import { writeAudit } from '../audit.js';
-import { loadSettings } from '../settings-store.js';
-import { integer, text } from '../validate.js';
+import { text } from '../validate.js';
 
 async function findBoard(ctx) {
   const board = await ctx.db.boards.findOne({ id: ctx.params.id });
@@ -78,10 +77,8 @@ async function remove(ctx) {
 
 async function unlock(ctx) {
   const board = await findBoard(ctx);
-  const settings = await loadSettings(ctx.db, ctx.school.id);
-  const minutes = integer(ctx.body.minutes, { min: 1, max: settings.maxUnlockMinutes, fallback: settings.defaultUnlockMinutes });
-  await queueCommand(ctx, { board, type: 'unlock', minutes, subject: ctx.user.id, createdBy: `admin:${ctx.user.id}` });
-  await audit(ctx, 'unlock_requested', board, { minutes });
+  await queueCommand(ctx, { board, type: 'unlock', subject: ctx.user.id, createdBy: `admin:${ctx.user.id}` });
+  await audit(ctx, 'unlock_requested', board);
   return { ok: true };
 }
 

@@ -54,7 +54,7 @@ function buildPayload({ type, board, subject, minutes, key, nowMs }) {
     iat: issuedAt,
     exp: issuedAt + COMMAND_LIFETIME_SECONDS,
   };
-  if (type === 'unlock') payload.dur = minutes;
+  if (type === 'unlock' && minutes !== undefined) payload.dur = minutes;
   return payload;
 }
 

@@ -4,20 +4,19 @@ import { createServerClock } from '@tahta/web-kit/format.js';
 import { icon } from '@tahta/web-kit/icons.js';
 import { createConnectionNotice } from '@tahta/web-kit/notices.js';
 import { startPolling } from '@tahta/web-kit/poller.js';
-import { iconBadge, listOf, row } from '@tahta/web-kit/rows.js';
+import { listOf } from '@tahta/web-kit/rows.js';
 import { confirmSheet } from '@tahta/web-kit/sheets.js';
 import { toast } from '@tahta/web-kit/toast.js';
 import { A } from '@tahta/web-kit/tr-admin.js';
 import { T } from '@tahta/web-kit/tr.js';
+import { accountRows, appFooter } from '@tahta/web-kit/account-panel.js';
 import { emptyState, failureState, notice, sectionLabel, skeletons, statTile } from '@tahta/web-kit/widgets.js';
-import { logRow } from './activity.js';
 import { createBoardActions } from './board-actions.js';
 import { createOpenBoards } from './open-boards.js';
 import { createLoader } from './requests.js';
 
 const BOARDS_PATH = '/v1/admin/boards';
 const OVERVIEW_PATH = '/v1/admin/overview';
-const LOGS_PATH = '/v1/admin/logs?limit=6';
 const REFRESH_MS = 6000;
 const DETAIL_REFRESH_MS = 20_000;
 
@@ -25,11 +24,9 @@ export function renderOverview(screen, { client, context, onSessionEnd }) {
   const clock = createServerClock();
   const actions = createBoardActions({ client, onSessionEnd });
   const cachedBoards = client.peek(BOARDS_PATH);
-  const cachedLogs = client.peek(LOGS_PATH);
-  const state = { boards: cachedBoards ? cachedBoards.boards : null, overview: client.peek(OVERVIEW_PATH), logs: cachedLogs ? cachedLogs.logs : null, pending: new Map(), open: [], detailAt: 0 };
+  const state = { boards: cachedBoards ? cachedBoards.boards : null, overview: client.peek(OVERVIEW_PATH), pending: new Map(), open: [], detailAt: 0 };
   let poller = null;
   let statusKey = '';
-  let recentKey = '';
 
   const go = (id, params) => () => context.go(id, params);
   const connection = createConnectionNotice(() => poller && poller.now());
@@ -43,11 +40,8 @@ export function renderOverview(screen, { client, context, onSessionEnd }) {
   const openList = createOpenBoards({ clock, onLock: lockOne });
   const lockAllButton = h('button', { type: 'button', class: 'btn btn-danger btn-small', onClick: lockAll }, icon('lock'), A.lockAll);
   const openEmpty = h('p', { class: 'muted' }, A.nothingOpen);
-  const recentHost = h('div');
-  const hoursHost = h('div');
-  const seeAll = h('button', { type: 'button', class: 'btn btn-small', onClick: go('logs') }, A.tabLogs);
   const openLabel = sectionLabel(A.openNow, lockAllButton);
-  const sections = h('div', { class: 'stack', hidden: true }, openLabel, openList.node, openEmpty, sectionLabel(A.recentActivity, seeAll), recentHost, hoursHost);
+  const sections = h('div', { class: 'stack', hidden: true }, openLabel, openList.node, openEmpty);
 
   function drawStatus(counts) {
     const key = counts.all === 0 ? 'none' : counts.offline > 0 ? `offline:${counts.offline}` : 'ok';
@@ -58,21 +52,10 @@ export function renderOverview(screen, { client, context, onSessionEnd }) {
     statusHost.replaceChildren(notice('warn', A.offlineWarning(counts.offline), h('button', { type: 'button', class: 'btn btn-small', onClick: go('boards', { filter: 'offline' }) }, A.showThem)));
   }
 
-  function drawRecent() {
-    if (!state.logs) return;
-    const key = state.logs.map((entry) => entry.id).join('|');
-    if (key === recentKey) return;
-    recentKey = key;
-    const nowMs = clock.now();
-    recentHost.replaceChildren(state.logs.length ? listOf(state.logs.map((entry) => logRow(entry, { withDay: true, nowMs }))) : h('p', { class: 'muted' }, A.noLogs));
-  }
-
   function drawDetail() {
     if (!state.overview) return;
-    const { schoolHours, autoLockAt, activeKeys } = state.overview;
+    const { activeKeys } = state.overview;
     tiles.keys.set(activeKeys);
-    hoursHost.replaceChildren(listOf([row({ leading: iconBadge('clock'), title: `${A.schoolHoursTitle} ${schoolHours.start} - ${schoolHours.end}`, subtitle: `${A.autoLockTitle} ${autoLockAt}`, onClick: go('settings') })]));
-    drawRecent();
   }
 
   function draw() {
@@ -125,9 +108,8 @@ export function renderOverview(screen, { client, context, onSessionEnd }) {
   }
 
   async function fetchDetail() {
-    const [overview, logs] = await Promise.all([client.get(OVERVIEW_PATH), client.get(LOGS_PATH)]);
+    const overview = await client.get(OVERVIEW_PATH);
     state.overview = overview;
-    state.logs = logs.logs;
     state.detailAt = Date.now();
     drawDetail();
   }
@@ -143,7 +125,7 @@ export function renderOverview(screen, { client, context, onSessionEnd }) {
   });
 
   function refresh() {
-    const stale = !state.overview || !state.logs || Date.now() - state.detailAt > DETAIL_REFRESH_MS;
+    const stale = !state.overview || Date.now() - state.detailAt > DETAIL_REFRESH_MS;
     return load(async () => {
       const [data] = await Promise.all([client.get(BOARDS_PATH), stale ? fetchDetail() : null]);
       clock.update(data.serverTime);
@@ -153,7 +135,13 @@ export function renderOverview(screen, { client, context, onSessionEnd }) {
     });
   }
 
-  screen.append(connection.node, h('div', { class: 'tiles' }, ...Object.values(tiles).map((tile) => tile.node)), statusHost, sections);
+  screen.append(
+    connection.node,
+    h('div', { class: 'tiles' }, ...Object.values(tiles).map((tile) => tile.node)),
+    statusHost,
+    sections,
+    h('div', { class: 'stack' }, sectionLabel(A.accountTitle), accountRows({ client, onLogout: onSessionEnd }), appFooter()),
+  );
   if (state.boards) {
     draw();
     drawDetail();

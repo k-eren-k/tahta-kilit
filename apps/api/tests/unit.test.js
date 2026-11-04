@@ -70,6 +70,13 @@ describe('token', () => {
     assert.equal(evaluateToken(early, context()).reason, 'not_yet_valid');
   });
 
+  it('bitiş zamanı olmayan USB anahtarı süresiz kabul edilir, komut tokenı reddedilir', () => {
+    const usb = encodeToken({ v: 1, typ: 'usb', jti: 'usb-unlimited', skid: 'sk1', sub: 't1', ser: sha256Hex('ABC'), iat: NOW, nbf: NOW }, pair.privateKey);
+    assert.equal(evaluateToken(usb, context({ allowedTypes: ['usb'], serialHash: sha256Hex('ABC'), nowSeconds: NOW + 100 * 365 * 86400 })).ok, true);
+    const command = encodeToken({ v: 1, typ: 'unlock', jti: 'no-exp', skid: 'sk1', bid: 'board-1', iat: NOW }, pair.privateKey);
+    assert.equal(evaluateToken(command, context()).reason, 'missing_exp');
+  });
+
   it('başka tahtaya ait token reddedilir', () => {
     const token = encodeToken(unlockPayload({ bid: 'board-2' }), pair.privateKey);
     assert.equal(evaluateToken(token, context()).reason, 'wrong_board');

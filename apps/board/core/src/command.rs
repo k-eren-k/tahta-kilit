@@ -1,4 +1,4 @@
-use crate::lock::{lock_now, unlock_for};
+use crate::lock::{lock_now, unlock_for, unlock_indefinitely};
 use crate::runtime::Core;
 use serde_json::Value;
 use tahta_common::{evaluate, Context, Verdict};
@@ -31,7 +31,11 @@ fn decide(core: &Core, command: &Value) -> (bool, String) {
                 return (false, "replayed".into());
             }
             if payload.typ == "unlock" {
-                unlock_for(&mut rt, &core.clock, payload.dur.unwrap_or(0));
+                if let Some(minutes) = payload.dur {
+                    unlock_for(&mut rt, &core.clock, minutes);
+                } else {
+                    unlock_indefinitely(&mut rt, &core.clock);
+                }
             } else {
                 lock_now(&mut rt);
             }

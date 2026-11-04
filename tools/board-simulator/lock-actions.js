@@ -9,6 +9,12 @@ export function unlockFor(rt, minutes) {
   rt.dispatch('unlock');
 }
 
+export function unlockIndefinitely(rt) {
+  rt.unlockedAt = rt.clock.now();
+  rt.unlockedUntil = 0;
+  rt.dispatch('unlock');
+}
+
 export function lockNow(rt) {
   rt.unlockedAt = 0;
   rt.unlockedUntil = 0;

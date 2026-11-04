@@ -109,7 +109,9 @@ impl Daemon {
             class_name: rt.identity.as_ref().map(|identity| identity.class_name.clone()).unwrap_or_default(),
             online: rt.online,
             notice: rt.notice.as_ref().map(|notice| notice.kind.to_string()),
-            unlocked_until: (rt.state == State::Unlocked).then_some(rt.unlocked_until),
+            unlocked_until: (rt.state == State::Unlocked)
+                .then_some(rt.unlocked_until)
+                .filter(|until| *until > 0),
         }
     }
 
@@ -155,7 +157,9 @@ impl Daemon {
             return;
         }
         let config = rt.identity.as_ref().and_then(|identity| identity.config.clone());
-        if now >= rt.unlocked_until || !trusted || should_auto_lock(config.as_ref(), rt.unlocked_at, now) {
+        let timed_out = rt.unlocked_until > 0
+            && (now >= rt.unlocked_until || should_auto_lock(config.as_ref(), rt.unlocked_at, now));
+        if timed_out || !trusted {
             lock_now(&mut rt);
         }
     }

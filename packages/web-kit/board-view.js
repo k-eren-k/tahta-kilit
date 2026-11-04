@@ -12,10 +12,12 @@ export function liveUntil(board, nowMs) {
 
 export function pendingOutcome(board, pending, nowMs) {
   if (!pending) return 'none';
-  const status = board ? (liveUntil(board, nowMs) ? 'unlocked' : board.status === 'offline' ? 'offline' : 'locked') : 'gone';
+  const expired = board?.status === 'unlocked' && board.unlockedUntil != null && board.unlockedUntil <= nowMs;
+  const status = board ? (expired ? 'locked' : board.status) : 'gone';
   if (pending.kind === 'unlock') {
     const until = board ? liveUntil(board, nowMs) : null;
-    if (status === 'unlocked' && until >= pending.until - SLACK_MS) return 'done';
+    const confirmed = pending.until === null ? board && board.status === 'unlocked' && board.unlockedUntil == null : until >= pending.until - SLACK_MS;
+    if (status === 'unlocked' && confirmed) return 'done';
   } else if (status !== 'unlocked') {
     return 'done';
   }
@@ -24,7 +26,8 @@ export function pendingOutcome(board, pending, nowMs) {
 
 export function displayBoard(board, pending, nowMs) {
   const until = liveUntil(board, nowMs);
-  const status = board.status === 'unlocked' && !until ? 'locked' : board.status;
+  const expired = board.status === 'unlocked' && board.unlockedUntil != null && board.unlockedUntil <= nowMs;
+  const status = expired ? 'locked' : board.status;
   const base = { id: board.id, className: board.className, status, busy: null, until, lastSeenAt: board.lastSeenAt };
   if (pendingOutcome(board, pending, nowMs) !== 'waiting') return base;
   if (pending.kind === 'unlock') return { ...base, status: 'unlocked', busy: 'opening', until: pending.until };

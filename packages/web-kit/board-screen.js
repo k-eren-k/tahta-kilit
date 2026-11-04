@@ -1,30 +1,27 @@
 import { createBoardCard } from './board-card.js';
 import { createEmptyHost } from './board-empty.js';
-import { chipOptions, clampMinutes, countBoards, displayBoard, extendMinutes, filterBoards, pendingOutcome, PENDING_MS, sortBoards } from './board-view.js';
+import { chipOptions, countBoards, displayBoard, filterBoards, pendingOutcome, PENDING_MS, sortBoards } from './board-view.js';
 import { filterChips } from './choices.js';
 import { h, vibrate } from './dom.js';
-import { openDurationSheet } from './duration-sheet.js';
 import { searchInput } from './forms.js';
 import { createServerClock } from './format.js';
 import { createKeyedList } from './list.js';
 import { createConnectionNotice } from './notices.js';
 import { startPolling } from './poller.js';
 import { confirmSheet } from './sheets.js';
-import { readJson, readSet, writeJson } from './storage.js';
+import { readSet, writeJson } from './storage.js';
 import { showError, toast } from './toast.js';
 import { T } from './tr.js';
 import { skeletons } from './widgets.js';
 
 const REFRESH_MS = 2000;
-const MINUTE_MS = 60_000;
 
 export function createBoardScreen(screen, options) {
   const { client, onSessionEnd, listPath, commandPath, preferenceKey, fetchData = () => client.get(listPath), peekData = () => client.peek(listPath) } = options;
   const { useFavorites = false, searchThreshold = 0, tool: customTool = null, onDraw = null, renderEmpty = null, top = [] } = options;
   const clock = createServerClock();
   const favoritesKey = `${preferenceKey}.favorites`;
-  const minutesKey = `${preferenceKey}.minutes`;
-  const state = { boards: null, pending: new Map(), favorites: useFavorites ? readSet(favoritesKey) : new Set(), query: '', filter: 'all', defaults: { fallback: 40, max: 120 }, minutes: readJson(minutesKey, null) };
+  const state = { boards: null, pending: new Map(), favorites: useFavorites ? readSet(favoritesKey) : new Set(), query: '', filter: 'all' };
   let poller = null;
   let loadingShown = false;
 
@@ -43,8 +40,6 @@ export function createBoardScreen(screen, options) {
     },
   });
   const toolbar = h('div', { class: 'stack', hidden: true }, search.node, chips.node);
-
-  const getMinutes = () => clampMinutes(state.minutes, state.defaults.max, state.defaults.fallback);
 
   function toggleFavorite(view) {
     if (state.favorites.has(view.id)) state.favorites.delete(view.id);
@@ -78,17 +73,14 @@ export function createBoardScreen(screen, options) {
     }
   }
 
-  function unlock(view, minutes) {
-    state.minutes = minutes;
-    writeJson(minutesKey, minutes);
-    expect(view.id, { kind: 'unlock', until: clock.now() + minutes * MINUTE_MS });
-    return send(view.id, 'unlock', { minutes });
+  function unlock(view) {
+    expect(view.id, { kind: 'unlock', until: null });
+    return send(view.id, 'unlock', {});
   }
 
   function extend(view) {
-    const minutes = extendMinutes(view.until, clock.now(), state.defaults.max);
-    expect(view.id, { kind: 'unlock', until: clock.now() + minutes * MINUTE_MS });
-    return send(view.id, 'unlock', { minutes });
+    expect(view.id, { kind: 'unlock', until: null });
+    return send(view.id, 'unlock', {});
   }
 
   async function lock(view) {
@@ -97,15 +89,11 @@ export function createBoardScreen(screen, options) {
     await send(view.id, 'lock', {});
   }
 
-  const pick = (view) => openDurationSheet({ title: view.className, maximum: state.defaults.max, selected: getMinutes(), onPick: (minutes) => unlock(view, minutes) });
-
   const cards = createKeyedList(listNode, {
     key: (view) => view.id,
     create: createBoardCard({
       clock,
-      getMinutes,
-      getMaximum: () => state.defaults.max,
-      actions: { unlock, pick, extend, lock, expired: () => draw() },
+      actions: { unlock, extend, lock, expired: () => draw() },
       tool: customTool || (useFavorites ? favoriteTool : null),
     }),
   });
@@ -144,7 +132,6 @@ export function createBoardScreen(screen, options) {
 
   function accept(data, fresh) {
     if (fresh) clock.update(data.serverTime);
-    state.defaults = { fallback: data.defaultUnlockMinutes || 40, max: data.maxUnlockMinutes || 120 };
     state.boards = Array.isArray(data.boards) ? data.boards : [];
     if (fresh) settlePending();
     draw();
@@ -192,6 +179,5 @@ export function createBoardScreen(screen, options) {
       poller.nudge();
     },
     views: () => (state.boards ? views() : []),
-    settings: () => ({ ...state.defaults, minutes: getMinutes() }),
   };
 }

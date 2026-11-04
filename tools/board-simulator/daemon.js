@@ -21,7 +21,8 @@ function expiryStep(rt) {
   if (rt.state !== 'unlocked') return;
   const nowMs = rt.clock.now();
   const config = rt.identity && rt.identity.config;
-  const expired = nowMs >= rt.unlockedUntil || !rt.clock.trusted() || shouldAutoLock(config, rt.unlockedAt, nowMs);
+  const timedOut = rt.unlockedUntil > 0 && (nowMs >= rt.unlockedUntil || shouldAutoLock(config, rt.unlockedAt, nowMs));
+  const expired = timedOut || !rt.clock.trusted();
   if (expired) lockNow(rt);
 }
 

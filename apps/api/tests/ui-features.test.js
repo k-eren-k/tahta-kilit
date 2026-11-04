@@ -117,7 +117,7 @@ describe('özet ve kalan süre', () => {
     assert.equal(anonymous.status, 401);
   });
 
-  it('açık tahtanın bitiş zamanı öğretmen ve yönetici listesinde görünür', async () => {
+  it('telefon uygulamasından açılan tahta süre sınırı olmadan açık görünür', async () => {
     const daemon = createTestDaemon({ url: server.url, clock, directory: temporaryDirectory() });
     const board = await pairDaemon({ daemon, admin, className: '9-A' });
     await daemon.networkStep();
@@ -127,10 +127,13 @@ describe('özet ve kalan süre', () => {
     const fromTeacher = (await teacher.get('/v1/teacher/boards')).json;
     const listed = fromTeacher.boards.find((entry) => entry.id === board.id);
     assert.equal(listed.status, 'unlocked');
-    assert.equal(listed.unlockedUntil, clock.now() + 45 * MINUTE);
+    assert.equal(listed.unlockedUntil, null);
     assert.equal(fromTeacher.serverTime, clock.now());
     const fromAdmin = (await admin.get('/v1/admin/boards')).json;
-    assert.equal(fromAdmin.boards.find((entry) => entry.id === board.id).unlockedUntil, listed.unlockedUntil);
+    assert.equal(fromAdmin.boards.find((entry) => entry.id === board.id).unlockedUntil, null);
+    clock.advance(24 * 60 * MINUTE);
+    await daemon.localStep();
+    assert.equal(daemon.view().screen, 'unlocked');
   });
 
   it('kilitli tahtada bitiş zamanı boştur', async () => {

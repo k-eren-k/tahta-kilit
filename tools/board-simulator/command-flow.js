@@ -1,5 +1,5 @@
 import { evaluateToken } from '@tahta/protocol/token-rules.js';
-import { lockNow, unlockFor } from './lock-actions.js';
+import { lockNow, unlockFor, unlockIndefinitely } from './lock-actions.js';
 
 function buildContext(rt, allowedTypes) {
   return {
@@ -13,7 +13,8 @@ function buildContext(rt, allowedTypes) {
 }
 
 function apply(rt, payload) {
-  if (payload.typ === 'unlock') unlockFor(rt, payload.dur);
+  if (payload.typ === 'unlock' && payload.dur != null) unlockFor(rt, payload.dur);
+  else if (payload.typ === 'unlock') unlockIndefinitely(rt);
   else lockNow(rt);
 }
 

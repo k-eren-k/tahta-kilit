@@ -2,7 +2,11 @@ import { TokenError, verifyToken } from './token.js';
 
 function checkTimeWindow(payload, nowSeconds) {
   if (payload.v !== 1) return 'bad_version';
-  if (typeof payload.exp !== 'number' || nowSeconds >= payload.exp) return 'expired';
+  if (payload.exp === undefined) {
+    if (payload.typ !== 'usb') return 'missing_exp';
+  } else if (typeof payload.exp !== 'number' || !Number.isFinite(payload.exp) || nowSeconds >= payload.exp) {
+    return 'expired';
+  }
   if (typeof payload.nbf === 'number' && nowSeconds < payload.nbf) return 'not_yet_valid';
   return null;
 }

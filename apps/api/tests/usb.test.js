@@ -18,7 +18,7 @@ describe('flash bellek anahtarı', () => {
   const strangerDrive = () => ({ name: 'sdc', serial: 'OTHER99', mountpoints: [keyDirectory] });
 
   async function writerOptions(extra = {}) {
-    return { api: server.url, user: 'mudur', pass: ADMIN_PASSWORD, teacher: 'hoca', target: keyDirectory, serial: 'ABC123', days: '30', minutes: '60', ...extra };
+    return { api: server.url, user: 'mudur', pass: ADMIN_PASSWORD, teacher: 'hoca', target: keyDirectory, serial: 'ABC123', ...extra };
   }
 
   function insert(drive) {
@@ -53,7 +53,12 @@ describe('flash bellek anahtarı', () => {
     assert.equal(daemon.view().screen, 'unlocked');
     clock.advance(61 * MINUTE);
     daemon.localStep();
-    assert.equal(daemon.view().screen, 'locked');
+    assert.equal(daemon.view().screen, 'unlocked');
+    const keys = (await admin.get('/v1/admin/usb-keys')).json.keys;
+    assert.equal(keys[0].status, 'active');
+    assert.equal(keys[0].validUntil, null);
+    assert.equal((await admin.get('/v1/admin/overview')).json.activeKeys, 1);
+    await relock();
   });
 
   it('flash ile açma olayı internet gelince günlüğe düşer', async () => {
@@ -93,6 +98,7 @@ describe('flash bellek anahtarı', () => {
     assert.equal(daemon.view().notice, 'usb_denied');
     const listed = (await admin.get('/v1/admin/usb-keys')).json.keys;
     assert.equal(listed[0].status, 'revoked');
+    assert.ok(daemon.runtime.revoked.has(listed[0].jti));
   });
 
   it('5 hatalı denemeden sonra 60 sn bekletilir', async () => {

@@ -35,10 +35,7 @@ export async function issueKey(options) {
   const { teachers } = await call(api, 'GET', '/v1/admin/teachers', undefined, token);
   const teacher = teachers.find((entry) => entry.username === required(options, 'teacher').toLowerCase());
   if (!teacher) throw new Error(tr.teacherNotFound);
-  const body = { teacherId: teacher.id, serialNumber: serial };
-  if (options.days) body.validDays = Number(options.days);
-  if (options.minutes) body.durationMinutes = Number(options.minutes);
-  const issued = await call(api, 'POST', '/v1/admin/usb-keys/issue', body, token);
+  const issued = await call(api, 'POST', '/v1/admin/usb-keys/issue', { teacherId: teacher.id, serialNumber: serial }, token);
   try {
     return tr.written(writeKeyFile(target, issued.token));
   } catch {
@@ -50,7 +47,7 @@ export async function issueKey(options) {
 export async function listKeys(options) {
   const { api, token } = await session(options);
   const { keys } = await call(api, 'GET', '/v1/admin/usb-keys', undefined, token);
-  return keys.map((key) => `${key.jti}  ${key.teacherName}  ${key.status}  ${new Date(key.validUntil).toLocaleDateString('tr-TR')}`).join('\n');
+  return keys.map((key) => `${key.jti}  ${key.teacherName}  ${key.status}  ${key.validUntil ? new Date(key.validUntil).toLocaleDateString('tr-TR') : 'Süresiz'}`).join('\n');
 }
 
 export async function revokeKey(jti, options) {

@@ -2,7 +2,6 @@ import { ApiError } from '../http.js';
 import { describeBoard, queueCommand } from '../commands.js';
 import { writeAudit } from '../audit.js';
 import { loadSettings } from '../settings-store.js';
-import { integer } from '../validate.js';
 
 async function visibleBoards(ctx) {
   const allowed = ctx.user.record.allowedBoardIds;
@@ -28,19 +27,15 @@ async function findBoard(ctx) {
 }
 
 async function issue(ctx, type) {
-  const [board, settings] = await Promise.all([findBoard(ctx), loadSettings(ctx.db, ctx.school.id)]);
+  const board = await findBoard(ctx);
   if (describeBoard(board, ctx.now()).status === 'offline') throw new ApiError(409, 'board_offline');
-  const minutes = type === 'unlock'
-    ? integer(ctx.body.minutes, { min: 1, max: settings.maxUnlockMinutes, fallback: settings.defaultUnlockMinutes })
-    : undefined;
   const [command] = await Promise.all([
-    queueCommand(ctx, { board, type, minutes, subject: ctx.user.record.id, createdBy: `teacher:${ctx.user.record.id}` }),
+    queueCommand(ctx, { board, type, subject: ctx.user.record.id, createdBy: `teacher:${ctx.user.record.id}` }),
     writeAudit(ctx.db, ctx.now(), {
       actor: `teacher:${ctx.user.record.id}`,
       action: `${type}_requested`,
       boardId: board.id,
       method: 'phone',
-      meta: { minutes: minutes ?? null },
     }),
   ]);
   return { commandId: command.id };

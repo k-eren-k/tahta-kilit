@@ -4,14 +4,11 @@ import { encodeToken, sha256Hex } from '@tahta/protocol/token.js';
 import { normalizeSerial } from '@tahta/protocol/drives.js';
 import { activeSigningKey } from '../seed.js';
 import { writeAudit } from '../audit.js';
-import { loadSettings } from '../settings-store.js';
-import { integer, text } from '../validate.js';
-
-const DAY_MS = 24 * 60 * 60 * 1000;
+import { text } from '../validate.js';
 
 function keyStatus(key, nowMs) {
   if (key.revokedAt) return 'revoked';
-  return nowMs >= key.validUntil ? 'expired' : 'active';
+  return key.validUntil !== null && key.validUntil !== undefined && nowMs >= key.validUntil ? 'expired' : 'active';
 }
 
 function describeKey(key, teachers, nowMs) {
@@ -37,7 +34,7 @@ async function findActiveTeacher(ctx) {
   return teacher;
 }
 
-function buildPayload({ teacher, serial, signingKey, nowMs, validDays, durationMinutes }) {
+function buildPayload({ teacher, serial, signingKey, nowMs }) {
   const issuedAt = Math.floor(nowMs / 1000);
   return {
     v: 1,
@@ -48,27 +45,22 @@ function buildPayload({ teacher, serial, signingKey, nowMs, validDays, durationM
     ser: sha256Hex(serial),
     iat: issuedAt,
     nbf: issuedAt,
-    exp: issuedAt + validDays * 86400,
-    dur: durationMinutes,
   };
 }
 
 async function issue(ctx) {
   const teacher = await findActiveTeacher(ctx);
-  const settings = await loadSettings(ctx.db, ctx.school.id);
   const serial = normalizeSerial(text(ctx.body.serialNumber, { min: 3, max: 100 }));
-  const validDays = integer(ctx.body.validDays, { min: 1, max: 365, fallback: 30 });
-  const durationMinutes = integer(ctx.body.durationMinutes, { min: 1, max: settings.maxUnlockMinutes * 6, fallback: 480 });
   const signingKey = activeSigningKey(ctx.school);
   const nowMs = ctx.now();
-  const payload = buildPayload({ teacher, serial, signingKey, nowMs, validDays, durationMinutes });
+  const payload = buildPayload({ teacher, serial, signingKey, nowMs });
   const token = encodeToken(payload, signingKey.privateKey);
   await ctx.db.usbKeys.insert({
     jti: payload.jti,
     teacherId: teacher.id,
     serialHash: payload.ser,
     validFrom: nowMs,
-    validUntil: nowMs + validDays * DAY_MS,
+    validUntil: null,
     revokedAt: null,
   });
   await writeAudit(ctx.db, nowMs, { actor: `admin:${ctx.user.id}`, action: 'usb_key_issued', method: 'usb', meta: { jti: payload.jti, teacher: teacher.username } });

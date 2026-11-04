@@ -10,7 +10,10 @@ const CHECK_EVERY_MS = 200;
 const MAX_UNLOCK_REPORT_MS = 24 * 60 * 60 * 1000;
 
 async function revokedList(ctx) {
-  const keys = await ctx.db.usbKeys.find({ revokedAt: { $ne: null }, validUntil: { $gt: ctx.now() } });
+  const keys = await ctx.db.usbKeys.find({
+    revokedAt: { $ne: null },
+    $or: [{ validUntil: { $gt: ctx.now() } }, { validUntil: null }],
+  });
   return keys.map((key) => key.jti);
 }
 

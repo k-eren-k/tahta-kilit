@@ -28,8 +28,8 @@ pub struct Payload {
     pub iat: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub nbf: Option<i64>,
-    #[serde(default)]
-    pub exp: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exp: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dur: Option<i64>,
 }
@@ -74,8 +74,10 @@ fn time_window_problem(payload: &Payload, now_seconds: i64) -> Option<&'static s
     if payload.v != 1 {
         return Some("bad_version");
     }
-    if now_seconds >= payload.exp {
-        return Some("expired");
+    match payload.exp {
+        Some(exp) if now_seconds >= exp => return Some("expired"),
+        None if payload.typ != "usb" => return Some("missing_exp"),
+        _ => {}
     }
     match payload.nbf {
         Some(not_before) if now_seconds < not_before => Some("not_yet_valid"),

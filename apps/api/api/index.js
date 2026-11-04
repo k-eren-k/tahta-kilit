@@ -49213,7 +49213,7 @@ function buildPayload({ type, board, subject, minutes, key, nowMs }) {
     iat: issuedAt,
     exp: issuedAt + COMMAND_LIFETIME_SECONDS
   };
-  if (type === "unlock") payload.dur = minutes;
+  if (type === "unlock" && minutes !== void 0) payload.dur = minutes;
   return payload;
 }
 async function queueCommand({ db, now, school }, { board, type, minutes, subject, createdBy }) {
@@ -49268,7 +49268,10 @@ var MAX_WAIT_MS = 8e3;
 var CHECK_EVERY_MS = 200;
 var MAX_UNLOCK_REPORT_MS = 24 * 60 * 60 * 1e3;
 async function revokedList(ctx) {
-  const keys = await ctx.db.usbKeys.find({ revokedAt: { $ne: null }, validUntil: { $gt: ctx.now() } });
+  const keys = await ctx.db.usbKeys.find({
+    revokedAt: { $ne: null },
+    $or: [{ validUntil: { $gt: ctx.now() } }, { validUntil: null }]
+  });
   return keys.map((key) => key.jti);
 }
 function reportedExpiry(ctx) {
@@ -49476,17 +49479,15 @@ async function findBoard(ctx) {
   return board;
 }
 async function issue(ctx, type) {
-  const [board, settings] = await Promise.all([findBoard(ctx), loadSettings(ctx.db, ctx.school.id)]);
+  const board = await findBoard(ctx);
   if (describeBoard(board, ctx.now()).status === "offline") throw new ApiError(409, "board_offline");
-  const minutes = type === "unlock" ? integer(ctx.body.minutes, { min: 1, max: settings.maxUnlockMinutes, fallback: settings.defaultUnlockMinutes }) : void 0;
   const [command] = await Promise.all([
-    queueCommand(ctx, { board, type, minutes, subject: ctx.user.record.id, createdBy: `teacher:${ctx.user.record.id}` }),
+    queueCommand(ctx, { board, type, subject: ctx.user.record.id, createdBy: `teacher:${ctx.user.record.id}` }),
     writeAudit(ctx.db, ctx.now(), {
       actor: `teacher:${ctx.user.record.id}`,
       action: `${type}_requested`,
       boardId: board.id,
-      method: "phone",
-      meta: { minutes: minutes ?? null }
+      method: "phone"
     })
   ]);
   return { commandId: command.id };
@@ -49649,10 +49650,8 @@ async function remove2(ctx) {
 }
 async function unlock(ctx) {
   const board = await findBoard2(ctx);
-  const settings = await loadSettings(ctx.db, ctx.school.id);
-  const minutes = integer(ctx.body.minutes, { min: 1, max: settings.maxUnlockMinutes, fallback: settings.defaultUnlockMinutes });
-  await queueCommand(ctx, { board, type: "unlock", minutes, subject: ctx.user.id, createdBy: `admin:${ctx.user.id}` });
-  await audit2(ctx, "unlock_requested", board, { minutes });
+  await queueCommand(ctx, { board, type: "unlock", subject: ctx.user.id, createdBy: `admin:${ctx.user.id}` });
+  await audit2(ctx, "unlock_requested", board);
   return { ok: true };
 }
 async function lock(ctx) {
@@ -49693,10 +49692,9 @@ function normalizeSerial(serial) {
 }
 
 // src/routes/admin-usb-keys.js
-var DAY_MS = 24 * 60 * 60 * 1e3;
 function keyStatus(key, nowMs) {
   if (key.revokedAt) return "revoked";
-  return nowMs >= key.validUntil ? "expired" : "active";
+  return key.validUntil !== null && key.validUntil !== void 0 && nowMs >= key.validUntil ? "expired" : "active";
 }
 function describeKey(key, teachers, nowMs) {
   return {
@@ -49718,7 +49716,7 @@ async function findActiveTeacher(ctx) {
   if (!teacher || teacher.disabled) throw new ApiError(404, "not_found");
   return teacher;
 }
-function buildPayload2({ teacher, serial, signingKey, nowMs, validDays, durationMinutes }) {
+function buildPayload2({ teacher, serial, signingKey, nowMs }) {
   const issuedAt = Math.floor(nowMs / 1e3);
   return {
     v: 1,
@@ -49728,27 +49726,22 @@ function buildPayload2({ teacher, serial, signingKey, nowMs, validDays, duration
     sub: teacher.id,
     ser: sha256Hex(serial),
     iat: issuedAt,
-    nbf: issuedAt,
-    exp: issuedAt + validDays * 86400,
-    dur: durationMinutes
+    nbf: issuedAt
   };
 }
 async function issue2(ctx) {
   const teacher = await findActiveTeacher(ctx);
-  const settings = await loadSettings(ctx.db, ctx.school.id);
   const serial = normalizeSerial(text(ctx.body.serialNumber, { min: 3, max: 100 }));
-  const validDays = integer(ctx.body.validDays, { min: 1, max: 365, fallback: 30 });
-  const durationMinutes = integer(ctx.body.durationMinutes, { min: 1, max: settings.maxUnlockMinutes * 6, fallback: 480 });
   const signingKey = activeSigningKey(ctx.school);
   const nowMs = ctx.now();
-  const payload = buildPayload2({ teacher, serial, signingKey, nowMs, validDays, durationMinutes });
+  const payload = buildPayload2({ teacher, serial, signingKey, nowMs });
   const token = encodeToken(payload, signingKey.privateKey);
   await ctx.db.usbKeys.insert({
     jti: payload.jti,
     teacherId: teacher.id,
     serialHash: payload.ser,
     validFrom: nowMs,
-    validUntil: nowMs + validDays * DAY_MS,
+    validUntil: null,
     revokedAt: null
   });
   await writeAudit(ctx.db, nowMs, { actor: `admin:${ctx.user.id}`, action: "usb_key_issued", method: "usb", meta: { jti: payload.jti, teacher: teacher.username } });
@@ -49832,7 +49825,7 @@ async function overview(ctx) {
   const [boards, teachers, activeKeys, settings] = await Promise.all([
     ctx.db.boards.find({}),
     ctx.db.teachers.find({}),
-    ctx.db.usbKeys.count({ revokedAt: null, validUntil: { $gt: nowMs } }),
+    ctx.db.usbKeys.count({ revokedAt: null, $or: [{ validUntil: { $gt: nowMs } }, { validUntil: null }] }),
     loadSettings(ctx.db, ctx.school.id)
   ]);
   return {

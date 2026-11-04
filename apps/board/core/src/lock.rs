@@ -13,6 +13,12 @@ pub fn unlock_for(rt: &mut Runtime, clock: &Clock, minutes: i64) {
     rt.dispatch(Event::Unlock);
 }
 
+pub fn unlock_indefinitely(rt: &mut Runtime, clock: &Clock) {
+    rt.unlocked_at = clock.now();
+    rt.unlocked_until = 0;
+    rt.dispatch(Event::Unlock);
+}
+
 pub fn lock_now(rt: &mut Runtime) {
     rt.unlocked_at = 0;
     rt.unlocked_until = 0;

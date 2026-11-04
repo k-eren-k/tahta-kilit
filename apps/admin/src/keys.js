@@ -1,5 +1,5 @@
-import { dateText } from '@tahta/web-kit/format.js';
 import { h } from '@tahta/web-kit/dom.js';
+import { dateText } from '@tahta/web-kit/format.js';
 import { avatar, listOf, row } from '@tahta/web-kit/rows.js';
 import { actionSheet, confirmSheet } from '@tahta/web-kit/sheets.js';
 import { showError, toast } from '@tahta/web-kit/toast.js';
@@ -17,7 +17,7 @@ function keyRow(key, onOpen) {
   return row({
     leading: avatar(key.teacherName),
     title: key.teacherName,
-    subtitle: `${A.until} ${dateText(key.validUntil, { short: true })}`,
+    subtitle: key.validUntil ? `${A.until} ${dateText(key.validUntil, { short: true })}` : A.keyUnlimited,
     trailing: h('span', { class: className }, text),
     onClick: key.status === 'active' ? () => onOpen(key) : null,
   });
@@ -61,8 +61,8 @@ export function renderKeys(host, { client, context, onSessionEnd }) {
     if (opening) return;
     opening = true;
     const loaded = await attempt(async () => {
-      const [{ teachers }, { settings }] = await Promise.all([client.get('/v1/admin/teachers'), client.get('/v1/admin/settings')]);
-      return { teachers: teachers.filter((teacher) => !teacher.disabled), settings };
+      const { teachers } = await client.get('/v1/admin/teachers');
+      return { teachers: teachers.filter((teacher) => !teacher.disabled) };
     });
     if (!loaded) {
       opening = false;

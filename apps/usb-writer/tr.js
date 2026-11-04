@@ -2,7 +2,7 @@ export const tr = {
   usage: [
     'Kullanım:',
     '  node usb-writer/writer.js drives',
-    '  node usb-writer/writer.js issue --api URL --user KULLANICI --pass PAROLA --teacher OGRETMEN --target BELLEK_YOLU [--serial SERI_NO] [--days 30] [--minutes 480]',
+    '  node usb-writer/writer.js issue --api URL --user KULLANICI --pass PAROLA --teacher OGRETMEN --target BELLEK_YOLU [--serial SERI_NO]',
     '  node usb-writer/writer.js list --api URL --user KULLANICI --pass PAROLA',
     '  node usb-writer/writer.js revoke JTI --api URL --user KULLANICI --pass PAROLA',
   ].join('\n'),

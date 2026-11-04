@@ -10,30 +10,10 @@ import { createBoardActions } from './board-actions.js';
 import { openPairSheet, openRenameSheet } from './board-sheets.js';
 
 const LIST_PATH = '/v1/admin/boards';
-const SETTINGS_PATH = '/v1/admin/settings';
-const SETTINGS_TTL_MS = 60_000;
-
-function limitsOf(response) {
-  const settings = response && response.settings;
-  return settings ? { defaultUnlockMinutes: settings.defaultUnlockMinutes, maxUnlockMinutes: settings.maxUnlockMinutes } : {};
-}
 
 export function renderBoards(screen, { client, context, onSessionEnd }) {
   const actions = createBoardActions({ client, onSessionEnd });
-  let settings = client.peek(SETTINGS_PATH);
-  let settingsAt = 0;
   let controller = null;
-
-  async function currentSettings() {
-    if (settings && Date.now() - settingsAt < SETTINGS_TTL_MS) return settings;
-    try {
-      settings = await client.get(SETTINGS_PATH);
-      settingsAt = Date.now();
-    } catch (error) {
-      if (error.status === 401) throw error;
-    }
-    return settings;
-  }
 
   const bulkText = h('span');
   const bulkBar = h('div', { class: 'bulk-bar', hidden: true }, bulkText, h('button', { type: 'button', class: 'btn btn-danger btn-small', onClick: lockAll }, icon('lock'), A.lockAll));
@@ -81,14 +61,8 @@ export function renderBoards(screen, { client, context, onSessionEnd }) {
     preferenceKey: 'tahtakilit.admin',
     searchThreshold: 5,
     top: [bulkBar],
-    fetchData: async () => {
-      const [data, current] = await Promise.all([client.get(LIST_PATH), currentSettings()]);
-      return { ...data, ...limitsOf(current) };
-    },
-    peekData: () => {
-      const data = client.peek(LIST_PATH);
-      return data ? { ...data, ...limitsOf(settings) } : null;
-    },
+    fetchData: () => client.get(LIST_PATH),
+    peekData: () => client.peek(LIST_PATH),
     tool: { describe: () => ({ icon: 'more', label: T.more }), run: openMenu },
     onDraw: (views, counts) => {
       bulkBar.hidden = counts.unlocked === 0;

@@ -1,6 +1,5 @@
 import { copyText } from '@tahta/web-kit/clipboard.js';
 import { h } from '@tahta/web-kit/dom.js';
-import { durationText } from '@tahta/web-kit/format.js';
 import { field, selectInput, textInput } from '@tahta/web-kit/forms.js';
 import { iconBadge, listOf, row } from '@tahta/web-kit/rows.js';
 import { formSheet, infoSheet } from '@tahta/web-kit/sheets.js';
@@ -9,17 +8,7 @@ import { A } from '@tahta/web-kit/tr-admin.js';
 import { T } from '@tahta/web-kit/tr.js';
 import { canShareKeyFile, downloadKeyFile, shareKeyFile } from './key-file.js';
 import { isUsbFlashSupported, listUsbDrives, pickFlashFolder, requestDrivePermission, writeKeyToFlash } from './usb-flash.js';
-const VALID_DAYS = [7, 30, 90, 180, 365];
-const KEY_MINUTES = [60, 120, 240, 480, 720];
-const DEFAULT_DAYS = 30;
-const DEFAULT_MINUTES = 480;
 const MIN_SERIAL_LENGTH = 3;
-
-export function minuteOptions(settings) {
-  const ceiling = settings.maxUnlockMinutes * 6;
-  const fitting = KEY_MINUTES.filter((minutes) => minutes <= ceiling);
-  return (fitting.length ? fitting : [ceiling]).map((minutes) => ({ id: minutes, label: durationText(minutes) }));
-}
 
 export async function openReadySheet(issued, teacherName) {
   const rows = [];
@@ -35,8 +24,8 @@ export async function openReadySheet(issued, teacherName) {
         const uri = await pickFlashFolder();
         await writeKeyToFlash(uri, issued.token);
         toast(A.keyWritten);
-      } catch {
-        toast(A.keyWriteFailed, 'error');
+      } catch (error) {
+        toast(typeof error === 'string' ? error : error?.message || A.keyWriteFailed, 'error');
       }
     };
     rows.push(row({ leading: iconBadge('usb'), title: A.writeToFlash, subtitle: '.tahtakilit/anahtar.tkk', onClick: writeToFlash }));
@@ -50,44 +39,54 @@ export async function openReadySheet(issued, teacherName) {
   });
 }
 
-export async function openIssueSheet({ teachers, settings, onIssue, onSessionEnd }) {
+export async function openIssueSheet({ teachers, onIssue, onSessionEnd }) {
   const teacher = selectInput(teachers.map((entry) => ({ id: entry.id, label: entry.fullName })), teachers[0].id);
   const serial = textInput({ maxlength: 100, autocapitalize: 'characters', name: 'serial' });
-  const days = selectInput(VALID_DAYS.map((count) => ({ id: count, label: `${count} ${A.daysShort}` })), DEFAULT_DAYS);
-  const minutes = selectInput(minuteOptions(settings), DEFAULT_MINUTES);
   const serialField = field(A.serialNumber, serial, { hint: A.serialHelp });
   const usbRows = [];
+  const devicesHost = h('div', { class: 'stack' });
   if (await isUsbFlashSupported()) {
-    const detect = row({
+    const scan = row({
       leading: iconBadge('usb'),
-      title: A.usbDetect,
+      title: A.usbSelect,
       subtitle: A.usbDetectHint,
       onClick: async () => {
         try {
-          const { pending } = await listUsbDrives();
-          const names = Object.keys(pending);
-          if (names.length === 0) return toast(A.usbNone, 'info');
-          const detectedSerial = await requestDrivePermission(names[0]);
-          if (detectedSerial.length >= MIN_SERIAL_LENGTH) {
-            serial.value = detectedSerial;
-            serialField.setError('');
-            toast(A.usbSerialFilled);
-          } else {
-            toast(A.usbNoSerial, 'error');
+          const { pending = {}, granted = {} } = await listUsbDrives();
+          const devices = [...Object.entries(granted), ...Object.entries(pending)];
+          if (devices.length === 0) {
+            devicesHost.replaceChildren();
+            return toast(A.usbNone, 'info');
           }
-        } catch {
-          toast(A.usbPermissionDenied, 'error');
+          devicesHost.replaceChildren(listOf(devices.map(([deviceName, device]) => row({
+            leading: iconBadge('usb'),
+            title: device.name || device.product || A.usbSelect,
+            subtitle: device.manufacturer || A.usbSelectHint,
+            onClick: async () => {
+              try {
+                const detectedSerial = await requestDrivePermission(deviceName);
+                if (detectedSerial.length < MIN_SERIAL_LENGTH) return toast(A.usbNoSerial, 'error');
+                serial.value = detectedSerial;
+                serialField.setError('');
+                toast(A.usbSerialFilled);
+              } catch (error) {
+                toast(typeof error === 'string' ? error : error?.message || A.usbPermissionDenied, 'error');
+              }
+            },
+          }))));
+        } catch (error) {
+          toast(typeof error === 'string' ? error : error?.message || A.usbPermissionDenied, 'error');
         }
       },
     });
-    usbRows.push(detect);
+    usbRows.push(scan);
   }
   const body = h('div', { class: 'stack' },
     field(A.teacher, teacher),
     ...(usbRows.length ? [listOf(usbRows)] : []),
+    devicesHost,
     serialField,
-    field(A.validDays, days),
-    field(A.keyMinutes, minutes),
+    h('p', { class: 'muted' }, A.keyUnlimitedHelp),
   );
   return formSheet({
     title: A.newKey,
@@ -99,7 +98,7 @@ export async function openIssueSheet({ teachers, settings, onIssue, onSessionEnd
       serialField.setError(serialNumber.length >= MIN_SERIAL_LENGTH ? '' : A.serialTooShort);
       if (serialNumber.length < MIN_SERIAL_LENGTH) return false;
       try {
-        const issued = await onIssue({ teacherId: teacher.value, serialNumber, validDays: Number(days.value), durationMinutes: Number(minutes.value) });
+        const issued = await onIssue({ teacherId: teacher.value, serialNumber });
         return { issued, teacherName: teacher.selectedOptions[0].textContent };
       } catch (error) {
         if (error.status === 401) onSessionEnd();

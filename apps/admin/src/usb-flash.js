@@ -5,13 +5,7 @@ const ANDROID =
   (window.__TAURI_INTERNALS__?.os === 'android' || /android/i.test(navigator.userAgent));
 
 export async function isUsbFlashSupported() {
-  if (!ANDROID) return false;
-  try {
-    await invoke('plugin:usbflash|list_devices');
-    return true;
-  } catch {
-    return false;
-  }
+  return ANDROID;
 }
 
 export async function listUsbDrives() {

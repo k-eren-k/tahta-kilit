@@ -7,7 +7,6 @@ import { changedSince } from '@tahta/web-kit/poller.js';
 import { A } from '@tahta/web-kit/tr-admin.js';
 import { T } from '@tahta/web-kit/tr.js';
 import { logDetail, logName, logTone } from '../../admin/src/activity.js';
-import { minuteOptions } from '../../admin/src/key-sheets.js';
 import { createLoader } from '../../admin/src/requests.js';
 import { toRequest, validateValues } from '../../admin/src/settings-form.js';
 
@@ -31,6 +30,18 @@ describe('tahta görünümü', () => {
     assert.equal(pendingOutcome({ ...unlockedBoard, unlockedUntil: NOW + 40 * MINUTE }, pending, NOW + 1000), 'done');
     assert.equal(pendingOutcome(unlockedBoard, pending, NOW + 1000), 'waiting');
     assert.equal(pendingOutcome(lockedBoard, pending, NOW + PENDING_MS + 1), 'expired');
+  });
+
+  it('süresiz açma beklemesini bitiş zamanı olmayan açık tahta ile sonuçlandırır', () => {
+    const pending = { kind: 'unlock', until: null, expiresAt: NOW + PENDING_MS };
+    const opened = { ...lockedBoard, status: 'unlocked', unlockedUntil: null };
+    assert.equal(pendingOutcome(opened, pending, NOW + 1000), 'done');
+    assert.deepEqual(
+      [displayBoard(opened, undefined, NOW).status, displayBoard(opened, undefined, NOW).until],
+      ['unlocked', null],
+    );
+    const opening = displayBoard(lockedBoard, pending, NOW);
+    assert.deepEqual([opening.status, opening.busy, opening.until], ['unlocked', 'opening', null]);
   });
 
   it('kilitleme beklemesini sonuçlandırır', () => {
@@ -240,11 +251,4 @@ describe('yönetici ekranı mantığı', () => {
     assert.equal(validateValues({ ...values, days: [] }), A.daysRequired);
   });
 
-  it('flash anahtar süre seçeneklerini üst sınıra uydurur', () => {
-    const minutes = (maxUnlockMinutes) => minuteOptions({ maxUnlockMinutes }).map((option) => option.id);
-    assert.deepEqual(minutes(120), [60, 120, 240, 480, 720]);
-    assert.deepEqual(minutes(40), [60, 120, 240]);
-    assert.deepEqual(minutes(5), [30]);
-    assert.equal(minuteOptions({ maxUnlockMinutes: 120 })[3].label, '8 sa');
-  });
 });

@@ -88,10 +88,10 @@ describe('tahta yaşam döngüsü', () => {
     await daemon.networkStep();
     const listed = (await teacher.get('/v1/teacher/boards')).json.boards.find((entry) => entry.id === board.id);
     assert.equal(listed.status, 'unlocked');
-    assert.ok(listed.unlockedUntil > clock.now());
+    assert.equal(listed.unlockedUntil, null);
   });
 
-  it('öğretmen açar, süre bitince kendiliğinden kilitlenir', async () => {
+  it('öğretmen açınca tahta otomatik kilit saatini geçse de açık kalır', async () => {
     const daemon = createTestDaemon({ url: server.url, clock, directory: temporaryDirectory() });
     const board = await pairDaemon({ daemon, admin, className: '7-A' });
     await daemon.networkStep();
@@ -102,12 +102,12 @@ describe('tahta yaşam döngüsü', () => {
     await daemon.networkStep();
     const listed = (await teacher.get('/v1/teacher/boards')).json.boards.find((entry) => entry.id === board.id);
     assert.equal(listed.status, 'unlocked');
-    clock.advance(29 * MINUTE);
+    const start = clock.now();
+    const autoLockAt = new Date(start);
+    autoLockAt.setHours(17, 0, 0, 0);
+    clock.advance(autoLockAt.getTime() - start + MINUTE);
     daemon.localStep();
     assert.equal(daemon.view().screen, 'unlocked');
-    clock.advance(2 * MINUTE);
-    daemon.localStep();
-    assert.equal(daemon.view().screen, 'locked');
   });
 
   it('kilitle komutu açık tahtayı hemen kilitler', async () => {
@@ -122,15 +122,16 @@ describe('tahta yaşam döngüsü', () => {
     assert.equal(daemon.view().screen, 'locked');
   });
 
-  it('süre sınırı aşılamaz', async () => {
+  it('eski istemcilerin dakika alanını süresiz açmaya dönüştürür', async () => {
     const daemon = createTestDaemon({ url: server.url, clock, directory: temporaryDirectory() });
     const board = await pairDaemon({ daemon, admin, className: '7-C' });
     await daemon.networkStep();
-    assert.equal((await teacher.post(`/v1/teacher/boards/${board.id}/unlock`, { minutes: 5000 })).status, 400);
-    assert.equal((await teacher.post(`/v1/teacher/boards/${board.id}/unlock`, { minutes: 0 })).status, 400);
+    assert.equal((await teacher.post(`/v1/teacher/boards/${board.id}/unlock`, { minutes: 5000 })).status, 200);
+    await daemon.networkStep();
+    assert.equal(daemon.view().unlockedUntil, 0);
   });
 
-  it('otomatik kilit saatinde açık tahta kilitlenir', async () => {
+  it('süresiz açma okul saatindeki otomatik kilitten etkilenmez', async () => {
     const daemon = createTestDaemon({ url: server.url, clock, directory: temporaryDirectory() });
     const board = await pairDaemon({ daemon, admin, className: '8-A' });
     await admin.patch('/v1/admin/settings', { maxUnlockMinutes: 720 });
@@ -141,12 +142,9 @@ describe('tahta yaşam döngüsü', () => {
     const start = clock.now();
     const autoLockAt = new Date(start);
     autoLockAt.setHours(17, 0, 0, 0);
-    clock.advance(autoLockAt.getTime() - start - MINUTE);
+    clock.advance(autoLockAt.getTime() - start + MINUTE);
     daemon.localStep();
     assert.equal(daemon.view().screen, 'unlocked');
-    clock.advance(2 * MINUTE);
-    daemon.localStep();
-    assert.equal(daemon.view().screen, 'locked');
     await admin.patch('/v1/admin/settings', { maxUnlockMinutes: 120 });
   });
 

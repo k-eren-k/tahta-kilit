@@ -46,7 +46,7 @@ fn teacher_command(world: &World, action: &str, body: serde_json::Value) {
 }
 
 fn issue_usb(world: &World, serial: &str) -> (String, String) {
-    let body = json!({ "teacherId": world.teacher_id, "serialNumber": serial, "validDays": 30, "durationMinutes": 60 });
+    let body = json!({ "teacherId": world.teacher_id, "serialNumber": serial });
     let (status, issued) = world.admin.post("/v1/admin/usb-keys/issue", body);
     assert_eq!(status, 200);
     (issued["token"].as_str().unwrap().to_string(), issued["jti"].as_str().unwrap().to_string())
@@ -56,25 +56,19 @@ fn issue_usb(world: &World, serial: &str) -> (String, String) {
 fn pairing_unlock_and_lock_through_the_phone_path() {
     let world = pair_board();
     assert_eq!(world.rig.daemon.view().class_name, "5-B");
-    teacher_command(&world, "unlock", json!({ "minutes": 30 }));
+    teacher_command(&world, "unlock", json!({}));
     assert_eq!(world.rig.daemon.state(), State::Unlocked);
-    assert!(world.rig.daemon.view().unlocked_until.is_some());
+    assert_eq!(world.rig.daemon.view().unlocked_until, None);
     teacher_command(&world, "lock", json!({}));
     assert_eq!(world.rig.daemon.state(), State::Locked);
 }
 
 #[test]
-fn unlock_expires_by_itself_and_distrusted_clock_locks() {
+fn indefinite_unlock_has_no_timeout_and_distrusted_clock_locks() {
     let world = pair_board();
-    teacher_command(&world, "unlock", json!({ "minutes": 1 }));
+    teacher_command(&world, "unlock", json!({}));
     assert_eq!(world.rig.daemon.state(), State::Unlocked);
-    world.rig.skew_ms.store(61_000, Ordering::SeqCst);
-    world.rig.daemon.local_step();
-    assert_eq!(world.rig.daemon.state(), State::Locked);
-    world.rig.skew_ms.store(0, Ordering::SeqCst);
-    world.rig.daemon.network_step();
-    teacher_command(&world, "unlock", json!({ "minutes": 30 }));
-    assert_eq!(world.rig.daemon.state(), State::Unlocked);
+    assert_eq!(world.rig.daemon.view().unlocked_until, None);
     world.rig.skew_ms.store(-3_600_000, Ordering::SeqCst);
     world.rig.daemon.local_step();
     assert_eq!(world.rig.daemon.state(), State::Locked);
@@ -93,6 +87,7 @@ fn usb_key_unlocks_only_on_the_matching_drive() {
     world.rig.usb.insert("ser-123", "/mnt/real", Some(&token));
     world.rig.daemon.local_step();
     assert_eq!(world.rig.daemon.state(), State::Unlocked);
+    assert_eq!(world.rig.daemon.view().unlocked_until, None);
 }
 
 #[test]

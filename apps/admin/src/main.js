@@ -6,10 +6,8 @@ import { createShell, watchConnectivity } from '@tahta/web-kit/shell.js';
 import { T } from '@tahta/web-kit/tr.js';
 import { A } from '@tahta/web-kit/tr-admin.js';
 import { renderBoards } from './boards-tab.js';
-import { renderLogs } from './logs.js';
 import { renderOverview } from './overview.js';
 import { renderPeople } from './people.js';
-import { renderSettings } from './settings.js';
 
 const root = document.getElementById('app');
 const client = createClient('tahtakilit.admin');
@@ -30,8 +28,6 @@ function openShell() {
       tab('overview', A.tabOverview, 'overview', renderOverview),
       tab('boards', A.tabBoards, 'boards', renderBoards),
       tab('people', A.tabPeople, 'teachers', renderPeople),
-      tab('logs', A.tabLogs, 'logs', renderLogs),
-      tab('settings', A.tabSettings, 'settings', renderSettings),
     ],
   });
   shell.go('overview');
