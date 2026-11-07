@@ -38,6 +38,5 @@ fi
 
 MANIFEST="$(find "$ANDROID" -name AndroidManifest.xml -path '*src/main*' | head -1)"
 if ! grep -q usb.host "$MANIFEST"; then
-  sed -i 's/<application/<uses-feature android:name="android.hardware.usb.host" android:required="false" \/>
-    <application/' "$MANIFEST"
+  sed -i 's|<application|<uses-feature android:name="android.hardware.usb.host" android:required="false" />\n    <application|' "$MANIFEST"
 fi
