@@ -27,9 +27,16 @@ if ! grep -q libaums "$GRADLE"; then
   sed -i '0,/^dependencies {/s//dependencies {\n    implementation("com.github.mjdev:libaums:0.10.0")/' "$GRADLE"
 fi
 
+# Repository ekleme - daha sağlam yaklaşım
 SETTINGS="$ANDROID/build.gradle.kts"
 if ! grep -q jitpack "$SETTINGS"; then
-  sed -i '0,/mavenCentral()/s//mavenCentral()\n        maven { url = uri("https:\/\/jitpack.io") }/' "$SETTINGS"
+  # mavenCentral() varsa onun altına ekle, yoksa repositories bloğunun sonuna ekle
+  if grep -q 'mavenCentral()' "$SETTINGS"; then
+    sed -i '/mavenCentral()/a\        maven { url = uri("https://jitpack.io") }' "$SETTINGS"
+  else
+    # repositories bloğunu bul ve içine ekle
+    sed -i '/repositories\s*{/,/}/s|}\s*$|    maven { url = uri("https://jitpack.io") }\n}|' "$SETTINGS"
+  fi
 fi
 
 MANIFEST="$(find "$ANDROID" -name AndroidManifest.xml -path '*src/main*' | head -1)"

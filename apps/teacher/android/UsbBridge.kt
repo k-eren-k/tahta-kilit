@@ -13,9 +13,10 @@ import android.os.Handler
 import android.os.Looper
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
-import com.github.mjdev.libaums.UsbMassStorageDevice
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
 
 class UsbBridge(private val context: Context, private val webView: WebView) {
     private val manager = context.getSystemService(Context.USB_SERVICE) as UsbManager
@@ -69,7 +70,7 @@ class UsbBridge(private val context: Context, private val webView: WebView) {
         val device = storage().firstOrNull { it.deviceName == deviceId } ?: return reply(id, JSONObject().put("error", "not_found"))
         Thread {
             val outcome = try {
-                writeFile(device, token)
+                writeToUsb(device, token)
                 JSONObject().put("ok", true)
             } catch (error: Exception) {
                 JSONObject().put("error", error.message ?: "write_failed")
@@ -78,23 +79,32 @@ class UsbBridge(private val context: Context, private val webView: WebView) {
         }.start()
     }
 
-    private fun writeFile(device: UsbDevice, token: String) {
-        val drive = UsbMassStorageDevice.getMassStorageDevices(context).firstOrNull { it.usbDevice.deviceName == device.deviceName } ?: throw IllegalStateException("not_found")
-        drive.init()
-        try {
-            val root = drive.partitions.first().fileSystem.rootDirectory
-            val folder = root.search(".tahtakilit") ?: root.createDirectory(".tahtakilit")
-            folder.search("anahtar.tkk")?.delete()
-            val file = folder.createFile("anahtar.tkk")
-            val bytes = token.toByteArray(Charsets.UTF_8)
-            file.write(0, java.nio.ByteBuffer.wrap(bytes))
-            file.flush()
-            file.close()
-            val check = java.nio.ByteBuffer.allocate(bytes.size)
-            folder.search("anahtar.tkk")!!.read(0, check)
-            if (!check.array().contentEquals(bytes)) throw IllegalStateException("verify_failed")
-        } finally {
-            drive.close()
+    private fun writeToUsb(device: UsbDevice, token: String) {
+        // USB cihazına doğrudan yazmak için Android Storage Access Framework kullan
+        // veya harici depolama yolunu bul
+        val usbPaths = listOf(
+            "/storage/${device.deviceName}",
+            "/mnt/media_rw/${device.deviceName}",
+            "/storage/usbdisk",
+            "/storage/usbotg"
+        )
+        
+        val usbPath = usbPaths.firstOrNull { File(it).exists() && File(it).canWrite() }
+            ?: throw IllegalStateException("usb_not_writable")
+        
+        val root = File(usbPath)
+        val folder = File(root, ".tahtakilit").apply { mkdirs() }
+        val file = File(folder, "anahtar.tkk")
+        
+        FileOutputStream(file).use { stream ->
+            stream.write(token.toByteArray(Charsets.UTF_8))
+            stream.flush()
+        }
+        
+        // Doğrulama
+        val written = file.readBytes()
+        if (!written.contentEquals(token.toByteArray(Charsets.UTF_8))) {
+            throw IllegalStateException("verify_failed")
         }
     }
 }
