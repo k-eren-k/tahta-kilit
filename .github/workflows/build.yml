@@ -67,6 +67,8 @@ jobs:
       - name: USB köprüsünü ekle
         if: matrix.app == 'teacher'
         run: sh tools/android-usb-bridge.sh apps/teacher
+      - name: Android durum çubuğu ve dosya kaydetme
+        run: sh tools/android-key-file-bridge.sh apps/${{ matrix.app }}
       - name: APK derle
         working-directory: apps/${{ matrix.app }}
         run: |

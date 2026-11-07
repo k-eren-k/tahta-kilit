@@ -27,6 +27,8 @@ export const T = {
   flashRescan: 'Tekrar ara',
   flashWriting: 'Anahtar yazılıyor…',
   flashWritten: (name) => `Anahtar ${name} belleğine yazıldı.`,
+  flashDownload: 'Anahtar dosyasını indir',
+  flashDownloadSaved: 'anahtar.tkk dosyası kaydedildi.',
   flashUnsupported: 'Bu özellik yalnızca Android uygulamasında çalışır.',
   flashVerifyFailed: 'Yazılan anahtar doğrulanamadı.',
   flashTimeout: 'Bellek yanıt vermedi.',

@@ -6,7 +6,7 @@ import { formSheet, infoSheet } from '@tahta/web-kit/sheets.js';
 import { showError, toast } from '@tahta/web-kit/toast.js';
 import { A } from '@tahta/web-kit/tr-admin.js';
 import { T } from '@tahta/web-kit/tr.js';
-import { canShareKeyFile, downloadKeyFile, shareKeyFile } from './key-file.js';
+import { canShareKeyFile, downloadKeyFile, shareKeyFile } from '@tahta/web-kit/key-file.js';
 
 const VALID_DAYS = [7, 30, 90, 180, 365];
 const DEFAULT_DAYS = 30;
@@ -19,7 +19,18 @@ export function openReadySheet(issued, teacherName) {
     };
     rows.push(row({ leading: iconBadge('share'), title: A.shareKey, subtitle: issued.fileName, onClick: share }));
   }
-  rows.push(row({ leading: iconBadge('download'), title: A.download, subtitle: issued.fileName, onClick: () => downloadKeyFile(issued) }));
+  rows.push(row({
+    leading: iconBadge('download'),
+    title: A.download,
+    subtitle: issued.fileName,
+    onClick: async () => {
+      try {
+        await downloadKeyFile(issued);
+      } catch (error) {
+        showError(error);
+      }
+    },
+  }));
   rows.push(row({ leading: iconBadge('copy'), title: A.copyKey, onClick: async () => toast((await copyText(issued.token)) ? A.keyCopied : T.genericError) }));
   return infoSheet({
     title: A.keyReady,
