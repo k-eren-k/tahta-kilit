@@ -1,4 +1,3 @@
-import { matchesQuery } from '@tahta/web-kit/format.js';
 import { h } from '@tahta/web-kit/dom.js';
 import { searchInput } from '@tahta/web-kit/forms.js';
 import { avatar, listOf, row } from '@tahta/web-kit/rows.js';
@@ -8,31 +7,22 @@ import { A } from '@tahta/web-kit/tr-admin.js';
 import { T } from '@tahta/web-kit/tr.js';
 import { emptyState, failureState, skeletons } from '@tahta/web-kit/widgets.js';
 import { createAttempt, createLoader } from './requests.js';
-import { openCreateTeacherSheet, showTemporaryPassword } from './teacher-sheets.js';
+import { openTeacherForm, openTempPasswordSheet } from './teacher-sheets.js';
 
 const PATH = '/v1/admin/teachers';
-const SEARCH_THRESHOLD = 6;
 
-function teacherRow(teacher, onOpen) {
-  const badges = [];
-  if (teacher.mustChangePassword) badges.push(h('span', { class: 'badge badge-warn' }, A.mustChange));
-  if (teacher.disabled) badges.push(h('span', { class: 'badge badge-bad' }, A.disabled));
-  return row({ leading: avatar(teacher.fullName), title: teacher.fullName, subtitle: teacher.username, trailing: badges, onClick: () => onOpen(teacher) });
+function badgeFor(teacher) {
+  if (teacher.disabled) return h('span', { class: 'badge badge-bad' }, A.disabled);
+  if (teacher.mustChangePassword) return h('span', { class: 'badge' }, A.mustChange);
+  return null;
 }
 
-export function renderTeachers(host, { client, context, onSessionEnd }) {
+export function renderTeachers(screen, { client, context, onSessionEnd }) {
   const attempt = createAttempt(onSessionEnd);
   const cached = client.peek(PATH);
   const state = { teachers: cached ? cached.teachers : null, query: '' };
   const listHost = h('div', { class: 'stack' });
-  const search = searchInput({
-    placeholder: A.searchTeachers,
-    onInput: (value) => {
-      state.query = value;
-      draw();
-    },
-  });
-  const searchBox = h('div', { hidden: true }, search.node);
+  const search = searchInput({ placeholder: A.searchTeachers, onInput: (value) => { state.query = value.trim().toLowerCase(); draw(); } });
 
   const guard = createLoader({ onSessionEnd, onFailure: (error) => (state.teachers ? showError(error) : listHost.replaceChildren(failureState(error, refresh))) });
   const refresh = () =>
@@ -42,18 +32,18 @@ export function renderTeachers(host, { client, context, onSessionEnd }) {
     });
 
   function draw() {
-    const all = state.teachers;
-    searchBox.hidden = all.length <= SEARCH_THRESHOLD;
-    if (all.length === 0) return listHost.replaceChildren(emptyState({ iconName: 'teachers', title: A.noTeachers, text: A.teacherHint }));
-    const shown = all.filter((teacher) => matchesQuery([teacher.fullName, teacher.username], state.query));
-    if (shown.length === 0) return listHost.replaceChildren(emptyState({ iconName: 'search', title: T.noResults }));
-    listHost.replaceChildren(listOf(shown.map((teacher) => teacherRow(teacher, openActions))));
+    if (state.teachers.length === 0) return listHost.replaceChildren(emptyState({ iconName: 'teachers', title: A.noTeachers, text: A.teacherHint }));
+    const shown = state.teachers.filter((teacher) => `${teacher.fullName} ${teacher.username}`.toLowerCase().includes(state.query));
+    listHost.replaceChildren(listOf(shown.map((teacher) => row({ leading: avatar(teacher.fullName), title: teacher.fullName, subtitle: teacher.username, trailing: badgeFor(teacher), onClick: () => openActions(teacher) }))));
   }
 
   async function reset(teacher) {
     if (!(await confirmSheet({ title: A.resetPassword, message: A.resetPasswordAsk(teacher.fullName), confirmLabel: A.resetPassword }))) return;
     const result = await attempt(() => client.post(`${PATH}/${teacher.id}/reset-password`, {}));
-    if (result) showTemporaryPassword({ name: teacher.fullName, password: result.temporaryPassword });
+    if (result) {
+      openTempPasswordSheet(teacher.fullName, result.temporaryPassword);
+      refresh();
+    }
   }
 
   async function toggle(teacher) {
@@ -64,7 +54,7 @@ export function renderTeachers(host, { client, context, onSessionEnd }) {
   }
 
   async function remove(teacher) {
-    if (!(await confirmSheet({ title: A.deleteTeacherTitle, message: `${teacher.fullName}. ${A.deleteTeacherText}`, confirmLabel: T.delete, danger: true }))) return;
+    if (!(await confirmSheet({ title: A.deleteTeacherTitle, message: A.deleteTeacherText, confirmLabel: T.delete, danger: true }))) return;
     if (await attempt(() => client.remove(`${PATH}/${teacher.id}`))) {
       toast(A.teacherDeleted);
       refresh();
@@ -77,27 +67,16 @@ export function renderTeachers(host, { client, context, onSessionEnd }) {
       subtitle: teacher.username,
       actions: [
         { label: A.resetPassword, icon: 'key', run: () => reset(teacher) },
-        { label: teacher.disabled ? A.enable : A.disable, icon: 'power', run: () => toggle(teacher) },
-        { label: T.delete, icon: 'trash', danger: true, run: () => remove(teacher) },
+        { label: teacher.disabled ? A.enable : A.disable, icon: 'teachers', run: () => toggle(teacher) },
+        { label: T.delete, icon: 'close', danger: true, run: () => remove(teacher) },
       ],
     });
   }
 
-  function openCreate() {
-    openCreateTeacherSheet({
-      onSessionEnd,
-      onCreate: async (body) => {
-        const created = await client.post(PATH, body);
-        refresh();
-        return created;
-      },
-    });
-  }
-
-  host.append(searchBox, listHost);
-  context.fab({ icon: 'plus', label: A.addTeacher, onClick: openCreate });
+  screen.append(search.node, listHost);
+  context.fab({ icon: 'plus', label: A.addTeacher, onClick: () => openTeacherForm({ onSessionEnd, onCreate: async (body) => { const created = await client.post(PATH, body); refresh(); return created; } }) });
   if (state.teachers) draw();
-  else listHost.replaceChildren(...skeletons(3, 'row'));
+  else listHost.replaceChildren(...skeletons(4, 'row'));
   refresh();
   return null;
 }

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { evaluateToken } from '@tahta/protocol/token-rules.js';
 import { sha256Hex } from '@tahta/protocol/token.js';
 import { normalizeSerial } from '@tahta/protocol/drives.js';
-import { setNotice, unlockFor, unlockIndefinitely } from './lock-actions.js';
+import { setNotice, unlockOpen } from './lock-actions.js';
 
 const MAX_FAILURES = 5;
 const BLOCK_MS = 60_000;
@@ -60,8 +60,7 @@ function tryDrive(rt, drive, mountpoint, limiter) {
   }
   limiter.reset();
   recordEvent(rt, 'usb_unlock', result.payload);
-  if (result.payload.dur != null) unlockFor(rt, result.payload.dur);
-  else unlockIndefinitely(rt);
+  unlockOpen(rt);
 }
 
 export function createUsbStep(limiter = createAttemptLimiter()) {

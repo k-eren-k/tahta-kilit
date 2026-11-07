@@ -9,6 +9,8 @@ import * as pairing from './routes/pairing.js';
 import * as board from './routes/board.js';
 import * as auth from './routes/auth.js';
 import * as teacher from './routes/teacher.js';
+import * as dailyCode from './routes/daily-code.js';
+import * as boardRemoval from './routes/board-removal.js';
 import * as adminTeachers from './routes/admin-teachers.js';
 import * as adminBoards from './routes/admin-boards.js';
 import * as adminUsbKeys from './routes/admin-usb-keys.js';
@@ -16,7 +18,7 @@ import * as adminSettings from './routes/admin-settings.js';
 import * as adminOverview from './routes/admin-overview.js';
 import * as health from './routes/health.js';
 
-const ROUTE_MODULES = [health, pairing, board, auth, teacher, adminTeachers, adminBoards, adminUsbKeys, adminSettings, adminOverview];
+const ROUTE_MODULES = [health, pairing, board, auth, teacher, dailyCode, boardRemoval, adminTeachers, adminBoards, adminUsbKeys, adminSettings, adminOverview];
 const PLATFORM_PREFIX = /^\/api(?=\/v1\/)/;
 
 function buildContext(request, url, rawBody, state) {

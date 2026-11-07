@@ -74,12 +74,7 @@ export function createBoardScreen(screen, options) {
   }
 
   function unlock(view) {
-    expect(view.id, { kind: 'unlock', until: null });
-    return send(view.id, 'unlock', {});
-  }
-
-  function extend(view) {
-    expect(view.id, { kind: 'unlock', until: null });
+    expect(view.id, { kind: 'unlock' });
     return send(view.id, 'unlock', {});
   }
 
@@ -93,7 +88,7 @@ export function createBoardScreen(screen, options) {
     key: (view) => view.id,
     create: createBoardCard({
       clock,
-      actions: { unlock, extend, lock, expired: () => draw() },
+      actions: { unlock, lock },
       tool: customTool || (useFavorites ? favoriteTool : null),
     }),
   });

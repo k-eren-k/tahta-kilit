@@ -1,5 +1,5 @@
 use crate::events::BoardEvent;
-use crate::lock::{set_notice, unlock_for, unlock_indefinitely};
+use crate::lock::{set_notice, unlock_open};
 use crate::machine::State;
 use crate::runtime::Core;
 use crate::usb_drives::normalize_serial;
@@ -71,11 +71,7 @@ fn try_drive(core: &Core, entry: &Entry, content: &str) {
         Verdict::Accepted(payload) => {
             rt.usb.failures = 0;
             record(core, "usb_unlock", &payload.jti, "");
-            if let Some(minutes) = payload.dur {
-                unlock_for(&mut rt, &core.clock, minutes);
-            } else {
-                unlock_indefinitely(&mut rt, &core.clock);
-            }
+            unlock_open(&mut rt, &core.clock);
         }
         Verdict::Rejected { reason, payload } => {
             rt.usb.failures += 1;

@@ -1,11 +1,16 @@
 import { createBoardScreen } from '@tahta/web-kit/board-screen.js';
 import { T } from '@tahta/web-kit/tr.js';
+import { h } from '@tahta/web-kit/dom.js';
 import { emptyState } from '@tahta/web-kit/widgets.js';
+import { createDailyCodeCard } from './daily-code-card.js';
 
 const SEARCH_THRESHOLD = 5;
 
 export function renderBoards(screen, { client, onSessionEnd }) {
-  const controller = createBoardScreen(screen, {
+  const card = createDailyCodeCard({ client, onSessionEnd });
+  const list = h('div', { class: 'stack' });
+  screen.append(card.node, list);
+  const controller = createBoardScreen(list, {
     client,
     onSessionEnd,
     listPath: '/v1/teacher/boards',
@@ -15,5 +20,8 @@ export function renderBoards(screen, { client, onSessionEnd }) {
     searchThreshold: SEARCH_THRESHOLD,
     renderEmpty: () => emptyState({ title: T.noBoards, text: T.noBoardsTeacher }),
   });
-  return () => controller.stop();
+  return () => {
+    card.stop();
+    controller.stop();
+  };
 }

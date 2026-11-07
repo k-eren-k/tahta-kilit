@@ -2,11 +2,7 @@ import { TokenError, verifyToken } from './token.js';
 
 function checkTimeWindow(payload, nowSeconds) {
   if (payload.v !== 1) return 'bad_version';
-  if (payload.exp === undefined) {
-    if (payload.typ !== 'usb') return 'missing_exp';
-  } else if (typeof payload.exp !== 'number' || !Number.isFinite(payload.exp) || nowSeconds >= payload.exp) {
-    return 'expired';
-  }
+  if (typeof payload.exp !== 'number' || nowSeconds >= payload.exp) return 'expired';
   if (typeof payload.nbf === 'number' && nowSeconds < payload.nbf) return 'not_yet_valid';
   return null;
 }
@@ -14,7 +10,7 @@ function checkTimeWindow(payload, nowSeconds) {
 function checkBinding(payload, context) {
   if (!context.allowedTypes.includes(payload.typ)) return 'wrong_type';
   if (payload.typ === 'usb') {
-    if (!context.serialHash || payload.ser !== context.serialHash) return 'serial_mismatch';
+    if (payload.ser && payload.ser !== context.serialHash) return 'serial_mismatch';
   } else if (payload.bid !== context.boardId) {
     return 'wrong_board';
   }

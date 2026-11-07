@@ -8,7 +8,7 @@ use crate::machine::{Event, State};
 use crate::pacing::next_delay_ms;
 use crate::pairing::pairing_step;
 use crate::poll::poll_step;
-use crate::runtime::{fresh_runtime, Core, KeyReader};
+use crate::runtime::{fresh_runtime, Core, KeyReader, UninstallHook};
 use crate::schedule::should_auto_lock;
 use crate::usb::{default_read_key_file, usb_step};
 use crate::usb_drives::{default_provider, UsbProvider};
@@ -31,6 +31,7 @@ pub struct DaemonOptions {
     pub usb_provider: Box<dyn UsbProvider>,
     pub read_key_file: KeyReader,
     pub long_poll_ms: u64,
+    pub on_uninstall: UninstallHook,
 }
 
 impl DaemonOptions {
@@ -43,6 +44,7 @@ impl DaemonOptions {
             hostname: system_hostname(),
             usb_provider: default_provider(),
             read_key_file: Box::new(|mountpoint| default_read_key_file(mountpoint)),
+            on_uninstall: Box::new(crate::uninstall::schedule),
             long_poll_ms: std::env::var("TAHTA_LONG_POLL_MS").ok().and_then(|value| value.parse().ok()).unwrap_or(8000),
         }
     }
@@ -88,8 +90,13 @@ impl Daemon {
             hostname: options.hostname,
             usb_provider: options.usb_provider,
             read_key: options.read_key_file,
+            on_uninstall: options.on_uninstall,
         };
         Self { core: Arc::new(core), running: Arc::new(AtomicBool::new(false)), handles: Mutex::new(Vec::new()) }
+    }
+
+    pub fn submit_code(&self, code: &str) -> bool {
+        crate::code_entry::submit_code(&self.core, code)
     }
 
     pub fn state(&self) -> State {
@@ -109,9 +116,7 @@ impl Daemon {
             class_name: rt.identity.as_ref().map(|identity| identity.class_name.clone()).unwrap_or_default(),
             online: rt.online,
             notice: rt.notice.as_ref().map(|notice| notice.kind.to_string()),
-            unlocked_until: (rt.state == State::Unlocked)
-                .then_some(rt.unlocked_until)
-                .filter(|until| *until > 0),
+            unlocked_until: (rt.state == State::Unlocked && rt.unlocked_until < crate::lock::NEVER_MS).then_some(rt.unlocked_until),
         }
     }
 
@@ -157,9 +162,7 @@ impl Daemon {
             return;
         }
         let config = rt.identity.as_ref().and_then(|identity| identity.config.clone());
-        let timed_out = rt.unlocked_until > 0
-            && (now >= rt.unlocked_until || should_auto_lock(config.as_ref(), rt.unlocked_at, now));
-        if timed_out || !trusted {
+        if now >= rt.unlocked_until || !trusted || should_auto_lock(config.as_ref(), rt.unlocked_at, now) {
             lock_now(&mut rt);
         }
     }

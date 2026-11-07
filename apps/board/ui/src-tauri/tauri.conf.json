@@ -45,8 +45,6 @@
           "/lib/systemd/system/tahtakilit-daemon.service": "../../packaging/tahtakilit-daemon.service",
           "/lib/systemd/system/tahtakilit-ui.service": "../../packaging/tahtakilit-ui.service",
           "/etc/lightdm/lightdm.conf.d/50-tahtakilit.conf": "../../packaging/50-tahtakilit.conf",
-          "/etc/X11/xorg.conf.d/10-tahtakilit.conf": "../../packaging/10-tahtakilit.conf",
-          "/etc/sysctl.d/50-tahtakilit.conf": "../../packaging/50-tahtakilit-sysctl.conf",
           "/etc/systemd/logind.conf.d/50-tahtakilit.conf": "../../packaging/50-tahtakilit-logind.conf",
           "/usr/lib/tahtakilit/grant-display-access.sh": "../../packaging/grant-display-access.sh",
           "/etc/tahtakilit/daemon.env": "../../packaging/daemon.env"

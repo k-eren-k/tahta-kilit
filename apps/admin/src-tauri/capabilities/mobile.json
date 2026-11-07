@@ -4,5 +4,5 @@
   "description": "Kamera ile QR okuma",
   "windows": ["main"],
   "platforms": ["android", "iOS"],
-  "permissions": ["barcode-scanner:default", "usbflash:default"]
+  "permissions": ["barcode-scanner:default"]
 }

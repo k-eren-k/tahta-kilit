@@ -1,6 +1,6 @@
 import { tr } from './tr.js';
 import { encodeQr, qrToSvg } from './qr.js';
-import { subscribe } from './transport.js';
+import { submitCode, subscribe } from './transport.js';
 import { element } from './dom.js';
 import { renderLocked } from './locked.js';
 import { lockDownPage } from './hardening.js';
@@ -49,7 +49,7 @@ function render(view) {
   lastKey = key;
   if (view.screen === 'pairing') return renderPairing(view);
   if (view.screen === 'unlocked' && lockedUi) return lockedUi.open();
-  lockedUi = renderLocked(root, view);
+  lockedUi = renderLocked(root, view, { onCode: submitCode });
 }
 
 function tickClock() {

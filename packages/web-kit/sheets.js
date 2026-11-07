@@ -42,12 +42,12 @@ export function actionSheet({ title, subtitle, actions }) {
   return handle;
 }
 
-export function formSheet({ title, subtitle, body, submitLabel = T.save, onSubmit, afterClose, focus = true }) {
+export function formSheet({ title, subtitle, body, submitLabel = T.save, onSubmit, afterClose, focus = true, danger = false }) {
   formCounter += 1;
   const formId = `sheet-form-${formCounter}`;
   const form = h('form', { id: formId, class: 'stack', novalidate: true }, body);
   const cancel = h('button', { type: 'button', class: 'btn', onClick: () => handle.close() }, T.cancel);
-  const submit = h('button', { type: 'submit', form: formId, class: 'btn btn-primary' }, submitLabel);
+  const submit = h('button', { type: 'submit', form: formId, class: danger ? 'btn btn-danger' : 'btn btn-primary' }, submitLabel);
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     const done = await guarded(submit, () => onSubmit());

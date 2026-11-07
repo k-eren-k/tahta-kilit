@@ -1,4 +1,5 @@
 import { signRequest } from '@tahta/protocol/request-signing.js';
+import { NEVER_MS } from './lock-actions.js';
 
 export class BoardApiError extends Error {
   constructor(status, code, serverTime) {
@@ -44,7 +45,9 @@ export function createBoardApi({ baseUrl, fetchImpl = fetch, clock, getIdentity 
   return {
     pairingStart: (publicKey, hostname) => send('POST', '/v1/pairing/start', { publicKey, hostname }, false),
     pairingStatus: (pairingId) => send('GET', `/v1/pairing/${pairingId}/status`, undefined, false),
-    poll: (state, unlockedUntil, waitMs = 0) => sendSigned('POST', '/v1/board/poll', { state, unlockedUntil: unlockedUntil || null, waitMs }),
+    poll: (state, unlockedUntil, waitMs = 0) => sendSigned('POST', '/v1/board/poll', { state, unlockedUntil: unlockedUntil && unlockedUntil < NEVER_MS ? unlockedUntil : null, waitMs }),
+    submitRemoval: (code) => sendSigned('POST', '/v1/board/removal', { code }),
+    submitCode: (code) => sendSigned('POST', '/v1/board/code', { code }),
     acknowledge: (commandId, ok, reason) => sendSigned('POST', '/v1/board/command-ack', { commandId, ok, reason }),
     sendEvents: (events) => sendSigned('POST', '/v1/board/events', { events }),
   };

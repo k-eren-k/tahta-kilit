@@ -8,6 +8,17 @@ const UI_DIRECTORY = resolve(join(dirname(fileURLToPath(import.meta.url)), '..',
 export function createUiServer({ daemon }) {
   return createServer((request, response) => {
     const pathname = new URL(request.url, 'http://localhost').pathname;
+    if (request.method === 'POST' && pathname === '/code') {
+      let raw = '';
+      request.on('data', (chunk) => { raw += chunk; });
+      request.on('end', async () => {
+        const code = (() => { try { return String(JSON.parse(raw).code || ''); } catch { return ''; } })();
+        const ok = await daemon.submitCode(code);
+        response.writeHead(200, { 'content-type': 'application/json' });
+        response.end(JSON.stringify({ ok }));
+      });
+      return undefined;
+    }
     if (request.method !== 'GET') {
       response.writeHead(405);
       return response.end();

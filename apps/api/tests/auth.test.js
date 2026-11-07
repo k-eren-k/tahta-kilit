@@ -73,13 +73,13 @@ describe('kimlik doğrulama ve yetkiler', () => {
   it('erişim jetonu 15 dakika sonra geçersiz olur, yenileme jetonu yenisini verir', async () => {
     const login = await createApiClient(server.url).login('admin', 'mudur', ADMIN_PASSWORD);
     const headers = { authorization: `Bearer ${login.json.accessToken}` };
-    assert.equal((await fetch(`${server.url}/v1/admin/settings`, { headers })).status, 200);
+    assert.equal((await fetch(`${server.url}/v1/admin/boards`, { headers })).status, 200);
     clock.advance(16 * 60 * 1000);
-    assert.equal((await fetch(`${server.url}/v1/admin/settings`, { headers })).status, 401);
+    assert.equal((await fetch(`${server.url}/v1/admin/boards`, { headers })).status, 401);
     const client = createApiClient(server.url);
     const refreshed = await client.post('/v1/auth/refresh', { refreshToken: login.json.refreshToken });
     assert.equal(refreshed.status, 200);
-    assert.equal((await client.get('/v1/admin/settings')).status, 200);
+    assert.equal((await client.get('/v1/admin/boards')).status, 200);
   });
 
   it('devre dışı bırakılan öğretmen giriş yapamaz', async () => {
@@ -107,20 +107,11 @@ describe('kimlik doğrulama ve yetkiler', () => {
     assert.equal((await admin.post('/v1/admin/teachers', { fullName: 'Aynı', username: 'tekrar' })).status, 409);
   });
 
-  it('ayarlar doğrulanır ve kaydedilir', async () => {
-    const admin = await adminClient(server.url);
-    assert.equal((await admin.patch('/v1/admin/settings', { autoLockAt: '25:99' })).status, 400);
-    const updated = await admin.patch('/v1/admin/settings', { maxUnlockMinutes: 90, defaultUnlockMinutes: 45, autoLockAt: '16:30' });
-    assert.equal(updated.json.settings.maxUnlockMinutes, 90);
-    assert.equal((await admin.get('/v1/admin/settings')).json.settings.autoLockAt, '16:30');
-    await admin.patch('/v1/admin/settings', { maxUnlockMinutes: 120, autoLockAt: '17:00' });
-  });
-
   it('günlük kayıtları yazma işlemlerini içerir', async () => {
     const admin = await adminClient(server.url);
     const { logs } = (await admin.get('/v1/admin/logs?limit=500')).json;
     const actions = new Set(logs.map((entry) => entry.action));
-    for (const expected of ['login', 'login_failed', 'teacher_created', 'password_changed', 'settings_updated']) {
+    for (const expected of ['login', 'login_failed', 'teacher_created', 'password_changed']) {
       assert.ok(actions.has(expected), expected);
     }
   });

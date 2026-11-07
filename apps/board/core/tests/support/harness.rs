@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::path::Path;
-use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
 use tahta_board_core::clock::NowFn;
 use tahta_board_core::usb_drives::{UsbDrive, UsbProvider};
@@ -38,19 +38,23 @@ pub struct Rig {
     pub daemon: Arc<Daemon>,
     pub usb: FakeUsb,
     pub skew_ms: Arc<AtomicI64>,
+    pub uninstalled: Arc<AtomicBool>,
 }
 
 pub fn build_rig(api_url: &str, directory: &Path) -> Rig {
     let usb = FakeUsb::default();
     let skew_ms = Arc::new(AtomicI64::new(0));
     let skew = Arc::clone(&skew_ms);
+    let uninstalled = Arc::new(AtomicBool::new(false));
+    let flag = Arc::clone(&uninstalled);
     let real: NowFn = tahta_board_core::clock::wall_clock();
     let mut options = DaemonOptions::new(api_url, directory.to_path_buf());
     options.system_now = Arc::new(move || real() + skew.load(Ordering::SeqCst));
     options.hostname = "test-tahta".into();
     options.long_poll_ms = 0;
+    options.on_uninstall = Box::new(move || flag.store(true, Ordering::SeqCst));
     options.usb_provider = Box::new(Provider(usb.clone()));
     let files = Arc::clone(&usb.files);
     options.read_key_file = Box::new(move |mountpoint| files.lock().unwrap().get(mountpoint).cloned());
-    Rig { daemon: Arc::new(Daemon::new(options)), usb, skew_ms }
+    Rig { daemon: Arc::new(Daemon::new(options)), usb, skew_ms, uninstalled }
 }

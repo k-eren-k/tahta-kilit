@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import { encodeQr, qrToSvg } from '../../board/ui/qr.js';
-import { clockTime, createServerClock, dayLabel, matchesQuery, quickMinutes, relativeTime, remainingText } from '@tahta/web-kit/format.js';
+import { clockTime, createServerClock, dayLabel, matchesQuery, relativeTime, remainingText } from '@tahta/web-kit/format.js';
 import { adminClient, createClock, createTeacher, createTestDaemon, pairDaemon, startApp, temporaryDirectory } from './helpers.js';
 
 const MINUTE = 60 * 1000;
@@ -50,12 +50,6 @@ describe('biçimlendirme', () => {
     assert.equal(remainingText(now + 12 * MINUTE - 1, now), '12 dk kaldı');
   });
 
-  it('hızlı süre seçeneklerini üst sınıra göre kırpar', () => {
-    assert.deepEqual(quickMinutes(120), [15, 30, 45, 60, 90, 120]);
-    assert.deepEqual(quickMinutes(40), [15, 30]);
-    assert.deepEqual(quickMinutes(10), [10]);
-  });
-
   it('arama Türkçe harfleri ve büyük harfi doğru eşler', () => {
     assert.equal(matchesQuery(['IŞIK Sınıfı'], 'ışık'), true);
     assert.equal(matchesQuery(['5-A'], '6'), false);
@@ -98,7 +92,7 @@ describe('özet ve kalan süre', () => {
     const daemon = createTestDaemon({ url: server.url, clock, directory: temporaryDirectory() });
     const board = await pairDaemon({ daemon, admin, className: '8-A' });
     await daemon.networkStep();
-    await admin.post(`/v1/admin/boards/${board.id}/unlock`, { minutes: 30 });
+    await admin.post(`/v1/admin/boards/${board.id}/unlock`, {});
     await daemon.networkStep();
     await daemon.networkStep();
     const overview = (await admin.get('/v1/admin/overview')).json;
@@ -117,11 +111,11 @@ describe('özet ve kalan süre', () => {
     assert.equal(anonymous.status, 401);
   });
 
-  it('telefon uygulamasından açılan tahta süre sınırı olmadan açık görünür', async () => {
+  it('açık tahta öğretmen ve yönetici listesinde süresiz görünür', async () => {
     const daemon = createTestDaemon({ url: server.url, clock, directory: temporaryDirectory() });
     const board = await pairDaemon({ daemon, admin, className: '9-A' });
     await daemon.networkStep();
-    await teacher.post(`/v1/teacher/boards/${board.id}/unlock`, { minutes: 45 });
+    await teacher.post(`/v1/teacher/boards/${board.id}/unlock`, {});
     await daemon.networkStep();
     await daemon.networkStep();
     const fromTeacher = (await teacher.get('/v1/teacher/boards')).json;
@@ -130,10 +124,7 @@ describe('özet ve kalan süre', () => {
     assert.equal(listed.unlockedUntil, null);
     assert.equal(fromTeacher.serverTime, clock.now());
     const fromAdmin = (await admin.get('/v1/admin/boards')).json;
-    assert.equal(fromAdmin.boards.find((entry) => entry.id === board.id).unlockedUntil, null);
-    clock.advance(24 * 60 * MINUTE);
-    await daemon.localStep();
-    assert.equal(daemon.view().screen, 'unlocked');
+    assert.equal(fromAdmin.boards.find((entry) => entry.id === board.id).unlockedUntil, listed.unlockedUntil);
   });
 
   it('kilitli tahtada bitiş zamanı boştur', async () => {

@@ -15514,7 +15514,7 @@ var require_updater = __commonJS({
     var __toCommonJS = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
     var updater_exports = {};
     __export2(updater_exports, {
-      update: () => update3,
+      update: () => update2,
       updateMany: () => updateMany,
       updateOne: () => updateOne
     });
@@ -15544,7 +15544,7 @@ var require_updater = __commonJS({
       $replaceRoot: import_replaceRoot.$replaceRoot,
       $replaceWith: import_replaceWith.$replaceWith
     };
-    function update3(obj, modifier, arrayFilters, condition, options) {
+    function update2(obj, modifier, arrayFilters, condition, options) {
       const docs = [obj];
       const res = updateOne(
         docs,
@@ -15813,7 +15813,7 @@ var require_cjs = __commonJS({
       aggregate: () => aggregate,
       default: () => index_default,
       find: () => find,
-      update: () => update3,
+      update: () => update2,
       updateMany: () => updateMany,
       updateOne: () => updateOne
     });
@@ -15860,7 +15860,7 @@ var require_cjs = __commonJS({
     function aggregate(collection, pipeline, options) {
       return new Aggregator(pipeline, makeOpts(options)).run(collection);
     }
-    function update3(obj, modifier, arrayFilters, condition, options) {
+    function update2(obj, modifier, arrayFilters, condition, options) {
       return updater.update(obj, modifier, arrayFilters, condition, {
         cloneMode: options?.cloneMode,
         queryOptions: makeOpts(options?.queryOptions)
@@ -15891,7 +15891,7 @@ var require_cjs = __commonJS({
       Query: Query2,
       aggregate,
       find,
-      update: update3,
+      update: update2,
       updateMany,
       updateOne
     };
@@ -25789,9 +25789,9 @@ var require_update2 = __commonJS({
     };
     exports.UpdateOperation = UpdateOperation;
     var UpdateOneOperation = class extends UpdateOperation {
-      constructor(ns, filter, update3, options) {
-        super(ns, [makeUpdateStatement(filter, update3, { ...options, multi: false })], options);
-        if (!(0, utils_1.hasAtomicOperators)(update3, options)) {
+      constructor(ns, filter, update2, options) {
+        super(ns, [makeUpdateStatement(filter, update2, { ...options, multi: false })], options);
+        if (!(0, utils_1.hasAtomicOperators)(update2, options)) {
           throw new error_1.MongoInvalidArgumentError("Update document requires atomic operators");
         }
       }
@@ -25814,9 +25814,9 @@ var require_update2 = __commonJS({
     };
     exports.UpdateOneOperation = UpdateOneOperation;
     var UpdateManyOperation = class extends UpdateOperation {
-      constructor(ns, filter, update3, options) {
-        super(ns, [makeUpdateStatement(filter, update3, { ...options, multi: true })], options);
-        if (!(0, utils_1.hasAtomicOperators)(update3, options)) {
+      constructor(ns, filter, update2, options) {
+        super(ns, [makeUpdateStatement(filter, update2, { ...options, multi: true })], options);
+        if (!(0, utils_1.hasAtomicOperators)(update2, options)) {
           throw new error_1.MongoInvalidArgumentError("Update document requires atomic operators");
         }
       }
@@ -25863,14 +25863,14 @@ var require_update2 = __commonJS({
       }
     };
     exports.ReplaceOneOperation = ReplaceOneOperation;
-    function makeUpdateStatement(filter, update3, options) {
+    function makeUpdateStatement(filter, update2, options) {
       if (filter == null || typeof filter !== "object") {
         throw new error_1.MongoInvalidArgumentError("Selector must be a valid JavaScript object");
       }
-      if (update3 == null || typeof update3 !== "object") {
+      if (update2 == null || typeof update2 !== "object") {
         throw new error_1.MongoInvalidArgumentError("Document must be a valid JavaScript object");
       }
-      const op = { q: filter, u: update3 };
+      const op = { q: filter, u: update2 };
       if (typeof options.upsert === "boolean") {
         op.upsert = options.upsert;
       }
@@ -30503,18 +30503,18 @@ var require_find_and_modify = __commonJS({
     };
     exports.FindOneAndReplaceOperation = FindOneAndReplaceOperation;
     var FindOneAndUpdateOperation = class extends FindAndModifyOperation {
-      constructor(collection, filter, update3, options) {
+      constructor(collection, filter, update2, options) {
         if (filter == null || typeof filter !== "object") {
           throw new error_1.MongoInvalidArgumentError('Argument "filter" must be an object');
         }
-        if (update3 == null || typeof update3 !== "object") {
+        if (update2 == null || typeof update2 !== "object") {
           throw new error_1.MongoInvalidArgumentError('Argument "update" must be an object');
         }
-        if (!(0, utils_1.hasAtomicOperators)(update3, options)) {
+        if (!(0, utils_1.hasAtomicOperators)(update2, options)) {
           throw new error_1.MongoInvalidArgumentError("Update document requires atomic operators");
         }
         super(collection, filter, options);
-        this.update = update3;
+        this.update = update2;
         this.options = options;
       }
       buildCommandDocument(connection, session) {
@@ -30904,8 +30904,8 @@ var require_collection = __commonJS({
        * @param update - The modifications to apply
        * @param options - Optional settings for the command
        */
-      async updateOne(filter, update3, options) {
-        return await (0, execute_operation_1.executeOperation)(this.client, new update_2.UpdateOneOperation(this.s.namespace, filter, update3, (0, utils_1.resolveOptions)(this, options)));
+      async updateOne(filter, update2, options) {
+        return await (0, execute_operation_1.executeOperation)(this.client, new update_2.UpdateOneOperation(this.s.namespace, filter, update2, (0, utils_1.resolveOptions)(this, options)));
       }
       /**
        * Replace a document in a collection with another document
@@ -30928,8 +30928,8 @@ var require_collection = __commonJS({
        * @param update - The modifications to apply
        * @param options - Optional settings for the command
        */
-      async updateMany(filter, update3, options) {
-        return await (0, execute_operation_1.executeOperation)(this.client, new update_2.UpdateManyOperation(this.s.namespace, filter, update3, (0, utils_1.resolveOptions)(this, options)));
+      async updateMany(filter, update2, options) {
+        return await (0, execute_operation_1.executeOperation)(this.client, new update_2.UpdateManyOperation(this.s.namespace, filter, update2, (0, utils_1.resolveOptions)(this, options)));
       }
       /**
        * Delete a document from a collection
@@ -31200,8 +31200,8 @@ var require_collection = __commonJS({
       async findOneAndReplace(filter, replacement, options) {
         return await (0, execute_operation_1.executeOperation)(this.client, new find_and_modify_1.FindOneAndReplaceOperation(this, filter, replacement, (0, utils_1.resolveOptions)(this, options)));
       }
-      async findOneAndUpdate(filter, update3, options) {
-        return await (0, execute_operation_1.executeOperation)(this.client, new find_and_modify_1.FindOneAndUpdateOperation(this, filter, update3, (0, utils_1.resolveOptions)(this, options)));
+      async findOneAndUpdate(filter, update2, options) {
+        return await (0, execute_operation_1.executeOperation)(this.client, new find_and_modify_1.FindOneAndUpdateOperation(this, filter, update2, (0, utils_1.resolveOptions)(this, options)));
       }
       /**
        * Execute an aggregation framework pipeline against the collection, needs MongoDB \>= 2.2
@@ -44441,19 +44441,19 @@ var require_memory_code_points = __commonJS({
     var sparse_bitfield_1 = __importDefault(require_sparse_bitfield());
     function createMemoryCodePoints(data) {
       let offset = 0;
-      function read2() {
+      function read() {
         const size = data.readUInt32BE(offset);
         offset += 4;
         const codepoints = data.slice(offset, offset + size);
         offset += size;
         return (0, sparse_bitfield_1.default)({ buffer: codepoints });
       }
-      const unassigned_code_points = read2();
-      const commonly_mapped_to_nothing = read2();
-      const non_ASCII_space_characters = read2();
-      const prohibited_characters = read2();
-      const bidirectional_r_al = read2();
-      const bidirectional_l = read2();
+      const unassigned_code_points = read();
+      const commonly_mapped_to_nothing = read();
+      const non_ASCII_space_characters = read();
+      const prohibited_characters = read();
+      const bidirectional_r_al = read();
+      const bidirectional_l = read();
       return {
         unassigned_code_points,
         commonly_mapped_to_nothing,
@@ -45142,8 +45142,8 @@ var require_command_builder = __commonJS({
       return createUpdateOperation(model, index, true, options);
     };
     exports.buildUpdateManyOperation = buildUpdateManyOperation;
-    function validateUpdate(update3, options) {
-      if (!(0, utils_1.hasAtomicOperators)(update3, options)) {
+    function validateUpdate(update2, options) {
+      if (!(0, utils_1.hasAtomicOperators)(update2, options)) {
         throw new error_1.MongoAPIError("Client bulk write update models must only contain atomic modifiers (start with $) and must not be empty.");
       }
     }
@@ -47973,8 +47973,8 @@ var require_gridfs = __commonJS({
        */
       async rename(id, filename, options) {
         const filter = { _id: id };
-        const update3 = { $set: { filename } };
-        const { matchedCount } = await this.s._filesCollection.updateOne(filter, update3, options);
+        const update2 = { $set: { filename } };
+        const { matchedCount } = await this.s._filesCollection.updateOne(filter, update2, options);
         if (matchedCount === 0) {
           throw new error_1.MongoRuntimeError(`File with id ${id} not found`);
         }
@@ -48486,6 +48486,8 @@ var errors = {
   conflict: "Bu kay\u0131t zaten var.",
   pairing_invalid: "E\u015Fle\u015Ftirme kodu ge\xE7ersiz veya s\xFCresi dolmu\u015F.",
   board_offline: "Tahta \xE7evrimd\u0131\u015F\u0131 g\xF6r\xFCn\xFCyor.",
+  code_wrong: "\u015Eifre yanl\u0131\u015F.",
+  code_blocked: "\xC7ok fazla hatal\u0131 deneme, l\xFCtfen bekleyin.",
   weak_password: "Parola en az 8 karakter olmal\u0131d\u0131r.",
   too_long: "\u0130stek \xE7ok b\xFCy\xFCk.",
   server_error: "Beklenmeyen bir hata olu\u015Ftu."
@@ -48654,23 +48656,23 @@ function createMemoryEngine({ file = null } = {}) {
         rows(name).push(copy);
         changed();
       },
-      async update(filter, update3) {
+      async update(filter, update2) {
         const target = cursorFor(filter, rows(name), { limit: 1 })[0];
         if (!target) return { matched: 0 };
-        (0, import_updater.update)(target, update3);
+        (0, import_updater.update)(target, update2);
         changed();
         return { matched: 1 };
       },
-      async updateMany(filter, update3) {
+      async updateMany(filter, update2) {
         const targets = matches(filter, rows(name)).all();
-        targets.forEach((target) => (0, import_updater.update)(target, update3));
+        targets.forEach((target) => (0, import_updater.update)(target, update2));
         changed();
         return { matched: targets.length };
       },
-      async findOneAndUpdate(filter, update3, options = {}) {
+      async findOneAndUpdate(filter, update2, options = {}) {
         const target = cursorFor(filter, rows(name), { sort: options.sort, limit: 1 })[0];
         if (!target) return null;
-        (0, import_updater.update)(target, update3);
+        (0, import_updater.update)(target, update2);
         changed();
         return structuredClone(target);
       },
@@ -48731,9 +48733,9 @@ async function createMongoEngine({ uri, dbName }) {
       find: (filter = {}, options = {}) => applyOptions(target.find(filter, { projection: PROJECTION }), options).toArray(),
       findOne: (filter = {}, options = {}) => target.findOne(filter, { projection: PROJECTION, sort: options.sort }),
       insert: (document) => target.insertOne({ ...document }).then(() => void 0, translate),
-      update: (filter, update3) => target.updateOne(filter, update3).then((result) => ({ matched: result.matchedCount })),
-      updateMany: (filter, update3) => target.updateMany(filter, update3).then((result) => ({ matched: result.matchedCount })),
-      findOneAndUpdate: (filter, update3, options = {}) => target.findOneAndUpdate(filter, update3, { returnDocument: "after", sort: options.sort }).then(withoutId),
+      update: (filter, update2) => target.updateOne(filter, update2).then((result) => ({ matched: result.matchedCount })),
+      updateMany: (filter, update2) => target.updateMany(filter, update2).then((result) => ({ matched: result.matchedCount })),
+      findOneAndUpdate: (filter, update2, options = {}) => target.findOneAndUpdate(filter, update2, { returnDocument: "after", sort: options.sort }).then(withoutId),
       delete: (filter = {}) => target.deleteMany(filter).then((result) => ({ deleted: result.deletedCount })),
       count: (filter = {}) => target.countDocuments(filter)
     };
@@ -48866,19 +48868,13 @@ function pairingCode() {
 }
 
 // src/settings-store.js
-var defaultSettings = () => ({
-  maxUnlockMinutes: 120,
-  defaultUnlockMinutes: 40,
-  schoolHours: { start: "08:30", end: "16:00", days: [1, 2, 3, 4, 5] },
+var FIXED = {
+  schoolHours: { start: "07:00", end: "17:00", days: [0, 1, 2, 3, 4, 5, 6] },
   autoLockAt: "17:00"
-});
-var FIELDS = ["maxUnlockMinutes", "defaultUnlockMinutes", "schoolHours", "autoLockAt"];
-function publicSettings(document) {
-  return Object.fromEntries(FIELDS.map((field) => [field, document[field]]));
-}
-async function loadSettings(db, schoolId) {
-  const document = await db.settings.findOne({ schoolId });
-  return publicSettings(document || defaultSettings());
+};
+var defaultSettings = () => ({ ...FIXED, schoolHours: { ...FIXED.schoolHours, days: [...FIXED.schoolHours.days] } });
+async function loadSettings() {
+  return defaultSettings();
 }
 
 // src/seed.js
@@ -49084,13 +49080,6 @@ function integer(value, { min, max, fallback }) {
   if (!Number.isInteger(value) || value < min || value > max) throw new ApiError(400, "validation");
   return value;
 }
-function optional(value, check) {
-  return value === void 0 ? void 0 : check(value);
-}
-function clock(value) {
-  if (typeof value !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) throw new ApiError(400, "validation");
-  return value;
-}
 function username(value) {
   const cleaned = text(value, { min: 3, max: 40 }).toLowerCase();
   if (!/^[a-z0-9._-]+$/.test(cleaned)) throw new ApiError(400, "validation");
@@ -49200,7 +49189,7 @@ function describeBoard(board, nowMs) {
     createdAt: board.createdAt
   };
 }
-function buildPayload({ type, board, subject, minutes, key, nowMs }) {
+function buildPayload({ type, board, subject, key, nowMs }) {
   const issuedAt = Math.floor(nowMs / 1e3);
   const payload = {
     v: 1,
@@ -49213,19 +49202,21 @@ function buildPayload({ type, board, subject, minutes, key, nowMs }) {
     iat: issuedAt,
     exp: issuedAt + COMMAND_LIFETIME_SECONDS
   };
-  if (type === "unlock" && minutes !== void 0) payload.dur = minutes;
   return payload;
 }
-async function queueCommand({ db, now, school }, { board, type, minutes, subject, createdBy }) {
+function signCommand({ school }, { board, type, subject, nowMs }) {
   const key = activeSigningKey(school);
+  return encodeToken(buildPayload({ type, board, subject, key, nowMs }), key.privateKey);
+}
+async function queueCommand(ctx, { board, type, subject, createdBy }) {
+  const { db, now } = ctx;
   const nowMs = now();
-  const token = encodeToken(buildPayload({ type, board, subject, minutes, key, nowMs }), key.privateKey);
+  const token = signCommand(ctx, { board, type, subject, nowMs });
   const id = randomUUID3();
   const command = {
     id,
     boardId: board.id,
     type,
-    minutes: minutes || null,
     token,
     createdBy,
     createdAt: nowMs,
@@ -49268,10 +49259,7 @@ var MAX_WAIT_MS = 8e3;
 var CHECK_EVERY_MS = 200;
 var MAX_UNLOCK_REPORT_MS = 24 * 60 * 60 * 1e3;
 async function revokedList(ctx) {
-  const keys = await ctx.db.usbKeys.find({
-    revokedAt: { $ne: null },
-    $or: [{ validUntil: { $gt: ctx.now() } }, { validUntil: null }]
-  });
+  const keys = await ctx.db.usbKeys.find({ revokedAt: { $ne: null }, validUntil: { $gt: ctx.now() } });
   return keys.map((key) => key.jti);
 }
 function reportedExpiry(ctx) {
@@ -49300,9 +49288,12 @@ async function poll(ctx) {
   return { serverTime: ctx.now(), command, revokedJtis, config };
 }
 async function applyAcknowledged(ctx, command) {
+  if (command.type === "uninstall") {
+    await Promise.all([ctx.db.boards.delete({ id: ctx.board.id }), ctx.db.commands.delete({ boardId: ctx.board.id, id: { $ne: command.id } })]);
+    return;
+  }
   const unlocking = command.type === "unlock";
-  const until = unlocking && command.minutes ? ctx.now() + command.minutes * 6e4 : null;
-  await ctx.db.boards.update({ id: ctx.board.id }, { $set: { lastSeenAt: ctx.now(), state: unlocking ? "unlocked" : "locked", unlockedUntil: until } });
+  await ctx.db.boards.update({ id: ctx.board.id }, { $set: { lastSeenAt: ctx.now(), state: unlocking ? "unlocked" : "locked", unlockedUntil: null } });
 }
 async function acknowledge(ctx) {
   const commandId = text(ctx.body.commandId, { min: 1, max: 80 });
@@ -49458,6 +49449,36 @@ var teacher_exports = {};
 __export(teacher_exports, {
   register: () => register4
 });
+
+// src/usb-key-issue.js
+import { randomUUID as randomUUID6 } from "node:crypto";
+var DAY_MS = 24 * 60 * 60 * 1e3;
+function buildPayload2({ teacher, signingKey, nowMs, validDays, durationMinutes }) {
+  const issuedAt = Math.floor(nowMs / 1e3);
+  return {
+    v: 1,
+    typ: "usb",
+    jti: randomUUID6(),
+    skid: signingKey.skid,
+    sub: teacher.id,
+    iat: issuedAt,
+    nbf: issuedAt,
+    exp: issuedAt + validDays * 86400,
+    dur: durationMinutes
+  };
+}
+async function issueUsbKey(ctx, { teacher, validDays, durationMinutes, actor, replaceOld = false }) {
+  const signingKey = activeSigningKey(ctx.school);
+  const nowMs = ctx.now();
+  const payload = buildPayload2({ teacher, signingKey, nowMs, validDays, durationMinutes });
+  const token = encodeToken(payload, signingKey.privateKey);
+  if (replaceOld) await ctx.db.usbKeys.updateMany({ teacherId: teacher.id, revokedAt: null }, { $set: { revokedAt: nowMs } });
+  await ctx.db.usbKeys.insert({ jti: payload.jti, teacherId: teacher.id, validFrom: nowMs, validUntil: nowMs + validDays * DAY_MS, revokedAt: null });
+  await writeAudit(ctx.db, nowMs, { actor, action: "usb_key_issued", method: "usb", meta: { jti: payload.jti, teacher: teacher.username } });
+  return { jti: payload.jti, token, fileName: "anahtar.tkk" };
+}
+
+// src/routes/teacher.js
 async function visibleBoards(ctx) {
   const allowed = ctx.user.record.allowedBoardIds;
   const restricted = Array.isArray(allowed) && allowed.length > 0;
@@ -49465,10 +49486,8 @@ async function visibleBoards(ctx) {
 }
 async function listBoards(ctx) {
   const nowMs = ctx.now();
-  const [found, settings] = await Promise.all([visibleBoards(ctx), loadSettings(ctx.db, ctx.school.id)]);
-  const boards = found.map((board) => describeBoard(board, nowMs));
-  const { defaultUnlockMinutes, maxUnlockMinutes } = settings;
-  return { boards, defaultUnlockMinutes, maxUnlockMinutes, serverTime: nowMs };
+  const found = await visibleBoards(ctx);
+  return { boards: found.map((board) => describeBoard(board, nowMs)), serverTime: nowMs };
 }
 async function findBoard(ctx) {
   const allowed = ctx.user.record.allowedBoardIds;
@@ -49492,18 +49511,147 @@ async function issue(ctx, type) {
   ]);
   return { commandId: command.id };
 }
+async function issueOwnKey(ctx) {
+  const teacher = ctx.user.record;
+  return issueUsbKey(ctx, { teacher, validDays: 30, durationMinutes: 0, actor: `teacher:${teacher.id}`, replaceOld: true });
+}
 function register4(router) {
+  router.add("POST", "/v1/teacher/usb-keys/issue", issueOwnKey, { auth: "teacher" });
   router.add("GET", "/v1/teacher/boards", listBoards, { auth: "teacher" });
   router.add("POST", "/v1/teacher/boards/:id/unlock", (ctx) => issue(ctx, "unlock"), { auth: "teacher" });
   router.add("POST", "/v1/teacher/boards/:id/lock", (ctx) => issue(ctx, "lock"), { auth: "teacher" });
 }
 
+// src/routes/daily-code.js
+var daily_code_exports = {};
+__export(daily_code_exports, {
+  register: () => register5
+});
+
+// src/daily-code.js
+import { createHmac as createHmac2, timingSafeEqual as timingSafeEqual2 } from "node:crypto";
+var ZONE = "Europe/Istanbul";
+var DIGITS = 4;
+var SPACE = 10 ** DIGITS;
+var formatter = new Intl.DateTimeFormat("sv-SE", { timeZone: ZONE, year: "numeric", month: "2-digit", day: "2-digit" });
+function dayKey(nowMs) {
+  return formatter.format(new Date(nowMs));
+}
+function dailyCode(school, nowMs) {
+  const digest = createHmac2("sha256", school.secret).update(`daily-code:${dayKey(nowMs)}`).digest();
+  return String(digest.readUInt32BE(0) % SPACE).padStart(DIGITS, "0");
+}
+function codeMatches(school, nowMs, candidate) {
+  const expected = Buffer.from(dailyCode(school, nowMs));
+  const given = Buffer.from(String(candidate));
+  return given.length === expected.length && timingSafeEqual2(given, expected);
+}
+
+// src/routes/daily-code.js
+import { randomUUID as randomUUID7 } from "node:crypto";
+var MAX_FAILURES2 = 5;
+var BLOCK_MS = 10 * 60 * 1e3;
+function showCode(ctx) {
+  const nowMs = ctx.now();
+  return { code: dailyCode(ctx.school, nowMs), date: dayKey(nowMs) };
+}
+async function recordFailure2(ctx, nowMs) {
+  const failures = (ctx.board.codeFailures || 0) + 1;
+  const blocked = failures >= MAX_FAILURES2;
+  await Promise.all([
+    ctx.db.boards.update({ id: ctx.board.id }, { $set: { codeFailures: blocked ? 0 : failures, codeBlockedUntil: blocked ? nowMs + BLOCK_MS : 0 } }),
+    writeAudit(ctx.db, nowMs, { actor: `board:${ctx.board.id}`, action: "code_denied", boardId: ctx.board.id, method: "code" })
+  ]);
+  throw new ApiError(403, "code_wrong");
+}
+async function submit(ctx) {
+  const nowMs = ctx.now();
+  if ((ctx.board.codeBlockedUntil || 0) > nowMs) throw new ApiError(429, "code_blocked");
+  const candidate = String(ctx.body.code || "");
+  if (!/^\d{4}$/.test(candidate) || !codeMatches(ctx.school, nowMs, candidate)) return recordFailure2(ctx, nowMs);
+  const token = signCommand(ctx, { type: "unlock", board: ctx.board, subject: "daily-code", nowMs });
+  await Promise.all([
+    ctx.db.boards.update({ id: ctx.board.id }, { $set: { codeFailures: 0, codeBlockedUntil: 0 } }),
+    writeAudit(ctx.db, nowMs, { actor: `board:${ctx.board.id}`, action: "code_unlock", boardId: ctx.board.id, method: "code" })
+  ]);
+  return { command: { id: randomUUID7(), type: "unlock", token } };
+}
+function register5(router) {
+  router.add("GET", "/v1/teacher/daily-code", showCode, { auth: "teacher" });
+  router.add("POST", "/v1/board/code", submit, { auth: "board" });
+}
+
+// src/routes/board-removal.js
+var board_removal_exports = {};
+__export(board_removal_exports, {
+  register: () => register6
+});
+import { randomUUID as randomUUID8 } from "node:crypto";
+
+// src/removal-code.js
+import { createHmac as createHmac3, timingSafeEqual as timingSafeEqual3 } from "node:crypto";
+var DIGITS2 = 8;
+function removalCode(school) {
+  const digest = createHmac3("sha256", school.secret).update("removal-code").digest();
+  return String(digest.readUInt32BE(0) * 100 + digest[4] % 100).slice(-DIGITS2).padStart(DIGITS2, "0");
+}
+function removalMatches(school, candidate) {
+  const expected = Buffer.from(removalCode(school));
+  const given = Buffer.from(String(candidate));
+  return given.length === expected.length && timingSafeEqual3(given, expected);
+}
+
+// src/routes/board-removal.js
+var MAX_FAILURES3 = 5;
+var BLOCK_MS2 = 10 * 60 * 1e3;
+function showCode2(ctx) {
+  return { code: removalCode(ctx.school) };
+}
+async function rejectWrongCode(ctx, board, nowMs) {
+  const failures = (board.removeFailures || 0) + 1;
+  const blocked = failures >= MAX_FAILURES3;
+  await ctx.db.boards.update({ id: board.id }, { $set: { removeFailures: blocked ? 0 : failures, removeBlockedUntil: blocked ? nowMs + BLOCK_MS2 : 0 } });
+  throw new ApiError(403, "code_wrong");
+}
+async function uninstall(ctx) {
+  const nowMs = ctx.now();
+  const board = await ctx.db.boards.findOne({ id: ctx.params.id });
+  if (!board) throw new ApiError(404, "not_found");
+  if ((board.removeBlockedUntil || 0) > nowMs) throw new ApiError(429, "code_blocked");
+  if (!removalMatches(ctx.school, ctx.body.code)) return rejectWrongCode(ctx, board, nowMs);
+  if (describeBoard(board, nowMs).status === "offline") throw new ApiError(409, "board_offline");
+  await Promise.all([
+    ctx.db.boards.update({ id: board.id }, { $set: { removeFailures: 0, removeBlockedUntil: 0 } }),
+    queueCommand(ctx, { board, type: "uninstall", subject: ctx.user.id, createdBy: `admin:${ctx.user.id}` }),
+    writeAudit(ctx.db, nowMs, { actor: `admin:${ctx.user.id}`, action: "uninstall_requested", boardId: board.id, method: "phone", meta: { className: board.className } })
+  ]);
+  return { ok: true };
+}
+async function uninstallFromBoard(ctx) {
+  const nowMs = ctx.now();
+  const board = ctx.board;
+  if ((board.removeBlockedUntil || 0) > nowMs) throw new ApiError(429, "code_blocked");
+  if (!/^\d{8}$/.test(String(ctx.body.code || "")) || !removalMatches(ctx.school, ctx.body.code)) return rejectWrongCode(ctx, board, nowMs);
+  const token = signCommand(ctx, { type: "uninstall", board, subject: "removal-code", nowMs });
+  await Promise.all([
+    ctx.db.boards.delete({ id: board.id }),
+    ctx.db.commands.delete({ boardId: board.id }),
+    writeAudit(ctx.db, nowMs, { actor: `board:${board.id}`, action: "uninstall_by_code", boardId: board.id, method: "code", meta: { className: board.className } })
+  ]);
+  return { command: { id: randomUUID8(), type: "uninstall", token } };
+}
+function register6(router) {
+  router.add("POST", "/v1/board/removal", uninstallFromBoard, { auth: "board" });
+  router.add("GET", "/v1/admin/removal-code", showCode2, { auth: "admin" });
+  router.add("POST", "/v1/admin/boards/:id/uninstall", uninstall, { auth: "admin" });
+}
+
 // src/routes/admin-teachers.js
 var admin_teachers_exports = {};
 __export(admin_teachers_exports, {
-  register: () => register5
+  register: () => register7
 });
-import { randomUUID as randomUUID6 } from "node:crypto";
+import { randomUUID as randomUUID9 } from "node:crypto";
 function describeTeacher(teacher) {
   return {
     id: teacher.id,
@@ -49528,7 +49676,7 @@ async function list2(ctx) {
 async function create(ctx) {
   const plain = temporaryPassword();
   const teacher = {
-    id: randomUUID6(),
+    id: randomUUID9(),
     schoolId: ctx.school.id,
     fullName: text(ctx.body.fullName, { max: 100 }),
     username: username(ctx.body.username),
@@ -49571,7 +49719,7 @@ async function resetPassword(ctx) {
   await audit(ctx, "teacher_password_reset", teacher);
   return { temporaryPassword: plain };
 }
-function register5(router) {
+function register7(router) {
   const admin = { auth: "admin" };
   router.add("GET", "/v1/admin/teachers", list2, admin);
   router.add("POST", "/v1/admin/teachers", create, admin);
@@ -49583,9 +49731,9 @@ function register5(router) {
 // src/routes/admin-boards.js
 var admin_boards_exports = {};
 __export(admin_boards_exports, {
-  register: () => register6
+  register: () => register8
 });
-import { randomUUID as randomUUID7 } from "node:crypto";
+import { randomUUID as randomUUID10 } from "node:crypto";
 async function findBoard2(ctx) {
   const board = await ctx.db.boards.findOne({ id: ctx.params.id });
   if (!board) throw new ApiError(404, "not_found");
@@ -49613,7 +49761,7 @@ async function pair(ctx) {
   const className = text(ctx.body.className, { max: 60 });
   const pairing = await findOpenPairing(ctx);
   const board = {
-    id: randomUUID7(),
+    id: randomUUID10(),
     schoolId: ctx.school.id,
     className,
     publicKey: pairing.boardPublicKey,
@@ -49651,7 +49799,7 @@ async function remove2(ctx) {
 async function unlock(ctx) {
   const board = await findBoard2(ctx);
   await queueCommand(ctx, { board, type: "unlock", subject: ctx.user.id, createdBy: `admin:${ctx.user.id}` });
-  await audit2(ctx, "unlock_requested", board);
+  await audit2(ctx, "unlock_requested", board, {});
   return { ok: true };
 }
 async function lock(ctx) {
@@ -49668,7 +49816,7 @@ async function lockAll(ctx) {
   ])));
   return { count: boards.length };
 }
-function register6(router) {
+function register8(router) {
   const admin = { auth: "admin" };
   router.add("GET", "/v1/admin/boards", list3, admin);
   router.add("POST", "/v1/admin/boards/pair", pair, admin);
@@ -49682,19 +49830,11 @@ function register6(router) {
 // src/routes/admin-usb-keys.js
 var admin_usb_keys_exports = {};
 __export(admin_usb_keys_exports, {
-  register: () => register7
+  register: () => register9
 });
-import { randomUUID as randomUUID8 } from "node:crypto";
-
-// ../../packages/protocol/drives.js
-function normalizeSerial(serial) {
-  return String(serial).trim().toUpperCase();
-}
-
-// src/routes/admin-usb-keys.js
 function keyStatus(key, nowMs) {
   if (key.revokedAt) return "revoked";
-  return key.validUntil !== null && key.validUntil !== void 0 && nowMs >= key.validUntil ? "expired" : "active";
+  return nowMs >= key.validUntil ? "expired" : "active";
 }
 function describeKey(key, teachers, nowMs) {
   return {
@@ -49716,36 +49856,11 @@ async function findActiveTeacher(ctx) {
   if (!teacher || teacher.disabled) throw new ApiError(404, "not_found");
   return teacher;
 }
-function buildPayload2({ teacher, serial, signingKey, nowMs }) {
-  const issuedAt = Math.floor(nowMs / 1e3);
-  return {
-    v: 1,
-    typ: "usb",
-    jti: randomUUID8(),
-    skid: signingKey.skid,
-    sub: teacher.id,
-    ser: sha256Hex(serial),
-    iat: issuedAt,
-    nbf: issuedAt
-  };
-}
 async function issue2(ctx) {
   const teacher = await findActiveTeacher(ctx);
-  const serial = normalizeSerial(text(ctx.body.serialNumber, { min: 3, max: 100 }));
-  const signingKey = activeSigningKey(ctx.school);
-  const nowMs = ctx.now();
-  const payload = buildPayload2({ teacher, serial, signingKey, nowMs });
-  const token = encodeToken(payload, signingKey.privateKey);
-  await ctx.db.usbKeys.insert({
-    jti: payload.jti,
-    teacherId: teacher.id,
-    serialHash: payload.ser,
-    validFrom: nowMs,
-    validUntil: null,
-    revokedAt: null
-  });
-  await writeAudit(ctx.db, nowMs, { actor: `admin:${ctx.user.id}`, action: "usb_key_issued", method: "usb", meta: { jti: payload.jti, teacher: teacher.username } });
-  return { jti: payload.jti, token, fileName: "anahtar.tkk" };
+  const validDays = integer(ctx.body.validDays, { min: 1, max: 365, fallback: 30 });
+  const durationMinutes = 0;
+  return issueUsbKey(ctx, { teacher, validDays, durationMinutes, actor: `admin:${ctx.user.id}` });
 }
 async function revoke(ctx) {
   const key = await ctx.db.usbKeys.findOne({ jti: ctx.params.jti });
@@ -49754,7 +49869,7 @@ async function revoke(ctx) {
   await writeAudit(ctx.db, ctx.now(), { actor: `admin:${ctx.user.id}`, action: "usb_key_revoked", method: "usb", meta: { jti: key.jti } });
   return { ok: true };
 }
-function register7(router) {
+function register9(router) {
   const admin = { auth: "admin" };
   router.add("GET", "/v1/admin/usb-keys", list4, admin);
   router.add("POST", "/v1/admin/usb-keys/issue", issue2, admin);
@@ -49764,37 +49879,8 @@ function register7(router) {
 // src/routes/admin-settings.js
 var admin_settings_exports = {};
 __export(admin_settings_exports, {
-  register: () => register8
+  register: () => register10
 });
-function schoolHours(value) {
-  if (!value || typeof value !== "object") throw new ApiError(400, "validation");
-  const days = Array.isArray(value.days) ? value.days : [];
-  if (!days.every((day) => Number.isInteger(day) && day >= 0 && day <= 6)) throw new ApiError(400, "validation");
-  return { start: clock(value.start), end: clock(value.end), days };
-}
-async function read(ctx) {
-  return { settings: await loadSettings(ctx.db, ctx.school.id) };
-}
-function collectChanges(body) {
-  const changes = {};
-  const max = optional(body.maxUnlockMinutes, (value) => integer(value, { min: 5, max: 720 }));
-  const fallback = optional(body.defaultUnlockMinutes, (value) => integer(value, { min: 1, max: 720 }));
-  const hours = optional(body.schoolHours, schoolHours);
-  const autoLock = optional(body.autoLockAt, clock);
-  if (max !== void 0) changes.maxUnlockMinutes = max;
-  if (fallback !== void 0) changes.defaultUnlockMinutes = fallback;
-  if (hours !== void 0) changes.schoolHours = hours;
-  if (autoLock !== void 0) changes.autoLockAt = autoLock;
-  return changes;
-}
-async function update2(ctx) {
-  const current = await loadSettings(ctx.db, ctx.school.id);
-  const merged = { ...current, ...collectChanges(ctx.body) };
-  merged.defaultUnlockMinutes = Math.min(merged.defaultUnlockMinutes, merged.maxUnlockMinutes);
-  await ctx.db.settings.update({ schoolId: ctx.school.id }, { $set: merged });
-  await writeAudit(ctx.db, ctx.now(), { actor: `admin:${ctx.user.id}`, action: "settings_updated" });
-  return { settings: merged };
-}
 async function logs(ctx) {
   const limit = Math.min(Number(ctx.query.get("limit")) || 100, 500);
   const entries = await ctx.db.audit.find({}, { sort: { at: -1 }, limit });
@@ -49803,17 +49889,15 @@ async function logs(ctx) {
   const names = new Map(boards.map((board) => [board.id, board.className]));
   return { logs: entries.map(({ expireAt, ...entry }) => ({ ...entry, className: names.get(entry.boardId) || null })) };
 }
-function register8(router) {
+function register10(router) {
   const admin = { auth: "admin" };
-  router.add("GET", "/v1/admin/settings", read, admin);
-  router.add("PATCH", "/v1/admin/settings", update2, admin);
   router.add("GET", "/v1/admin/logs", logs, admin);
 }
 
 // src/routes/admin-overview.js
 var admin_overview_exports = {};
 __export(admin_overview_exports, {
-  register: () => register9
+  register: () => register11
 });
 function countBoards(boards, nowMs) {
   const counts = { total: boards.length, locked: 0, unlocked: 0, offline: 0 };
@@ -49825,7 +49909,7 @@ async function overview(ctx) {
   const [boards, teachers, activeKeys, settings] = await Promise.all([
     ctx.db.boards.find({}),
     ctx.db.teachers.find({}),
-    ctx.db.usbKeys.count({ revokedAt: null, $or: [{ validUntil: { $gt: nowMs } }, { validUntil: null }] }),
+    ctx.db.usbKeys.count({ revokedAt: null, validUntil: { $gt: nowMs } }),
     loadSettings(ctx.db, ctx.school.id)
   ]);
   return {
@@ -49837,21 +49921,21 @@ async function overview(ctx) {
     serverTime: nowMs
   };
 }
-function register9(router) {
+function register11(router) {
   router.add("GET", "/v1/admin/overview", overview, { auth: "admin" });
 }
 
 // src/routes/health.js
 var health_exports = {};
 __export(health_exports, {
-  register: () => register10
+  register: () => register12
 });
-function register10(router) {
+function register12(router) {
   router.add("GET", "/v1/health", (ctx) => ({ ok: true, storage: ctx.db.kind, serverTime: ctx.now() }), { auth: "public" });
 }
 
 // src/app.js
-var ROUTE_MODULES = [health_exports, pairing_exports, board_exports, auth_exports, teacher_exports, admin_teachers_exports, admin_boards_exports, admin_usb_keys_exports, admin_settings_exports, admin_overview_exports];
+var ROUTE_MODULES = [health_exports, pairing_exports, board_exports, auth_exports, teacher_exports, daily_code_exports, board_removal_exports, admin_teachers_exports, admin_boards_exports, admin_usb_keys_exports, admin_settings_exports, admin_overview_exports];
 var PLATFORM_PREFIX = /^\/api(?=\/v1\/)/;
 function buildContext(request, url, rawBody, state) {
   return {

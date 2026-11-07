@@ -20,6 +20,11 @@ fn current_view(state: tauri::State<Shared>) -> Value {
     state.view.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).clone()
 }
 
+#[tauri::command]
+fn submit_code(code: String) {
+    std::thread::spawn(move || source::submit_code(&code));
+}
+
 pub fn publish(app: &AppHandle, view: Value) {
     let shared = app.state::<Shared>();
     *shared.view.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = view.clone();
@@ -34,7 +39,7 @@ pub fn run() {
     }
     tauri::Builder::default()
         .manage(Shared { view: Mutex::new(locked_offline()) })
-        .invoke_handler(tauri::generate_handler![current_view])
+        .invoke_handler(tauri::generate_handler![current_view, submit_code])
         .setup(|app| {
             guard::prepare(app.handle());
             source::start(app.handle().clone());

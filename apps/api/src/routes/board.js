@@ -10,10 +10,7 @@ const CHECK_EVERY_MS = 200;
 const MAX_UNLOCK_REPORT_MS = 24 * 60 * 60 * 1000;
 
 async function revokedList(ctx) {
-  const keys = await ctx.db.usbKeys.find({
-    revokedAt: { $ne: null },
-    $or: [{ validUntil: { $gt: ctx.now() } }, { validUntil: null }],
-  });
+  const keys = await ctx.db.usbKeys.find({ revokedAt: { $ne: null }, validUntil: { $gt: ctx.now() } });
   return keys.map((key) => key.jti);
 }
 
@@ -47,9 +44,12 @@ async function poll(ctx) {
 }
 
 async function applyAcknowledged(ctx, command) {
+  if (command.type === 'uninstall') {
+    await Promise.all([ctx.db.boards.delete({ id: ctx.board.id }), ctx.db.commands.delete({ boardId: ctx.board.id, id: { $ne: command.id } })]);
+    return;
+  }
   const unlocking = command.type === 'unlock';
-  const until = unlocking && command.minutes ? ctx.now() + command.minutes * 60_000 : null;
-  await ctx.db.boards.update({ id: ctx.board.id }, { $set: { lastSeenAt: ctx.now(), state: unlocking ? 'unlocked' : 'locked', unlockedUntil: until } });
+  await ctx.db.boards.update({ id: ctx.board.id }, { $set: { lastSeenAt: ctx.now(), state: unlocking ? 'unlocked' : 'locked', unlockedUntil: null } });
 }
 
 async function acknowledge(ctx) {

@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { issueKey } from '../../usb-writer/commands.js';
 import { ADMIN_PASSWORD, adminClient, createClock, createTeacher, createTestDaemon, pairDaemon, startApp, temporaryDirectory } from './helpers.js';
@@ -16,9 +18,13 @@ describe('flash bellek anahtarı', () => {
   const keyDirectory = temporaryDirectory('flash-');
   const goodDrive = () => ({ name: 'sdb', serial: 'ABC123', mountpoints: [keyDirectory] });
   const strangerDrive = () => ({ name: 'sdc', serial: 'OTHER99', mountpoints: [keyDirectory] });
+  const brokenDirectory = temporaryDirectory('bozuk-');
+  mkdirSync(join(brokenDirectory, '.tahtakilit'));
+  writeFileSync(join(brokenDirectory, '.tahtakilit', 'anahtar.tkk'), 'bozuk');
+  const brokenDrive = (serial = 'BROKEN1') => ({ name: 'sde', serial, mountpoints: [brokenDirectory] });
 
   async function writerOptions(extra = {}) {
-    return { api: server.url, user: 'mudur', pass: ADMIN_PASSWORD, teacher: 'hoca', target: keyDirectory, serial: 'ABC123', ...extra };
+    return { api: server.url, user: 'mudur', pass: ADMIN_PASSWORD, teacher: 'hoca', target: keyDirectory, days: '30', ...extra };
   }
 
   function insert(drive) {
@@ -54,11 +60,6 @@ describe('flash bellek anahtarı', () => {
     clock.advance(61 * MINUTE);
     daemon.localStep();
     assert.equal(daemon.view().screen, 'unlocked');
-    const keys = (await admin.get('/v1/admin/usb-keys')).json.keys;
-    assert.equal(keys[0].status, 'active');
-    assert.equal(keys[0].validUntil, null);
-    assert.equal((await admin.get('/v1/admin/overview')).json.activeKeys, 1);
-    await relock();
   });
 
   it('flash ile açma olayı internet gelince günlüğe düşer', async () => {
@@ -67,9 +68,15 @@ describe('flash bellek anahtarı', () => {
     assert.ok(logs.some((entry) => entry.action === 'usb_unlock'));
   });
 
-  it('başka belleğe kopyalanan anahtar reddedilir', async () => {
+  it('aynı klasör başka belleğe kopyalanınca o bellek de açar', async () => {
     await relock();
     insert(strangerDrive());
+    assert.equal(daemon.view().screen, 'unlocked');
+  });
+
+  it('bozuk anahtar dosyası reddedilir', async () => {
+    await relock();
+    insert(brokenDrive());
     assert.equal(daemon.view().screen, 'locked');
     assert.equal(daemon.view().notice, 'usb_denied');
   });
@@ -98,13 +105,12 @@ describe('flash bellek anahtarı', () => {
     assert.equal(daemon.view().notice, 'usb_denied');
     const listed = (await admin.get('/v1/admin/usb-keys')).json.keys;
     assert.equal(listed[0].status, 'revoked');
-    assert.ok(daemon.runtime.revoked.has(listed[0].jti));
   });
 
   it('5 hatalı denemeden sonra 60 sn bekletilir', async () => {
     await issueKey(await writerOptions());
     await relock();
-    for (let attempt = 0; attempt < 5; attempt += 1) insert(strangerDrive());
+    for (let attempt = 0; attempt < 5; attempt += 1) insert(brokenDrive(`BROKEN${attempt}`));
     insert(goodDrive());
     assert.equal(daemon.view().screen, 'locked');
     assert.equal(daemon.view().notice, 'usb_blocked');

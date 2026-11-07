@@ -64,6 +64,9 @@ jobs:
       - name: Düz HTTP izni
         if: vars.ALLOW_CLEARTEXT == 'true'
         run: sh tools/android-allow-cleartext.sh apps/${{ matrix.app }}/src-tauri
+      - name: USB köprüsünü ekle
+        if: matrix.app == 'teacher'
+        run: sh tools/android-usb-bridge.sh apps/teacher
       - name: APK derle
         working-directory: apps/${{ matrix.app }}
         run: |

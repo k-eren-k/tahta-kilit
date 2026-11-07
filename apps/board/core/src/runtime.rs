@@ -7,6 +7,7 @@ use crate::usb_drives::UsbProvider;
 use std::collections::HashSet;
 use std::sync::{Mutex, MutexGuard};
 
+pub type UninstallHook = Box<dyn Fn() + Send + Sync>;
 pub type KeyReader = Box<dyn Fn(&str) -> Option<String> + Send + Sync>;
 
 pub struct Pairing {
@@ -55,6 +56,7 @@ pub struct Core {
     pub hostname: String,
     pub usb_provider: Box<dyn UsbProvider>,
     pub read_key: KeyReader,
+    pub on_uninstall: UninstallHook,
 }
 
 impl Core {

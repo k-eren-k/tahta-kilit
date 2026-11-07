@@ -12,7 +12,7 @@ async function overview(ctx) {
   const [boards, teachers, activeKeys, settings] = await Promise.all([
     ctx.db.boards.find({}),
     ctx.db.teachers.find({}),
-    ctx.db.usbKeys.count({ revokedAt: null, $or: [{ validUntil: { $gt: nowMs } }, { validUntil: null }] }),
+    ctx.db.usbKeys.count({ revokedAt: null, validUntil: { $gt: nowMs } }),
     loadSettings(ctx.db, ctx.school.id),
   ]);
   return {

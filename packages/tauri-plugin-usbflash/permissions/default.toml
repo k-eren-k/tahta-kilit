@@ -1,3 +1,0 @@
-[default]
-description = "USB bellek algilama ve anahtar yazma izinleri"
-permissions = ["allow-list-devices", "allow-request-permission", "allow-pick-folder", "allow-write-key"]

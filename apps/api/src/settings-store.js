@@ -1,17 +1,10 @@
-export const defaultSettings = () => ({
-  maxUnlockMinutes: 120,
-  defaultUnlockMinutes: 40,
-  schoolHours: { start: '08:30', end: '16:00', days: [1, 2, 3, 4, 5] },
+const FIXED = {
+  schoolHours: { start: '07:00', end: '17:00', days: [0, 1, 2, 3, 4, 5, 6] },
   autoLockAt: '17:00',
-});
+};
 
-const FIELDS = ['maxUnlockMinutes', 'defaultUnlockMinutes', 'schoolHours', 'autoLockAt'];
+export const defaultSettings = () => ({ ...FIXED, schoolHours: { ...FIXED.schoolHours, days: [...FIXED.schoolHours.days] } });
 
-export function publicSettings(document) {
-  return Object.fromEntries(FIELDS.map((field) => [field, document[field]]));
-}
-
-export async function loadSettings(db, schoolId) {
-  const document = await db.settings.findOne({ schoolId });
-  return publicSettings(document || defaultSettings());
+export async function loadSettings() {
+  return defaultSettings();
 }

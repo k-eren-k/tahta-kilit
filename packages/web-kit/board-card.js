@@ -1,7 +1,6 @@
 import { h } from './dom.js';
-import { clockTime, countdownText, relativeTime } from './format.js';
+import { relativeTime } from './format.js';
 import { icon } from './icons.js';
-import { onTick } from './ticker.js';
 import { T } from './tr.js';
 
 const STATUS_TEXT = { locked: T.statusLocked, unlocked: T.statusUnlocked, offline: T.statusOffline };
@@ -15,65 +14,38 @@ function statusInfo(view) {
 export function createBoardCard({ clock, actions, tool }) {
   return function create() {
     let view = null;
-    let signature = '';
     let toolKey = '';
-    let mode = '';
     const name = h('h3', { class: 'board-name' });
     const chip = h('span', { class: 'status', 'aria-live': 'polite' });
     const toolButton = tool ? h('button', { type: 'button', class: 'board-tool', onClick: () => tool.run(view) }) : null;
     const info = h('div', { class: 'board-info' });
     const buttons = h('div', { class: 'board-actions' });
     const node = h('article', { class: 'board' }, h('div', { class: 'board-head' }, name, chip, toolButton), info, buttons);
-    const countdown = h('span', { class: 'countdown' });
-    const until = h('span', { class: 'board-until' });
     const note = h('span', { class: 'board-note' });
+    let signature = '';
 
     function setText(element, text) {
       if (element.textContent !== text) element.textContent = text;
     }
 
-    function tick() {
-      if (!view || view.status !== 'unlocked' || !view.until) return;
-      const left = view.until - clock.now();
-      if (left <= 0 && !view.busy) return actions.expired(view);
-      setText(countdown, countdownText(left));
-    }
-
     function drawInfo() {
-      if (view.status === 'unlocked' && view.until) {
-        if (mode !== 'timer') info.replaceChildren(countdown, until);
-        mode = 'timer';
-        countdown.className = view.busy ? 'countdown countdown-busy' : 'countdown';
-        setText(until, `${T.endsAt} ${clockTime(view.until)}`);
-        return tick();
-      }
-      if (mode !== 'note') info.replaceChildren(note);
-      mode = 'note';
-      if (view.status === 'unlocked') {
-        setText(note, T.staysOpen);
-        return;
-      }
+      if (info.firstChild !== note) info.replaceChildren(note);
+      if (view.status === 'unlocked') return setText(note, T.openUntilLocked);
       const seen = `${T.lastSeen}: ${relativeTime(view.lastSeenAt, clock.now())}`;
       setText(note, view.status === 'offline' ? `${T.offlineHint} ${seen}` : seen);
     }
 
     function drawActions() {
-      const key = [view.status, view.busy, Boolean(view.until)].join('|');
+      const key = [view.status, view.busy].join('|');
       if (key === signature) return;
       signature = key;
       const busy = Boolean(view.busy);
       if (view.status === 'unlocked') {
-        const keepOpen = view.until
-          ? h('button', { type: 'button', class: 'btn btn-tonal', disabled: busy, onClick: () => actions.extend(view) }, T.keepOpen)
-          : null;
-        const lockButton = h('button', { type: 'button', class: 'btn btn-danger', disabled: busy, onClick: () => actions.lock(view) }, icon('lock'), T.lock);
-        buttons.replaceChildren(...(keepOpen ? [lockButton, keepOpen] : [lockButton]));
+        buttons.replaceChildren(h('button', { type: 'button', class: 'btn btn-danger', disabled: busy, onClick: () => actions.lock(view) }, icon('lock'), T.lock));
         return;
       }
       const offline = view.status === 'offline';
-      buttons.replaceChildren(
-        h('button', { type: 'button', class: 'btn btn-primary', disabled: offline || busy, onClick: () => actions.unlock(view) }, icon('unlock'), T.unlock),
-      );
+      buttons.replaceChildren(h('button', { type: 'button', class: 'btn btn-primary', disabled: offline || busy, onClick: () => actions.unlock(view) }, icon('unlock'), T.unlock));
     }
 
     function drawTool() {
@@ -103,7 +75,6 @@ export function createBoardCard({ clock, actions, tool }) {
       drawTool();
     }
 
-    const stop = onTick(tick);
-    return { node, update, destroy: stop };
+    return { node, update, destroy: () => {} };
   };
 }

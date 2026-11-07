@@ -1,12 +1,12 @@
-use crate::lock::{lock_now, unlock_for, unlock_indefinitely};
+use crate::lock::{lock_now, unlock_open};
 use crate::runtime::Core;
 use serde_json::Value;
 use tahta_common::{evaluate, Context, Verdict};
 
-fn decide(core: &Core, command: &Value) -> (bool, String) {
+pub(crate) fn decide(core: &Core, command: &Value) -> (bool, String) {
     let kind = command["type"].as_str().unwrap_or_default();
     let token = command["token"].as_str().unwrap_or_default();
-    if kind != "unlock" && kind != "lock" {
+    if kind != "unlock" && kind != "lock" && kind != "uninstall" {
         return (false, "bad_type".into());
     }
     let mut rt = core.runtime();
@@ -30,14 +30,10 @@ fn decide(core: &Core, command: &Value) -> (bool, String) {
             if !rt.seen_jtis.insert(payload.jti.clone()) {
                 return (false, "replayed".into());
             }
-            if payload.typ == "unlock" {
-                if let Some(minutes) = payload.dur {
-                    unlock_for(&mut rt, &core.clock, minutes);
-                } else {
-                    unlock_indefinitely(&mut rt, &core.clock);
-                }
-            } else {
-                lock_now(&mut rt);
+            match payload.typ.as_str() {
+                "unlock" => unlock_open(&mut rt, &core.clock),
+                "lock" => lock_now(&mut rt),
+                _ => {}
             }
             (true, String::new())
         }
@@ -51,4 +47,7 @@ pub fn handle_command(core: &Core, command: &Value) {
     };
     let id = command["id"].as_str().unwrap_or_default();
     let _ = core.api.acknowledge(&identity, id, accepted, &reason);
+    if accepted && command["type"].as_str() == Some("uninstall") {
+        (core.on_uninstall)();
+    }
 }

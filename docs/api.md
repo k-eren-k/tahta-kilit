@@ -9,5 +9,3 @@ Kimlik: `POST /auth/login|refresh|logout|change-password`
 Yönetici: `GET /admin/overview` (özet sayılar), `/admin/teachers`, `/admin/boards` (`pair`, `lock-all`, `:id/unlock|lock`), `/admin/usb-keys` (`issue`, `:jti/revoke`), `/admin/logs`, `/admin/settings`
 
 Tahta komutları: `poll` yanıtında `command` (`unlock`/`lock`, imzalı token) gelir; tahta `command-ack` ile bildirir. 410 dönerse tahta kimliğini silip eşleşmeye döner.
-
-Öğretmen ve yönetici `unlock` komutları süre alanı kullanmaz; tahta elle kilitlenene kadar açık kalır. Süreli açılma yalnızca flash anahtarı token'larında kullanılır.

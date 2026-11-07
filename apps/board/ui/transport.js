@@ -28,3 +28,16 @@ export function subscribe(onView) {
   }
   fetchTransport(onView);
 }
+
+export async function submitCode(code) {
+  try {
+    if (window.__TAURI_INTERNALS__) {
+      const { invoke } = await import('@tauri-apps/api/core');
+      await invoke('submit_code', { code });
+      return;
+    }
+    await fetch('/code', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code }) });
+  } catch {
+    return;
+  }
+}

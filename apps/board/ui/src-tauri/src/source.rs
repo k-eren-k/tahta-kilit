@@ -19,3 +19,16 @@ pub fn start(app: AppHandle) {
 pub fn start(_app: AppHandle) {
     compile_error!("Windows sürümü --features embedded ile derlenmelidir");
 }
+
+#[cfg(feature = "embedded")]
+pub fn submit_code(code: &str) {
+    embedded::submit_code(code);
+}
+
+#[cfg(all(unix, not(feature = "embedded")))]
+pub fn submit_code(code: &str) {
+    socket::submit_code(code);
+}
+
+#[cfg(all(not(unix), not(feature = "embedded")))]
+pub fn submit_code(_code: &str) {}

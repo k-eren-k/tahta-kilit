@@ -12,13 +12,14 @@ export function watchConnectivity() {
   update();
 }
 
-export function createShell({ root, tabs }) {
+export function createShell({ root, tabs, profile = null }) {
   const scrollMemory = new Map();
   const leaving = [];
   const host = h('div', { class: 'screen-host' });
   const fab = h('button', { type: 'button', class: 'fab', hidden: true });
   const buttons = new Map(tabs.map((tab) => [tab.id, h('button', { type: 'button', class: 'tab', onClick: () => go(tab.id) }, h('span', { class: 'tab-icon' }, icon(tab.icon)), h('span', { class: 'tab-label' }, tab.label))]));
   const bar = h('nav', { class: 'tabbar', 'aria-label': T.appName }, h('div', { class: 'tabbar-inner' }, ...buttons.values()));
+  const profileButton = profile ? h('button', { type: 'button', class: 'profile-btn', 'aria-label': profile.label, onClick: profile.onClick }, icon('account')) : null;
   let activeId = null;
 
   function setFab(spec, screen) {
@@ -62,10 +63,11 @@ export function createShell({ root, tabs }) {
     runLeaving();
     closeAllSheets();
     setFab(null);
-    document.body.classList.remove('has-tabbar');
+    document.body.classList.remove('has-tabbar', 'has-profile');
   }
 
   document.body.classList.add('has-tabbar');
-  mount(root, host, fab, bar);
+  document.body.classList.toggle('has-profile', Boolean(profile));
+  mount(root, host, fab, bar, profileButton);
   return { go, destroy, active: () => activeId };
 }

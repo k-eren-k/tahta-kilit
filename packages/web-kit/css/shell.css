@@ -136,3 +136,28 @@
   opacity: 0.5;
   pointer-events: none;
 }
+
+.profile-btn {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  right: 16px;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-sm);
+}
+
+.profile-btn svg {
+  width: 22px;
+  height: 22px;
+}
+
+.has-profile .screen {
+  padding-top: calc(max(12px, env(safe-area-inset-top)) + 52px);
+}

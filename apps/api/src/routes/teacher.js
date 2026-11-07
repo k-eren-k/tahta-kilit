@@ -1,7 +1,7 @@
 import { ApiError } from '../http.js';
 import { describeBoard, queueCommand } from '../commands.js';
 import { writeAudit } from '../audit.js';
-import { loadSettings } from '../settings-store.js';
+import { issueUsbKey } from '../usb-key-issue.js';
 
 async function visibleBoards(ctx) {
   const allowed = ctx.user.record.allowedBoardIds;
@@ -11,10 +11,8 @@ async function visibleBoards(ctx) {
 
 async function listBoards(ctx) {
   const nowMs = ctx.now();
-  const [found, settings] = await Promise.all([visibleBoards(ctx), loadSettings(ctx.db, ctx.school.id)]);
-  const boards = found.map((board) => describeBoard(board, nowMs));
-  const { defaultUnlockMinutes, maxUnlockMinutes } = settings;
-  return { boards, defaultUnlockMinutes, maxUnlockMinutes, serverTime: nowMs };
+  const found = await visibleBoards(ctx);
+  return { boards: found.map((board) => describeBoard(board, nowMs)), serverTime: nowMs };
 }
 
 async function findBoard(ctx) {
@@ -41,7 +39,13 @@ async function issue(ctx, type) {
   return { commandId: command.id };
 }
 
+async function issueOwnKey(ctx) {
+  const teacher = ctx.user.record;
+  return issueUsbKey(ctx, { teacher, validDays: 30, durationMinutes: 0, actor: `teacher:${teacher.id}`, replaceOld: true });
+}
+
 export function register(router) {
+  router.add('POST', '/v1/teacher/usb-keys/issue', issueOwnKey, { auth: 'teacher' });
   router.add('GET', '/v1/teacher/boards', listBoards, { auth: 'teacher' });
   router.add('POST', '/v1/teacher/boards/:id/unlock', (ctx) => issue(ctx, 'unlock'), { auth: 'teacher' });
   router.add('POST', '/v1/teacher/boards/:id/lock', (ctx) => issue(ctx, 'lock'), { auth: 'teacher' });

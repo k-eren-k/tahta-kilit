@@ -1,0 +1,146 @@
+.keypad-toggle {
+  position: absolute;
+  right: 3vmin;
+  bottom: 3vmin;
+  display: grid;
+  place-items: center;
+  width: 8.4vmin;
+  height: 8.4vmin;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.78);
+  color: #6e6e73;
+  box-shadow: 0 0.4vmin 1.2vmin rgba(0, 0, 0, 0.06), 0 1.6vmin 4vmin rgba(0, 0, 0, 0.1);
+  transition: opacity 0.2s, transform 0.2s;
+}
+
+.keypad-toggle:active {
+  transform: scale(0.94);
+}
+
+.keypad-glyph {
+  width: 3.4vmin;
+  height: 4vmin;
+}
+
+.keypad-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.keypad {
+  position: absolute;
+  right: 3vmin;
+  bottom: 3vmin;
+  width: 40vmin;
+  padding: 3vmin;
+  border-radius: 4vmin;
+  background: rgba(255, 255, 255, 0.92);
+  -webkit-backdrop-filter: saturate(180%) blur(3vmin);
+  backdrop-filter: saturate(180%) blur(3vmin);
+  box-shadow: 0 0.6vmin 2vmin rgba(0, 0, 0, 0.08), 0 3vmin 8vmin rgba(0, 0, 0, 0.16);
+  opacity: 0;
+  transform: translateY(3vmin) scale(0.96);
+  transform-origin: bottom right;
+  pointer-events: none;
+  transition: opacity 0.2s, transform 0.2s;
+}
+
+.keypad-open {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+
+.keypad-title {
+  text-align: center;
+  font-size: 3vmin;
+  font-weight: 650;
+  color: #1d1d1f;
+}
+
+.keypad-close {
+  position: absolute;
+  top: 1.6vmin;
+  right: 2vmin;
+  width: 5vmin;
+  height: 5vmin;
+  border: 0;
+  border-radius: 50%;
+  background: #f0f0f3;
+  color: #6e6e73;
+  font-size: 3.6vmin;
+  line-height: 1;
+}
+
+.keypad-dots {
+  display: flex;
+  justify-content: center;
+  gap: 2.4vmin;
+  margin: 2.4vmin 0 2.6vmin;
+}
+
+.keypad-dots span {
+  width: 2.6vmin;
+  height: 2.6vmin;
+  border-radius: 50%;
+  border: 0.35vmin solid #007aff;
+}
+
+.keypad-dots .dot-fill {
+  background: #007aff;
+}
+
+.keypad-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.6vmin;
+}
+
+.keypad-key {
+  height: 8.4vmin;
+  border: 0;
+  border-radius: 2.4vmin;
+  background: #f0f0f3;
+  color: #1d1d1f;
+  font-family: inherit;
+  font-size: 4vmin;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.keypad-key:active {
+  background: #dcdce2;
+}
+
+.keypad-key-soft {
+  background: transparent;
+  color: #6e6e73;
+  font-size: 2.6vmin;
+}
+
+.keypad-left {
+  right: auto;
+  left: 3vmin;
+  transform-origin: bottom left;
+}
+
+.keypad-danger.keypad-toggle {
+  color: #d70015;
+}
+
+.keypad-danger .keypad-title {
+  color: #d70015;
+}
+
+.keypad-danger .keypad-dots span {
+  border-color: #ff3b30;
+}
+
+.keypad-danger .keypad-dots .dot-fill {
+  background: #ff3b30;
+}
+
+.keypad-danger .keypad-key:active {
+  background: #fddcd9;
+}

@@ -53,13 +53,13 @@ Bu klasörü bir flash belleğe de kopyalayın ve kimseyle paylaşmayın. Kaybol
 ## Uygulamalar (kısaca)
 
 **Yönetici uygulaması** (alt sekmeler):
-- **Özet**: açık, kilitli ve çevrimdışı tahta sayıları (dokununca o tahtalar listelenir), şu an açık tahtalar ve "Tümünü kilitle".
-- **Tahtalar**: "Aç" tahtayı siz kilitleyene kadar açık tutar; açık tahtayı "Kilitle" ile kapatın. Üç nokta menüsünden adı değişir veya tahta silinir. "Tahta ekle" ile tahtadaki 6 haneli kodu girin (ya da QR kodu kameraya gösterin).
+- **Özet**: açık, kilitli ve çevrimdışı tahta sayıları (dokununca o tahtalar listelenir), şu an açık tahtalar ve "Tümünü kilitle", son hareketler.
+- **Tahtalar**: her tahtayı açın veya kilitleyin, süre seçin, +10 dk uzatın. Üç nokta menüsünden adı değişir veya tahta silinir. "Tahta ekle" ile tahtadaki 6 haneli kodu girin (ya da QR kodu kameraya gösterin).
 - **Öğretmen**: öğretmen ekleyin, parolasını sıfırlayın, devre dışı bırakın. "Flash anahtarlar" bölümünde belleğin seri numarasıyla anahtar verin veya iptal edin.
-- Yönetici uygulamasında süre ayarı bulunmaz: telefonla açma ve flash anahtarı tahtayı siz kilitleyene kadar açık tutar; flash anahtarı iptal edilene kadar geçerlidir.
-- Flash anahtarı eklerken USB belleği telefona OTG ile bağlayıp listeden seçin. Anahtar oluşturulduktan sonra "Belleğe yaz" seçeneğiyle sistem klasör seçicisinde USB belleğin ana dizinini seçin.
+- **Günlük**: kim, ne zaman, hangi tahtayı açtı; süzün ve arayın.
+- **Ayarlar**: en uzun ve varsayılan süre, okul saatleri ve günleri, otomatik kilit saati. Değişiklik yapınca altta "Kaydet" çıkar.
 
-**Öğretmen uygulaması**: tahtalar listelenir; "Aç" tek dokunuşla süresiz açar. "Kilitle" kapatır. Yıldızla sık kullanılan tahtalar başa alınır.
+**Öğretmen uygulaması**: tahtalar listelenir; "Aç" tek dokunuşla açar, saat düğmesiyle başka süre seçilir. Açıkken geri sayım görünür, +10 dk uzatılır, "Kilitle" kapatır. Yıldızla sık kullanılan tahtalar başa alınır.
 
 ## 5. Tahtaya kurulum
 

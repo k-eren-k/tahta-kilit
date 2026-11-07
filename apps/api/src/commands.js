@@ -41,7 +41,7 @@ export function describeBoard(board, nowMs) {
   };
 }
 
-function buildPayload({ type, board, subject, minutes, key, nowMs }) {
+function buildPayload({ type, board, subject, key, nowMs }) {
   const issuedAt = Math.floor(nowMs / 1000);
   const payload = {
     v: 1,
@@ -54,20 +54,23 @@ function buildPayload({ type, board, subject, minutes, key, nowMs }) {
     iat: issuedAt,
     exp: issuedAt + COMMAND_LIFETIME_SECONDS,
   };
-  if (type === 'unlock' && minutes !== undefined) payload.dur = minutes;
   return payload;
 }
 
-export async function queueCommand({ db, now, school }, { board, type, minutes, subject, createdBy }) {
+export function signCommand({ school }, { board, type, subject, nowMs }) {
   const key = activeSigningKey(school);
+  return encodeToken(buildPayload({ type, board, subject, key, nowMs }), key.privateKey);
+}
+
+export async function queueCommand(ctx, { board, type, subject, createdBy }) {
+  const { db, now } = ctx;
   const nowMs = now();
-  const token = encodeToken(buildPayload({ type, board, subject, minutes, key, nowMs }), key.privateKey);
+  const token = signCommand(ctx, { board, type, subject, nowMs });
   const id = randomUUID();
   const command = {
     id,
     boardId: board.id,
     type,
-    minutes: minutes || null,
     token,
     createdBy,
     createdAt: nowMs,

@@ -21,7 +21,6 @@ const PATHS = {
   search: { d: ['M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z', 'M20 20l-4-4'] },
   close: { d: ['M6 6l12 12', 'M18 6L6 18'] },
   check: { d: ['M5 12.5l4.5 4.5L19 7.5'] },
-  usb: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v14"/><path d="M19 13V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="14" width="6" height="7" rx="1.5"/></svg>',
   chevron: { d: ['M9 6l6 6-6 6'] },
   star: { d: [STAR] },
   starFill: { d: [STAR], fill: true },

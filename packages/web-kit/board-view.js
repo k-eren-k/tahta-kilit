@@ -1,49 +1,21 @@
 import { matchesQuery } from './format.js';
 import { T } from './tr.js';
 
-export const EXTEND_STEP_MINUTES = 10;
 export const PENDING_MS = 25_000;
-const MINUTE_MS = 60_000;
-const SLACK_MS = 2000;
-
-export function liveUntil(board, nowMs) {
-  return board.status === 'unlocked' && board.unlockedUntil && board.unlockedUntil > nowMs ? board.unlockedUntil : null;
-}
 
 export function pendingOutcome(board, pending, nowMs) {
   if (!pending) return 'none';
-  const expired = board?.status === 'unlocked' && board.unlockedUntil != null && board.unlockedUntil <= nowMs;
-  const status = board ? (expired ? 'locked' : board.status) : 'gone';
-  if (pending.kind === 'unlock') {
-    const until = board ? liveUntil(board, nowMs) : null;
-    const confirmed = pending.until === null ? board && board.status === 'unlocked' && board.unlockedUntil == null : until >= pending.until - SLACK_MS;
-    if (status === 'unlocked' && confirmed) return 'done';
-  } else if (status !== 'unlocked') {
-    return 'done';
-  }
+  const status = board ? board.status : 'gone';
+  const done = pending.kind === 'unlock' ? status === 'unlocked' : status !== 'unlocked';
+  if (done) return 'done';
   return nowMs > pending.expiresAt ? 'expired' : 'waiting';
 }
 
 export function displayBoard(board, pending, nowMs) {
-  const until = liveUntil(board, nowMs);
-  const expired = board.status === 'unlocked' && board.unlockedUntil != null && board.unlockedUntil <= nowMs;
-  const status = expired ? 'locked' : board.status;
-  const base = { id: board.id, className: board.className, status, busy: null, until, lastSeenAt: board.lastSeenAt };
+  const base = { id: board.id, className: board.className, status: board.status, busy: null, lastSeenAt: board.lastSeenAt };
   if (pendingOutcome(board, pending, nowMs) !== 'waiting') return base;
-  if (pending.kind === 'unlock') return { ...base, status: 'unlocked', busy: 'opening', until: pending.until };
-  return { ...base, status: 'locked', busy: 'closing', until: null };
-}
-
-export function remainingMinutes(untilMs, nowMs) {
-  return Math.max(0, Math.ceil((untilMs - nowMs) / MINUTE_MS));
-}
-
-export function extendMinutes(untilMs, nowMs, maximum, step = EXTEND_STEP_MINUTES) {
-  return Math.min(maximum, remainingMinutes(untilMs, nowMs) + step);
-}
-
-export function canExtend(untilMs, nowMs, maximum, step = EXTEND_STEP_MINUTES) {
-  return extendMinutes(untilMs, nowMs, maximum, step) > remainingMinutes(untilMs, nowMs);
+  if (pending.kind === 'unlock') return { ...base, status: 'unlocked', busy: 'opening' };
+  return { ...base, status: 'locked', busy: 'closing' };
 }
 
 export function sortBoards(views) {
@@ -67,12 +39,6 @@ export function countBoards(views) {
     if (view.favorite) counts.favorites += 1;
   }
   return counts;
-}
-
-export function clampMinutes(value, maximum, fallback) {
-  const number = Number(value);
-  if (!Number.isFinite(number) || number < 1) return Math.min(fallback, maximum);
-  return Math.min(Math.round(number), maximum);
 }
 
 export function chipOptions(counts, activeFilter, useFavorites) {

@@ -4,12 +4,10 @@ import { createServerClock } from '@tahta/web-kit/format.js';
 import { icon } from '@tahta/web-kit/icons.js';
 import { createConnectionNotice } from '@tahta/web-kit/notices.js';
 import { startPolling } from '@tahta/web-kit/poller.js';
-import { listOf } from '@tahta/web-kit/rows.js';
 import { confirmSheet } from '@tahta/web-kit/sheets.js';
 import { toast } from '@tahta/web-kit/toast.js';
 import { A } from '@tahta/web-kit/tr-admin.js';
 import { T } from '@tahta/web-kit/tr.js';
-import { accountRows, appFooter } from '@tahta/web-kit/account-panel.js';
 import { emptyState, failureState, notice, sectionLabel, skeletons, statTile } from '@tahta/web-kit/widgets.js';
 import { createBoardActions } from './board-actions.js';
 import { createOpenBoards } from './open-boards.js';
@@ -37,7 +35,7 @@ export function renderOverview(screen, { client, context, onSessionEnd }) {
     keys: statTile({ label: A.countKeys, tone: 'brand', onClick: go('people', { segment: 'keys' }) }),
   };
   const statusHost = h('div');
-  const openList = createOpenBoards({ clock, onLock: lockOne });
+  const openList = createOpenBoards({ onLock: lockOne });
   const lockAllButton = h('button', { type: 'button', class: 'btn btn-danger btn-small', onClick: lockAll }, icon('lock'), A.lockAll);
   const openEmpty = h('p', { class: 'muted' }, A.nothingOpen);
   const openLabel = sectionLabel(A.openNow, lockAllButton);
@@ -53,9 +51,7 @@ export function renderOverview(screen, { client, context, onSessionEnd }) {
   }
 
   function drawDetail() {
-    if (!state.overview) return;
-    const { activeKeys } = state.overview;
-    tiles.keys.set(activeKeys);
+    if (state.overview) tiles.keys.set(state.overview.activeKeys);
   }
 
   function draw() {
@@ -108,8 +104,7 @@ export function renderOverview(screen, { client, context, onSessionEnd }) {
   }
 
   async function fetchDetail() {
-    const overview = await client.get(OVERVIEW_PATH);
-    state.overview = overview;
+    state.overview = await client.get(OVERVIEW_PATH);
     state.detailAt = Date.now();
     drawDetail();
   }
@@ -135,13 +130,7 @@ export function renderOverview(screen, { client, context, onSessionEnd }) {
     });
   }
 
-  screen.append(
-    connection.node,
-    h('div', { class: 'tiles' }, ...Object.values(tiles).map((tile) => tile.node)),
-    statusHost,
-    sections,
-    h('div', { class: 'stack' }, sectionLabel(A.accountTitle), accountRows({ client, onLogout: onSessionEnd }), appFooter()),
-  );
+  screen.append(connection.node, h('div', { class: 'tiles' }, ...Object.values(tiles).map((tile) => tile.node)), statusHost, sections);
   if (state.boards) {
     draw();
     drawDetail();

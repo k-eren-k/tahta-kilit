@@ -1,6 +1,5 @@
 import { T } from './tr.js';
 
-const QUICK_MINUTES = [15, 30, 45, 60, 90, 120];
 const SECOND_MS = 1000;
 const MINUTE_MS = 60 * SECOND_MS;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -32,11 +31,6 @@ export function remainingText(untilMs, nowMs) {
   if (left <= 0) return '';
   if (left < MINUTE_MS) return T.lessThanMinute;
   return T.minutesLeft(Math.ceil(left / MINUTE_MS));
-}
-
-export function quickMinutes(maximum) {
-  const options = QUICK_MINUTES.filter((value) => value <= maximum);
-  return options.length ? options : [maximum];
 }
 
 export function dayLabel(milliseconds, nowMs) {

@@ -8,6 +8,7 @@ import { A } from '@tahta/web-kit/tr-admin.js';
 import { renderBoards } from './boards-tab.js';
 import { renderOverview } from './overview.js';
 import { renderPeople } from './people.js';
+import { openProfileSheet } from './profile.js';
 
 const root = document.getElementById('app');
 const client = createClient('tahtakilit.admin');
@@ -29,6 +30,7 @@ function openShell() {
       tab('boards', A.tabBoards, 'boards', renderBoards),
       tab('people', A.tabPeople, 'teachers', renderPeople),
     ],
+    profile: { label: A.profile, onClick: () => openProfileSheet({ client, onSessionEnd: leave }) },
   });
   shell.go('overview');
 }

@@ -8,6 +8,7 @@ import { T } from '@tahta/web-kit/tr.js';
 import { emptyState } from '@tahta/web-kit/widgets.js';
 import { createBoardActions } from './board-actions.js';
 import { openPairSheet, openRenameSheet } from './board-sheets.js';
+import { openRemovalSheet } from './removal-sheet.js';
 
 const LIST_PATH = '/v1/admin/boards';
 
@@ -41,14 +42,20 @@ export function renderBoards(screen, { client, context, onSessionEnd }) {
       if (done) controller.refresh();
       return done;
     };
-    const remove = async () => {
-      if (await actions.remove(view)) controller.refresh();
-    };
+    const remove = () => openRemovalSheet({
+      board: view,
+      onSessionEnd,
+      onRemove: async (code) => {
+        await actions.uninstall(view.id, code);
+        toast(A.removeSent);
+        controller.refresh();
+      },
+    });
     actionSheet({
       title: view.className,
       actions: [
         { label: A.rename, icon: 'edit', run: () => openRenameSheet({ board: view, onRename: rename }) },
-        { label: T.delete, icon: 'trash', danger: true, run: remove },
+        { label: A.removeBoard, icon: 'trash', danger: true, run: remove },
       ],
     });
   }
@@ -61,8 +68,6 @@ export function renderBoards(screen, { client, context, onSessionEnd }) {
     preferenceKey: 'tahtakilit.admin',
     searchThreshold: 5,
     top: [bulkBar],
-    fetchData: () => client.get(LIST_PATH),
-    peekData: () => client.peek(LIST_PATH),
     tool: { describe: () => ({ icon: 'more', label: T.more }), run: openMenu },
     onDraw: (views, counts) => {
       bulkBar.hidden = counts.unlocked === 0;

@@ -78,7 +78,7 @@ async function remove(ctx) {
 async function unlock(ctx) {
   const board = await findBoard(ctx);
   await queueCommand(ctx, { board, type: 'unlock', subject: ctx.user.id, createdBy: `admin:${ctx.user.id}` });
-  await audit(ctx, 'unlock_requested', board);
+  await audit(ctx, 'unlock_requested', board, {});
   return { ok: true };
 }
 

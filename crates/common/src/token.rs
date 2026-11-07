@@ -28,8 +28,8 @@ pub struct Payload {
     pub iat: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub nbf: Option<i64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub exp: Option<i64>,
+    #[serde(default)]
+    pub exp: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dur: Option<i64>,
 }
@@ -74,10 +74,8 @@ fn time_window_problem(payload: &Payload, now_seconds: i64) -> Option<&'static s
     if payload.v != 1 {
         return Some("bad_version");
     }
-    match payload.exp {
-        Some(exp) if now_seconds >= exp => return Some("expired"),
-        None if payload.typ != "usb" => return Some("missing_exp"),
-        _ => {}
+    if now_seconds >= payload.exp {
+        return Some("expired");
     }
     match payload.nbf {
         Some(not_before) if now_seconds < not_before => Some("not_yet_valid"),
@@ -90,9 +88,10 @@ fn binding_problem(payload: &Payload, context: &Context) -> Option<&'static str>
         return Some("wrong_type");
     }
     if payload.typ == "usb" {
-        let matches = matches!((context.serial_hash, payload.ser.as_deref()), (Some(expected), Some(actual)) if expected == actual);
-        if !matches {
-            return Some("serial_mismatch");
+        if let Some(bound) = payload.ser.as_deref() {
+            if context.serial_hash != Some(bound) {
+                return Some("serial_mismatch");
+            }
         }
     } else if payload.bid.as_deref() != Some(context.board_id) {
         return Some("wrong_board");

@@ -46,7 +46,7 @@ fn teacher_command(world: &World, action: &str, body: serde_json::Value) {
 }
 
 fn issue_usb(world: &World, serial: &str) -> (String, String) {
-    let body = json!({ "teacherId": world.teacher_id, "serialNumber": serial });
+    let body = json!({ "teacherId": world.teacher_id, "serialNumber": serial, "validDays": 30, "durationMinutes": 60 });
     let (status, issued) = world.admin.post("/v1/admin/usb-keys/issue", body);
     assert_eq!(status, 200);
     (issued["token"].as_str().unwrap().to_string(), issued["jti"].as_str().unwrap().to_string())
@@ -56,38 +56,43 @@ fn issue_usb(world: &World, serial: &str) -> (String, String) {
 fn pairing_unlock_and_lock_through_the_phone_path() {
     let world = pair_board();
     assert_eq!(world.rig.daemon.view().class_name, "5-B");
-    teacher_command(&world, "unlock", json!({}));
+    teacher_command(&world, "unlock", json!({ "minutes": 30 }));
     assert_eq!(world.rig.daemon.state(), State::Unlocked);
-    assert_eq!(world.rig.daemon.view().unlocked_until, None);
+    assert!(world.rig.daemon.view().unlocked_until.is_none());
     teacher_command(&world, "lock", json!({}));
     assert_eq!(world.rig.daemon.state(), State::Locked);
 }
 
 #[test]
-fn indefinite_unlock_has_no_timeout_and_distrusted_clock_locks() {
+fn unlock_stays_open_and_distrusted_clock_locks() {
     let world = pair_board();
     teacher_command(&world, "unlock", json!({}));
     assert_eq!(world.rig.daemon.state(), State::Unlocked);
-    assert_eq!(world.rig.daemon.view().unlocked_until, None);
+    world.rig.skew_ms.store(3_600_000, Ordering::SeqCst);
+    world.rig.daemon.local_step();
+    assert_eq!(world.rig.daemon.state(), State::Unlocked);
+    world.rig.skew_ms.store(0, Ordering::SeqCst);
     world.rig.skew_ms.store(-3_600_000, Ordering::SeqCst);
     world.rig.daemon.local_step();
     assert_eq!(world.rig.daemon.state(), State::Locked);
 }
 
 #[test]
-fn usb_key_unlocks_only_on_the_matching_drive() {
+fn usb_key_unlocks_on_any_drive_holding_the_file() {
     let world = pair_board();
     let (token, _) = issue_usb(&world, "SER-123");
     world.rig.usb.insert("OTHER-999", "/mnt/copy", Some(&token));
     world.rig.daemon.local_step();
+    assert_eq!(world.rig.daemon.state(), State::Unlocked);
+}
+
+#[test]
+fn unreadable_usb_key_is_denied() {
+    let world = pair_board();
+    world.rig.usb.insert("OTHER-999", "/mnt/copy", Some("bozuk"));
+    world.rig.daemon.local_step();
     assert_eq!(world.rig.daemon.state(), State::Locked);
     assert_eq!(world.rig.daemon.view().notice.as_deref(), Some("usb_denied"));
-    world.rig.usb.eject_all();
-    world.rig.daemon.local_step();
-    world.rig.usb.insert("ser-123", "/mnt/real", Some(&token));
-    world.rig.daemon.local_step();
-    assert_eq!(world.rig.daemon.state(), State::Unlocked);
-    assert_eq!(world.rig.daemon.view().unlocked_until, None);
 }
 
 #[test]
@@ -108,4 +113,39 @@ fn removing_the_board_server_side_returns_it_to_pairing() {
     assert_eq!(world.admin.call("DELETE", &path, None).0, 200);
     world.rig.daemon.network_step();
     assert_eq!(world.rig.daemon.state(), State::Pairing);
+}
+
+#[test]
+fn daily_code_unlocks_and_wrong_code_is_denied() {
+    let world = pair_board();
+    let code = world.teacher.get("/v1/teacher/daily-code").1["code"].as_str().expect("kod").to_string();
+    let wrong = if code == "0000" { "1111" } else { "0000" };
+    assert!(!world.rig.daemon.submit_code(wrong));
+    assert_eq!(world.rig.daemon.state(), State::Locked);
+    assert_eq!(world.rig.daemon.view().notice.as_deref(), Some("code_wrong"));
+    assert!(world.rig.daemon.submit_code(&code));
+    assert_eq!(world.rig.daemon.state(), State::Unlocked);
+}
+
+#[test]
+fn uninstall_command_runs_the_hook_after_acknowledging() {
+    let world = pair_board();
+    let code = world.admin.get("/v1/admin/removal-code").1["code"].as_str().expect("kod").to_string();
+    let path = format!("/v1/admin/boards/{}/uninstall", world.board_id);
+    assert_eq!(world.admin.post(&path, json!({ "code": "00000000" })).0, 403);
+    assert_eq!(world.admin.post(&path, json!({ "code": code })).0, 200);
+    world.rig.daemon.network_step();
+    assert!(world.rig.uninstalled.load(Ordering::SeqCst));
+    let boards = world.admin.get("/v1/admin/boards").1;
+    assert_eq!(boards["boards"].as_array().map(Vec::len), Some(0));
+}
+
+#[test]
+fn removal_code_typed_on_the_board_runs_the_hook() {
+    let world = pair_board();
+    let code = world.admin.get("/v1/admin/removal-code").1["code"].as_str().expect("kod").to_string();
+    assert!(!world.rig.daemon.submit_code("00000000"));
+    assert!(!world.rig.uninstalled.load(Ordering::SeqCst));
+    assert!(world.rig.daemon.submit_code(&code));
+    assert!(world.rig.uninstalled.load(Ordering::SeqCst));
 }

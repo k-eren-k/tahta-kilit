@@ -56,7 +56,7 @@ pub fn prepare(app: &AppHandle) {
         #[cfg(windows)]
         {
             winlock::register_autostart();
-            winlock::engage();
+            winlock::release_policies();
         }
         enforce_loop(window);
     }
@@ -64,8 +64,6 @@ pub fn prepare(app: &AppHandle) {
 
 fn on_unlocked(window: tauri::WebviewWindow) {
     ENFORCING.store(false, Ordering::SeqCst);
-    #[cfg(windows)]
-    winlock::keys_free();
     if !HIDE_PENDING.swap(true, Ordering::SeqCst) {
         std::thread::spawn(move || {
             std::thread::sleep(UNLOCK_ANIMATION);
@@ -79,16 +77,12 @@ fn on_unlocked(window: tauri::WebviewWindow) {
 fn on_locked(window: &tauri::WebviewWindow) {
     HIDE_PENDING.store(false, Ordering::SeqCst);
     ENFORCING.store(true, Ordering::SeqCst);
-    #[cfg(windows)]
-    winlock::engage();
     show_locked(window);
 }
 
 fn on_pairing(window: &tauri::WebviewWindow) {
     HIDE_PENDING.store(false, Ordering::SeqCst);
     ENFORCING.store(true, Ordering::SeqCst);
-    #[cfg(windows)]
-    winlock::release_all();
     show_locked(window);
 }
 

@@ -1,12 +1,20 @@
 use crate::publish;
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::thread;
 use std::time::Duration;
 use tahta_board_core::{default_api_url, Daemon, DaemonOptions};
 use tauri::AppHandle;
 
 const PUSH_MS: u64 = 50;
+static DAEMON: OnceLock<Arc<Daemon>> = OnceLock::new();
+
+pub fn submit_code(code: &str) {
+    if let Some(daemon) = DAEMON.get() {
+        daemon.submit_code(code);
+    }
+}
+
 fn api_url() -> String {
     match std::env::var("API_URL") {
         Ok(value) if !value.trim().is_empty() => value,
@@ -25,6 +33,7 @@ fn data_dir() -> PathBuf {
 pub fn start(app: AppHandle) {
     let daemon = Arc::new(Daemon::new(DaemonOptions::new(&api_url(), data_dir())));
     daemon.start();
+    let _ = DAEMON.set(Arc::clone(&daemon));
     thread::spawn(move || {
         let mut last = None;
         loop {

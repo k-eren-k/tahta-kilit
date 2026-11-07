@@ -2,20 +2,12 @@ use crate::clock::Clock;
 use crate::machine::Event;
 use crate::runtime::{Notice, Runtime};
 
-const MAX_UNLOCK_MINUTES: i64 = 720;
+pub const NEVER_MS: i64 = 4_102_444_800_000;
 const NOTICE_MS: i64 = 6000;
 
-pub fn unlock_for(rt: &mut Runtime, clock: &Clock, minutes: i64) {
-    let now = clock.now();
-    let bounded = minutes.clamp(1, MAX_UNLOCK_MINUTES);
-    rt.unlocked_at = now;
-    rt.unlocked_until = now + bounded * 60_000;
-    rt.dispatch(Event::Unlock);
-}
-
-pub fn unlock_indefinitely(rt: &mut Runtime, clock: &Clock) {
+pub fn unlock_open(rt: &mut Runtime, clock: &Clock) {
     rt.unlocked_at = clock.now();
-    rt.unlocked_until = 0;
+    rt.unlocked_until = NEVER_MS;
     rt.dispatch(Event::Unlock);
 }
 

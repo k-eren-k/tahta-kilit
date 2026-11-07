@@ -1,5 +1,5 @@
 use crate::daemon::{Daemon, View};
-use std::io::Write;
+use std::io::{BufRead, BufReader, Write};
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::Path;
@@ -29,6 +29,18 @@ fn stream_views(daemon: Arc<Daemon>, mut stream: UnixStream) {
     }
 }
 
+fn read_requests(daemon: Arc<Daemon>, stream: UnixStream) {
+    for line in BufReader::new(stream).lines() {
+        let Ok(line) = line else {
+            return;
+        };
+        let value: serde_json::Value = serde_json::from_str(&line).unwrap_or_default();
+        if let Some(code) = value["code"].as_str() {
+            daemon.submit_code(code);
+        }
+    }
+}
+
 pub fn serve(daemon: Arc<Daemon>, path: &Path) -> std::io::Result<()> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
@@ -38,8 +50,12 @@ pub fn serve(daemon: Arc<Daemon>, path: &Path) -> std::io::Result<()> {
     std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o666))?;
     thread::spawn(move || {
         for stream in listener.incoming().flatten() {
-            let daemon = Arc::clone(&daemon);
-            thread::spawn(move || stream_views(daemon, stream));
+            let writer = Arc::clone(&daemon);
+            let reader = Arc::clone(&daemon);
+            if let Ok(clone) = stream.try_clone() {
+                thread::spawn(move || read_requests(reader, clone));
+            }
+            thread::spawn(move || stream_views(writer, stream));
         }
     });
     Ok(())

@@ -88,8 +88,16 @@ impl BoardApi {
     }
 
     pub fn poll(&self, identity: &Identity, state: &str, unlocked_until: i64) -> Result<Value, ApiError> {
-        let until = if unlocked_until > 0 { json!(unlocked_until) } else { Value::Null };
+        let until = if unlocked_until > 0 && unlocked_until < crate::lock::NEVER_MS { json!(unlocked_until) } else { Value::Null };
         self.send_signed("POST", "/v1/board/poll", &json!({ "state": state, "unlockedUntil": until, "waitMs": self.wait_ms }), identity)
+    }
+
+    pub fn submit_code(&self, identity: &Identity, code: &str) -> Result<Value, ApiError> {
+        self.send_signed("POST", "/v1/board/code", &json!({ "code": code }), identity)
+    }
+
+    pub fn submit_removal(&self, identity: &Identity, code: &str) -> Result<Value, ApiError> {
+        self.send_signed("POST", "/v1/board/removal", &json!({ "code": code }), identity)
     }
 
     pub fn acknowledge(&self, identity: &Identity, command_id: &str, ok: bool, reason: &str) -> Result<Value, ApiError> {

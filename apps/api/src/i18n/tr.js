@@ -12,6 +12,8 @@ export const errors = {
   conflict: 'Bu kayıt zaten var.',
   pairing_invalid: 'Eşleştirme kodu geçersiz veya süresi dolmuş.',
   board_offline: 'Tahta çevrimdışı görünüyor.',
+  code_wrong: 'Şifre yanlış.',
+  code_blocked: 'Çok fazla hatalı deneme, lütfen bekleyin.',
   weak_password: 'Parola en az 8 karakter olmalıdır.',
   too_long: 'İstek çok büyük.',
   server_error: 'Beklenmeyen bir hata oluştu.',

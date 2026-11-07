@@ -1,47 +1,26 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { canExtend, chipOptions, clampMinutes, countBoards, displayBoard, extendMinutes, filterBoards, liveUntil, pendingOutcome, PENDING_MS, remainingMinutes, sortBoards } from '@tahta/web-kit/board-view.js';
+import { chipOptions, countBoards, displayBoard, filterBoards, pendingOutcome, PENDING_MS, sortBoards } from '@tahta/web-kit/board-view.js';
 import { countdownText, dateText, durationText } from '@tahta/web-kit/format.js';
 import { createKeyedList } from '@tahta/web-kit/list.js';
 import { changedSince } from '@tahta/web-kit/poller.js';
 import { A } from '@tahta/web-kit/tr-admin.js';
 import { T } from '@tahta/web-kit/tr.js';
-import { logDetail, logName, logTone } from '../../admin/src/activity.js';
 import { createLoader } from '../../admin/src/requests.js';
-import { toRequest, validateValues } from '../../admin/src/settings-form.js';
 
 const MINUTE = 60_000;
 const NOW = Date.UTC(2026, 9, 26, 10, 0, 0);
-const unlockedBoard = { id: 'a', className: '5-A', status: 'unlocked', unlockedUntil: NOW + 20 * MINUTE, lastSeenAt: NOW };
+const unlockedBoard = { id: 'a', className: '5-A', status: 'unlocked', unlockedUntil: null, lastSeenAt: NOW };
 const lockedBoard = { id: 'b', className: '5-B', status: 'locked', lastSeenAt: NOW };
 const offlineBoard = { id: 'c', className: '5-C', status: 'offline', lastSeenAt: NOW - 10 * MINUTE };
 
 describe('tahta görünümü', () => {
-  it('açık kalma süresi geçmişse tahtayı kilitli sayar', () => {
-    assert.equal(liveUntil(unlockedBoard, NOW), NOW + 20 * MINUTE);
-    assert.equal(liveUntil(unlockedBoard, NOW + 21 * MINUTE), null);
-    assert.equal(displayBoard(unlockedBoard, undefined, NOW + 21 * MINUTE).status, 'locked');
-  });
-
   it('açma beklemesini sonuçlandırır', () => {
-    const pending = { kind: 'unlock', until: NOW + 40 * MINUTE, expiresAt: NOW + PENDING_MS };
+    const pending = { kind: 'unlock', expiresAt: NOW + PENDING_MS };
     assert.equal(pendingOutcome(lockedBoard, undefined, NOW), 'none');
     assert.equal(pendingOutcome(lockedBoard, pending, NOW + 1000), 'waiting');
-    assert.equal(pendingOutcome({ ...unlockedBoard, unlockedUntil: NOW + 40 * MINUTE }, pending, NOW + 1000), 'done');
-    assert.equal(pendingOutcome(unlockedBoard, pending, NOW + 1000), 'waiting');
+    assert.equal(pendingOutcome(unlockedBoard, pending, NOW + 1000), 'done');
     assert.equal(pendingOutcome(lockedBoard, pending, NOW + PENDING_MS + 1), 'expired');
-  });
-
-  it('süresiz açma beklemesini bitiş zamanı olmayan açık tahta ile sonuçlandırır', () => {
-    const pending = { kind: 'unlock', until: null, expiresAt: NOW + PENDING_MS };
-    const opened = { ...lockedBoard, status: 'unlocked', unlockedUntil: null };
-    assert.equal(pendingOutcome(opened, pending, NOW + 1000), 'done');
-    assert.deepEqual(
-      [displayBoard(opened, undefined, NOW).status, displayBoard(opened, undefined, NOW).until],
-      ['unlocked', null],
-    );
-    const opening = displayBoard(lockedBoard, pending, NOW);
-    assert.deepEqual([opening.status, opening.busy, opening.until], ['unlocked', 'opening', null]);
   });
 
   it('kilitleme beklemesini sonuçlandırır', () => {
@@ -54,19 +33,11 @@ describe('tahta görünümü', () => {
   });
 
   it('bekleyen işlemi ara durum olarak gösterir', () => {
-    const opening = displayBoard(lockedBoard, { kind: 'unlock', until: NOW + 30 * MINUTE, expiresAt: NOW + PENDING_MS }, NOW);
-    assert.deepEqual([opening.status, opening.busy, opening.until], ['unlocked', 'opening', NOW + 30 * MINUTE]);
+    const opening = displayBoard(lockedBoard, { kind: 'unlock', expiresAt: NOW + PENDING_MS }, NOW);
+    assert.deepEqual([opening.status, opening.busy], ['unlocked', 'opening']);
     const closing = displayBoard(unlockedBoard, { kind: 'lock', expiresAt: NOW + PENDING_MS }, NOW);
-    assert.deepEqual([closing.status, closing.busy, closing.until], ['locked', 'closing', null]);
+    assert.deepEqual([closing.status, closing.busy], ['locked', 'closing']);
     assert.equal(displayBoard(lockedBoard, { kind: 'lock', expiresAt: NOW + PENDING_MS }, NOW).busy, null);
-  });
-
-  it('uzatma süresini sınırlar', () => {
-    assert.equal(remainingMinutes(NOW + 24.2 * MINUTE, NOW), 25);
-    assert.equal(extendMinutes(NOW + 25 * MINUTE, NOW, 120), 35);
-    assert.equal(extendMinutes(NOW + 115 * MINUTE, NOW, 120), 120);
-    assert.equal(canExtend(NOW + 25 * MINUTE, NOW, 120), true);
-    assert.equal(canExtend(NOW + 120 * MINUTE, NOW, 120), false);
   });
 
   it('favorileri öne alır, sırayı bozmaz', () => {
@@ -92,15 +63,6 @@ describe('tahta görünümü', () => {
   it('durumları ve favorileri sayar', () => {
     const counts = countBoards([{ status: 'unlocked' }, { status: 'locked', favorite: true }, { status: 'locked' }, { status: 'offline' }]);
     assert.deepEqual(counts, { all: 4, unlocked: 1, locked: 2, offline: 1, favorites: 1 });
-  });
-
-  it('seçili süreyi sınırlar', () => {
-    assert.equal(clampMinutes(undefined, 120, 40), 40);
-    assert.equal(clampMinutes(0, 120, 40), 40);
-    assert.equal(clampMinutes('abc', 120, 40), 40);
-    assert.equal(clampMinutes(500, 120, 40), 120);
-    assert.equal(clampMinutes(35.6, 120, 40), 36);
-    assert.equal(clampMinutes(undefined, 30, 40), 30);
   });
 
   it('süzgeç düğmelerini duruma göre gizler', () => {
@@ -226,29 +188,4 @@ describe('istek yardımcıları', () => {
     assert.equal(await load(async () => { throw Object.assign(new Error('x'), { status: 500, code: 'server_error' }); }), false);
     assert.deepEqual(calls, ['ok', 'end', 'fail:server_error']);
   });
-});
-
-describe('yönetici ekranı mantığı', () => {
-  it('olay tonunu ve ayrıntısını belirler', () => {
-    assert.equal(logTone('usb_unlock_failed'), 'revoked');
-    assert.equal(logTone('command_unlock_rejected'), 'revoked');
-    assert.equal(logTone('usb_key_revoked'), 'revoked');
-    assert.equal(logTone('command_unlock_applied'), 'unlocked');
-    assert.equal(logTone('login'), 'locked');
-    assert.equal(logName('login'), 'Giriş yapıldı');
-    assert.equal(logName('bilinmeyen'), 'bilinmeyen');
-    assert.equal(logDetail({ className: '7-C', meta: { minutes: 15 } }), '7-C · 15 dk');
-    assert.equal(logDetail({ className: null, meta: { teacher: 'ali' } }), 'ali');
-    assert.equal(logDetail({ meta: { className: '9-A', minutes: 30 } }), '9-A · 30 dk');
-    assert.equal(logDetail({}), '');
-  });
-
-  it('ayarları istek biçimine çevirir ve doğrular', () => {
-    const values = { max: 120, fallback: 40, start: '08:00', end: '17:00', days: [1, 2, 3], autoLockAt: '17:30' };
-    assert.deepEqual(toRequest(values), { maxUnlockMinutes: 120, defaultUnlockMinutes: 40, schoolHours: { start: '08:00', end: '17:00', days: [1, 2, 3] }, autoLockAt: '17:30' });
-    assert.equal(validateValues(values), '');
-    assert.equal(validateValues({ ...values, start: '' }), T.required);
-    assert.equal(validateValues({ ...values, days: [] }), A.daysRequired);
-  });
-
 });

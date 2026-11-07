@@ -1,5 +1,5 @@
-import { h } from '@tahta/web-kit/dom.js';
 import { dateText } from '@tahta/web-kit/format.js';
+import { h } from '@tahta/web-kit/dom.js';
 import { avatar, listOf, row } from '@tahta/web-kit/rows.js';
 import { actionSheet, confirmSheet } from '@tahta/web-kit/sheets.js';
 import { showError, toast } from '@tahta/web-kit/toast.js';
@@ -17,13 +17,15 @@ function keyRow(key, onOpen) {
   return row({
     leading: avatar(key.teacherName),
     title: key.teacherName,
-    subtitle: key.validUntil ? `${A.until} ${dateText(key.validUntil, { short: true })}` : A.keyUnlimited,
+    subtitle: `${A.until} ${dateText(key.validUntil, { short: true })}`,
     trailing: h('span', { class: className }, text),
     onClick: key.status === 'active' ? () => onOpen(key) : null,
   });
 }
 
-export function renderKeys(host, { client, context, onSessionEnd }) {
+export function renderKeys(screen, { client, context, onSessionEnd }) {
+  const host = h('div', { class: 'stack' });
+  screen.append(host);
   const attempt = createAttempt(onSessionEnd);
   const cached = client.peek(PATH);
   const state = { keys: cached ? cached.keys : null };
@@ -64,27 +66,18 @@ export function renderKeys(host, { client, context, onSessionEnd }) {
       const { teachers } = await client.get('/v1/admin/teachers');
       return { teachers: teachers.filter((teacher) => !teacher.disabled) };
     });
-    if (!loaded) {
-      opening = false;
-      return;
-    }
-    if (loaded.teachers.length === 0) {
-      opening = false;
-      return toast(A.noActiveTeachers, 'error');
-    }
-    try {
-      await openIssueSheet({
-        ...loaded,
-        onSessionEnd,
-        onIssue: async (body) => {
-          const issued = await client.post(`${PATH}/issue`, body);
-          refresh();
-          return issued;
-        },
-      });
-    } finally {
-      opening = false;
-    }
+    opening = false;
+    if (!loaded) return;
+    if (loaded.teachers.length === 0) return toast(A.noActiveTeachers, 'error');
+    openIssueSheet({
+      ...loaded,
+      onSessionEnd,
+      onIssue: async (body) => {
+        const issued = await client.post(`${PATH}/issue`, body);
+        refresh();
+        return issued;
+      },
+    });
   }
 
   host.append(note, listHost);

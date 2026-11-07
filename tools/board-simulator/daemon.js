@@ -1,7 +1,8 @@
 import { hostname as systemHostname } from 'node:os';
 import { listUsbDrives } from '@tahta/protocol/drives.js';
 import { createRuntime } from './runtime.js';
-import { lockNow } from './lock-actions.js';
+import { lockNow, NEVER_MS } from './lock-actions.js';
+import { submitCode } from './command-flow.js';
 import { pairingStep } from './pairing-flow.js';
 import { pollStep } from './poll-flow.js';
 import { createUsbStep, defaultReadKeyFile } from './usb-flow.js';
@@ -21,8 +22,7 @@ function expiryStep(rt) {
   if (rt.state !== 'unlocked') return;
   const nowMs = rt.clock.now();
   const config = rt.identity && rt.identity.config;
-  const timedOut = rt.unlockedUntil > 0 && (nowMs >= rt.unlockedUntil || shouldAutoLock(config, rt.unlockedAt, nowMs));
-  const expired = timedOut || !rt.clock.trusted();
+  const expired = nowMs >= rt.unlockedUntil || !rt.clock.trusted() || shouldAutoLock(config, rt.unlockedAt, nowMs);
   if (expired) lockNow(rt);
 }
 
@@ -34,7 +34,7 @@ function describe(rt) {
     className: rt.identity && rt.identity.className ? rt.identity.className : '',
     online: rt.online,
     notice: rt.notice ? rt.notice.kind : null,
-    unlockedUntil: rt.state === 'unlocked' ? rt.unlockedUntil : null,
+    unlockedUntil: rt.state === 'unlocked' && rt.unlockedUntil < NEVER_MS ? rt.unlockedUntil : null,
   };
 }
 
@@ -93,6 +93,7 @@ export function createDaemon({
     runtime: rt,
     view: () => describe(rt),
     networkStep: safeNetworkStep,
+    submitCode: (code) => submitCode(rt, code),
     localStep,
     start() {
       running = true;

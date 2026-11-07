@@ -1,5 +1,6 @@
 pub mod api;
 pub mod clock;
+pub mod code_entry;
 pub mod command;
 pub mod daemon;
 pub mod events;
@@ -15,6 +16,7 @@ pub mod poll;
 pub mod runtime;
 pub mod schedule;
 pub mod store;
+pub mod uninstall;
 pub mod usb;
 pub mod usb_drives;
 
