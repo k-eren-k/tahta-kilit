@@ -26,3 +26,4 @@ Mimari plana uygundur; aşağıdakiler plandan sapmalardır.
 | Günün şifresi: 4 haneli, her gün değişir, tahtadaki kilit düğmesinden girilir; Linux kilit kısıtları (VT/Ctrl-Alt-Del/sysrq) kaldırıldı | Şifre sunucuda doğrulanır, 5 yanlışta 10 dk beklenir; kod okul sırrından türetilir, tahtada saklanmaz |
 | Müdür uygulamasında kırmızı "Tahtadan kaldır": sabit 8 haneli şifre (profilde görünür) girilince tahtaya imzalı kaldır komutu gider, tahta onaylayıp kendini siler | Şifre okul sırrından türetilir, değiştirilemez; tahta çevrimdışıysa kaldırılamaz |
 | Tahta kilit ekranında sol altta kırmızı kaldırma düğmesi: aynı 8 haneli şifre girilince tahta sunucudan imzalı komut alır ve kendini kaldırır | Şifre sunucuda doğrulanır; 4 hane günün şifresi, 8 hane kaldırma şifresi sayılır |
+| Tüm uygulama simgeleri kullanıcının verdiği mavi kilit görseli | Müdür, öğretmen ve tahta uygulamalarının Android/Windows/Linux simgeleri ile giriş ekranı logosu aynı
