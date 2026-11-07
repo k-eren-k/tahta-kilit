@@ -22,20 +22,6 @@ class MainActivity : TauriActivity() {
 }
 KOTLIN
 
-GRADLE="$(find "$ANDROID/app" -maxdepth 1 -name 'build.gradle.kts' | head -1)"
-if ! grep -q libaums "$GRADLE"; then
-  sed -i '0,/^dependencies {/s//dependencies {\n    implementation("com.github.mjdev:libaums:0.10.0")/' "$GRADLE"
-fi
-
-SETTINGS="$ANDROID/build.gradle.kts"
-if ! grep -q jitpack "$SETTINGS"; then
-  if grep -q 'mavenCentral()' "$SETTINGS"; then
-    sed -i '/mavenCentral()/a\        maven { url = uri("https://jitpack.io") }' "$SETTINGS"
-  else
-    sed -i '/repositories\s*{/,/}/s|}\s*$|    maven { url = uri("https://jitpack.io") }\n}|' "$SETTINGS"
-  fi
-fi
-
 MANIFEST="$(find "$ANDROID" -name AndroidManifest.xml -path '*src/main*' | head -1)"
 if ! grep -q usb.host "$MANIFEST"; then
   sed -i 's|<application|<uses-feature android:name="android.hardware.usb.host" android:required="false" />\n    <application|' "$MANIFEST"
