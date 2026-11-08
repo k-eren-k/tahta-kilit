@@ -17,7 +17,7 @@ if errorlevel 1 gh auth login --web --git-protocol https
 
 echo * text=auto eol=lf> .gitattributes
 if not exist .git git init -b main
-git config user.name >nul 2>nul || git config user.name "Tahta Kilit"
+git config user.name >nul 2>nul || git config user.name "Smartboard Lock"
 git config user.email >nul 2>nul || git config user.email "tahta-kilit@users.noreply.github.com"
 call :attach
 git add .

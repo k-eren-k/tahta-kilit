@@ -1,5 +1,5 @@
 [Unit]
-Description=Tahta Kilit ekranı
+Description=Smartboard Lock ekranı
 After=display-manager.service tahtakilit-daemon.service
 Wants=tahtakilit-daemon.service
 

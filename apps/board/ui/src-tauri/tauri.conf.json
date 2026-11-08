@@ -36,7 +36,7 @@
     "windows": {
       "nsis": { "installMode": "perMachine", "installerHooks": "./installer-hooks.nsh" }
     },
-    "shortDescription": "Akıllı tahta kilit ekranı",
+    "shortDescription": "Akıllı Smartboard Lock ekranı",
     "linux": {
       "deb": {
         "depends": ["libwebkit2gtk-4.1-0", "libgtk-3-0"],

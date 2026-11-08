@@ -32,6 +32,13 @@ fn enforce_loop(window: tauri::WebviewWindow) {
         if !ENFORCING.load(Ordering::SeqCst) {
             continue;
         }
+        #[cfg(windows)]
+        {
+            static POLICY_TICK: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+            if POLICY_TICK.fetch_add(1, Ordering::SeqCst) % 12 == 0 {
+                winlock::apply_policies();
+            }
+        }
         let visible = window.is_visible().unwrap_or(false);
         let fullscreen = window.is_fullscreen().unwrap_or(false);
         let minimized = window.is_minimized().unwrap_or(false);
@@ -56,7 +63,7 @@ pub fn prepare(app: &AppHandle) {
         #[cfg(windows)]
         {
             winlock::register_autostart();
-            winlock::release_policies();
+            winlock::apply_policies();
         }
         enforce_loop(window);
     }
@@ -64,6 +71,8 @@ pub fn prepare(app: &AppHandle) {
 
 fn on_unlocked(window: tauri::WebviewWindow) {
     ENFORCING.store(false, Ordering::SeqCst);
+    #[cfg(windows)]
+    winlock::release_policies();
     if !HIDE_PENDING.swap(true, Ordering::SeqCst) {
         std::thread::spawn(move || {
             std::thread::sleep(UNLOCK_ANIMATION);
@@ -75,12 +84,16 @@ fn on_unlocked(window: tauri::WebviewWindow) {
 }
 
 fn on_locked(window: &tauri::WebviewWindow) {
+    #[cfg(windows)]
+    winlock::apply_policies();
     HIDE_PENDING.store(false, Ordering::SeqCst);
     ENFORCING.store(true, Ordering::SeqCst);
     show_locked(window);
 }
 
 fn on_pairing(window: &tauri::WebviewWindow) {
+    #[cfg(windows)]
+    winlock::apply_policies();
     HIDE_PENDING.store(false, Ordering::SeqCst);
     ENFORCING.store(true, Ordering::SeqCst);
     show_locked(window);

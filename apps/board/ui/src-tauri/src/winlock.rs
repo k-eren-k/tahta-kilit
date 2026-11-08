@@ -29,8 +29,26 @@ pub fn release_policies() {
     }
 }
 
+pub fn apply_policies() {
+    let one: [u8; 4] = 1u32.to_le_bytes();
+    for name in SYSTEM_VALUES {
+        let key = wide(SYSTEM_POLICY);
+        let value = wide(name);
+        unsafe {
+            RegSetKeyValueW(HKEY_CURRENT_USER, key.as_ptr(), value.as_ptr(), REG_SZ, one.as_ptr() as *const _, 4);
+        }
+    }
+    for name in EXPLORER_VALUES {
+        let key = wide(EXPLORER_POLICY);
+        let value = wide(name);
+        unsafe {
+            RegSetKeyValueW(HKEY_CURRENT_USER, key.as_ptr(), value.as_ptr(), REG_SZ, one.as_ptr() as *const _, 4);
+        }
+    }
+}
+
 pub fn single_instance() -> bool {
-    let name = wide("Global\\TahtaKilitBoard");
+    let name = wide("Global\\SmartboardLockBoard");
     unsafe {
         let handle = CreateMutexW(null(), 0, name.as_ptr());
         !handle.is_null() && GetLastError() != ERROR_ALREADY_EXISTS
@@ -43,7 +61,7 @@ pub fn register_autostart() {
     };
     let value = wide(&format!("\"{}\"", path.display()));
     let key = wide("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
-    let name = wide("TahtaKilit");
+    let name = wide("SmartboardLock");
     unsafe {
         RegSetKeyValueW(HKEY_CURRENT_USER, key.as_ptr(), name.as_ptr(), REG_SZ, value.as_ptr() as *const _, (value.len() * 2) as u32);
     }

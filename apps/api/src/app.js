@@ -36,10 +36,12 @@ function buildContext(request, url, rawBody, state) {
     params: {},
     user: null,
     board: null,
+    stats: state.stats,
   };
 }
 
 async function handleApi(request, response, url, state) {
+  state.stats.requests += 1;
   const found = state.router.match(request.method, url.pathname);
   if (!found) throw new ApiError(404, 'not_found');
   const rawBody = await readBody(request);
@@ -72,7 +74,8 @@ async function handleRequest(request, response, state) {
   return handleApi(request, response, url, state);
 }
 
-function failure(response, error) {
+function failure(response, error, statsRef) {
+  if (statsRef) { statsRef.errors += 1; statsRef.lastErrorAt = Date.now(); }
   const known = error instanceof ApiError;
   if (!known) console.error(error);
   const apiError = known ? error : new ApiError(500, 'server_error');
@@ -87,8 +90,9 @@ export async function createApp(options = {}) {
   const seed = await ensureSeed(db, config);
   const router = createRouter();
   for (const module of ROUTE_MODULES) module.register(router);
-  const state = { db, now, router, school: seed.school, corsOrigins: config.corsOrigins };
-  const handler = (request, response) => handleRequest(request, response, state).catch((error) => failure(response, error));
+  const stats = { requests: 0, errors: 0, lastErrorAt: null };
+  const state = { db, now, router, school: seed.school, corsOrigins: config.corsOrigins, stats };
+  const handler = (request, response) => handleRequest(request, response, state).catch((error) => failure(response, error, state.stats));
   const server = createServer(handler);
   return {
     server,

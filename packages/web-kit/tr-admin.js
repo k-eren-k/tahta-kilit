@@ -33,7 +33,7 @@ export const A = {
   renameTitle: 'Tahta adı',
   removeBoard: 'Tahtadan kaldır',
   removeTitle: 'Uygulama tahtadan kaldırılsın mı?',
-  removeText: 'Tahta Kilit uygulaması bu tahtadan tamamen silinir. Geri almak için yeniden kurmanız gerekir.',
+  removeText: 'Smartboard Lock uygulaması bu tahtadan tamamen silinir. Geri almak için yeniden kurmanız gerekir.',
   removeCode: 'Kaldırma şifresi (8 hane)',
   removeWrong: 'Şifre yanlış.',
   removeOffline: 'Tahta çevrimdışı, şu an kaldırılamaz.',

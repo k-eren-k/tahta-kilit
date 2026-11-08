@@ -95,7 +95,7 @@ export const T = {
   version: 'Sürüm',
   serverLabel: 'Sunucu',
   serverTitle: 'Sunucu adresi',
-  serverHelp: 'Okulunuzun Tahta Kilit sunucusunun adresini girin. Adresi okul yöneticisinden öğrenebilirsiniz.',
+  serverHelp: 'Okulunuzun Smartboard Lock sunucusunun adresini girin. Adresi okul yöneticisinden öğrenebilirsiniz.',
   serverUrl: 'Sunucu adresi (örn. https://tahta.okul.k12.tr)',
   serverTest: 'Bağlantıyı dene',
   serverOk: 'Sunucuya bağlanıldı.',

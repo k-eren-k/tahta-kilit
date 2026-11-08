@@ -3,7 +3,7 @@ setlocal
 chcp 65001 >nul
 cd /d "%~dp0"
 
-echo === Tahta Kilit: bu bilgisayarda Windows tahta uygulamasi (exe) derleme ===
+echo === Smartboard Lock: bu bilgisayarda Windows tahta uygulamasi (exe) derleme ===
 echo.
 
 where node >nul 2>nul
