@@ -26,7 +26,6 @@ fi
 cat > "$ACTIVITY" <<KOTLIN
 package $PACKAGE
 
-import android.content.Intent
 import android.graphics.Color
 import android.os.Build
 import android.view.View
@@ -57,9 +56,5 @@ class MainActivity : TauriActivity() {
         $USB_BRIDGE
     }
 
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        if (::keyFileBridge.isInitialized && keyFileBridge.onActivityResult(requestCode, resultCode, data)) return
-        super.onActivityResult(requestCode, resultCode, data)
-    }
 }
 KOTLIN

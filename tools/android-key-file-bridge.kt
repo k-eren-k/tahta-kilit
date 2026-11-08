@@ -1,11 +1,11 @@
 package __PACKAGE__
 
-import android.app.Activity
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
+import androidx.activity.result.ActivityResult
 import org.json.JSONObject
 
 class KeyFileBridge(private val activity: MainActivity, private val webView: WebView) {
@@ -30,7 +30,9 @@ class KeyFileBridge(private val activity: MainActivity, private val webView: Web
                 putExtra(Intent.EXTRA_TITLE, safeName)
             }
             try {
-                activity.startActivityForResult(intent, REQUEST_CODE)
+                activity.launchActivityForResult(intent) { result ->
+                    finishSave(id, token, result)
+                }
             } catch (error: Exception) {
                 pendingId = null
                 pendingToken = null
@@ -39,17 +41,14 @@ class KeyFileBridge(private val activity: MainActivity, private val webView: Web
         }
     }
 
-    fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
-        if (requestCode != REQUEST_CODE) return false
-        val id = pendingId ?: return true
-        val token = pendingToken.orEmpty()
+    private fun finishSave(id: String, token: String, result: ActivityResult?) {
         pendingId = null
         pendingToken = null
 
-        val uri = data?.data
-        if (resultCode != Activity.RESULT_OK || uri == null) {
+        val uri = result?.data?.data
+        if (result?.resultCode != android.app.Activity.RESULT_OK || uri == null) {
             reply(id, JSONObject().put("cancelled", true))
-            return true
+            return
         }
 
         try {
@@ -60,16 +59,11 @@ class KeyFileBridge(private val activity: MainActivity, private val webView: Web
         } catch (error: Exception) {
             reply(id, JSONObject().put("error", error.message ?: "file_save_failed"))
         }
-        return true
     }
 
     private fun reply(id: String, body: JSONObject) {
         main.post {
             webView.evaluateJavascript("window.__tahtaKeyFile && window.__tahtaKeyFile(${JSONObject.quote(id)}, $body)", null)
         }
-    }
-
-    private companion object {
-        const val REQUEST_CODE = 9201
     }
 }
