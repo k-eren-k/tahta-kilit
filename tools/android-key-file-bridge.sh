@@ -31,7 +31,6 @@ import android.os.Build
 import android.view.View
 import android.view.WindowInsetsController
 import android.webkit.WebView
-import app.tauri.TauriActivity
 
 class MainActivity : TauriActivity() {
     private lateinit var keyFileBridge: KeyFileBridge
