@@ -27,24 +27,37 @@ export function extractCode(text) {
 }
 
 async function scanNative() {
-  const plugin = await import('@tauri-apps/plugin-barcode-scanner');
-  let permission = await plugin.checkPermissions();
-  if (permission !== 'granted') permission = await plugin.requestPermissions();
-  if (permission !== 'granted') {
-    toast(A.cameraDenied, 'error');
-    return null;
-  }
-  document.documentElement.classList.add('scanning');
-  const cancel = h('button', { type: 'button', class: 'btn', onClick: () => plugin.cancel() }, A.closeCamera);
-  const overlay = h('div', { class: 'scan-overlay' }, h('p', {}, A.scanning), h('div', { class: 'scan-frame' }), cancel);
-  document.body.append(overlay);
+  let overlay;
   try {
+    const plugin = await import('@tauri-apps/plugin-barcode-scanner');
+    let permission = await plugin.checkPermissions();
+    if (permission !== 'granted') permission = await plugin.requestPermissions();
+    if (permission !== 'granted') {
+      toast(A.cameraDenied, 'error');
+      return null;
+    }
+
+    document.documentElement.classList.add('scanning');
+    const cancel = h('button', {
+      type: 'button',
+      class: 'btn',
+      onClick: async () => {
+        try {
+          await plugin.cancel();
+        } catch {
+          toast(A.cameraDenied, 'error');
+        }
+      },
+    }, A.closeCamera);
+    overlay = h('div', { class: 'scan-overlay' }, h('p', {}, A.scanning), h('div', { class: 'scan-frame' }), cancel);
+    document.body.append(overlay);
     const result = await plugin.scan({ windowed: true, formats: [plugin.Format.QRCode] });
     return extractCode(result.content);
-  } catch {
+  } catch (error) {
+    if (!String(error?.message || error).toLowerCase().includes('cancel')) toast(A.cameraDenied, 'error');
     return null;
   } finally {
-    overlay.remove();
+    overlay?.remove();
     document.documentElement.classList.remove('scanning');
   }
 }

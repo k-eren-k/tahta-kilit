@@ -30,11 +30,31 @@ where node >nul 2>nul
 if not errorlevel 1 node tools\android-key\index.js
 
 git branch -M main
+set "REMOTE_MAIN="
+set "REMOTE_REF_FILE=%TEMP%\tahta-kilit-remote-main-%RANDOM%.txt"
+git ls-remote --heads origin main > "%REMOTE_REF_FILE%" 2>nul
+if errorlevel 1 (
+  del "%REMOTE_REF_FILE%" >nul 2>nul
+  goto :push_error
+)
+for /f "tokens=1" %%i in ('type "%REMOTE_REF_FILE%"') do set "REMOTE_MAIN=%%i"
+del "%REMOTE_REF_FILE%" >nul 2>nul
+if defined REMOTE_MAIN (
+  git fetch origin main
+  if errorlevel 1 goto :push_error
+  git rebase origin/main
+  if errorlevel 1 goto :rebase_error
+)
+
 git push -u origin main
 if errorlevel 1 (
-  echo Yukleme basarisiz oldu. Yukaridaki hatayi bana gonderin.
-  pause
-  exit /b 1
+  echo Uzak depoda yeni bir commit var, degisiklikler yeniden siralaniyor...
+  git fetch origin main
+  if errorlevel 1 goto :push_error
+  git rebase origin/main
+  if errorlevel 1 goto :rebase_error
+  git push -u origin main
+  if errorlevel 1 goto :push_error
 )
 
 if not exist "%USERPROFILE%\.tahtakilit" mkdir "%USERPROFILE%\.tahtakilit"
@@ -86,3 +106,15 @@ git fetch origin main
 git update-ref refs/heads/main FETCH_HEAD
 git reset -q
 exit /b 0
+
+:rebase_error
+echo.
+echo Uzak degisikliklerle bir cakisma olustu. Dosyalari duzeltip "git add ." ve "git rebase --continue" calistirin.
+echo Vazgecmek icin "git rebase --abort" kullanabilirsiniz. Ardindan yayinla.bat dosyasini tekrar calistirin.
+pause
+exit /b 1
+
+:push_error
+echo Yukleme basarisiz oldu. Internet, GitHub yetkisi ve "git status" ciktisini kontrol edin.
+pause
+exit /b 1

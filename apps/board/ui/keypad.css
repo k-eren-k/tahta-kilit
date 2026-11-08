@@ -95,6 +95,15 @@
   background: #3978c5;
 }
 
+.keypad-dots-8 {
+  gap: 1.2vmin;
+}
+
+.keypad-dots-8 span {
+  width: 2.1vmin;
+  height: 2.1vmin;
+}
+
 .keypad-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

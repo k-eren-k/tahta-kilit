@@ -63,6 +63,8 @@ jobs:
         run: |
           export NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
           npx tauri android init --ci
+      - name: Android uygulama ikonlarını kopyala
+        run: cp -R apps/${{ matrix.app }}/src-tauri/icons/android/. apps/${{ matrix.app }}/src-tauri/gen/android/app/src/main/res/
       - name: Düz HTTP izni
         if: vars.ALLOW_CLEARTEXT == 'true'
         run: sh tools/android-allow-cleartext.sh apps/${{ matrix.app }}/src-tauri

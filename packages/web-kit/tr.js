@@ -1,5 +1,5 @@
 export const T = {
-  appName: 'Tahta Kilit',
+  appName: 'Smartboard Lock',
   login: 'Giriş yap',
   logout: 'Çıkış yap',
   username: 'Kullanıcı adı',

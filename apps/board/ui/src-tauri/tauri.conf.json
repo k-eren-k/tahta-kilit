@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Tahta Kilit",
+  "productName": "Smartboard Lock",
   "version": "0.3.0",
   "identifier": "com.tahtakilit.board",
   "build": {
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Tahta Kilit",
+        "title": "Smartboard Lock",
         "fullscreen": true,
         "alwaysOnTop": true,
         "decorations": false,

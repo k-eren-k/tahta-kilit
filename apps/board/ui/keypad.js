@@ -35,7 +35,7 @@ export function createKeypad({ name, length, title: heading, label, danger = fal
   toggle.append(lockGlyph(danger));
   const panel = element('div', `keypad${tone}`);
   const title = element('div', 'keypad-title', heading);
-  const dots = element('div', 'keypad-dots');
+  const dots = element('div', `keypad-dots keypad-dots-${length}`);
   const grid = element('div', 'keypad-grid');
   const close = element('button', 'keypad-close', '×');
   close.type = 'button';
