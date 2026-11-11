@@ -57,7 +57,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y $LINUX_DEPS
       - run: npm ci
       - name: Mobil APK ikonlarını üret
-        run: npx tauri icon unnamed.png --fit contain --output apps/${{ matrix.app }}/src-tauri/icons
+        run: npx tauri icon "images (1).png" --fit contain --output apps/${{ matrix.app }}/src-tauri/icons
       - name: Android projesini oluştur
         working-directory: apps/${{ matrix.app }}
         run: |
