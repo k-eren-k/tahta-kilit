@@ -1,6 +1,5 @@
 import { createBoardScreen } from '@tahta/web-kit/board-screen.js';
 import { h } from '@tahta/web-kit/dom.js';
-import { icon } from '@tahta/web-kit/icons.js';
 import { actionSheet } from '@tahta/web-kit/sheets.js';
 import { toast } from '@tahta/web-kit/toast.js';
 import { A } from '@tahta/web-kit/tr-admin.js';
@@ -16,13 +15,7 @@ export function renderBoards(screen, { client, context, onSessionEnd }) {
   const actions = createBoardActions({ client, onSessionEnd });
   let controller = null;
 
-  const bulkText = h('span');
-  const bulkBar = h('div', { class: 'bulk-bar', hidden: true }, bulkText, h('button', { type: 'button', class: 'btn btn-danger btn-small', onClick: lockAll }, icon('lock'), A.lockAll));
-
-  async function lockAll() {
-    const ids = controller.views().filter((view) => view.status === 'unlocked').map((view) => view.id);
-    if (await actions.lockAll()) controller.markLocking(ids);
-  }
+  const heading = h('h3', { class: 'section-label' }, A.tabBoards);
 
   function openPair() {
     openPairSheet({
@@ -67,12 +60,8 @@ export function renderBoards(screen, { client, context, onSessionEnd }) {
     commandPath: (id, type) => `${LIST_PATH}/${id}/${type}`,
     preferenceKey: 'tahtakilit.admin',
     searchThreshold: 5,
-    top: [bulkBar],
+    top: [heading],
     tool: { describe: () => ({ icon: 'more', label: T.more }), run: openMenu },
-    onDraw: (views, counts) => {
-      bulkBar.hidden = counts.unlocked === 0;
-      bulkText.textContent = A.openBoards(counts.unlocked);
-    },
     renderEmpty: () => emptyState({ title: T.noBoards, text: A.noBoardsHelp }),
   });
   context.fab({ icon: 'plus', label: A.addBoard, onClick: openPair });

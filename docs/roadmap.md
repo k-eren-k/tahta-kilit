@@ -14,7 +14,7 @@
 - Android WebView'da geri tuşu, güvenli alan boşlukları, anahtar dosyasını indirme/paylaşma, titreşim
 - Android imza anahtarı akışı (`yayinla.bat` → GitHub secrets → imzalama) gerçek GitHub'da çalıştırılmadı; bileşenleri sahte `gh` ile denendi
 - Gerçek Vercel + Atlas gecikmesi (yerel ölçüm: açma yaklaşık 0,4 sn, kilitleme yaklaşık 0,8 sn)
-- Windows'ta flash algılama
+- Windows'ta flash algılama kodu eklendi (PowerShell/CIM); gerçek USB bellekle fiziksel doğrulama
 
 ## Sıradaki
 1. CI'dan çıkan APK'ları telefonda, .deb'i bir Pardus tahtada deneme

@@ -118,8 +118,7 @@ body {
 .lock-icon {
   width: 7vmin;
   height: 8.2vmin;
-  color: #007aff;
-  filter: drop-shadow(0 1vmin 2vmin rgba(0, 122, 255, 0.28));
+  color: #86868b;
   animation: lock-breathe 5s ease-in-out infinite;
 }
 
@@ -135,7 +134,7 @@ body {
 
 .clock-big {
   font-family: ui-rounded, 'SF Pro Rounded', 'Segoe UI Variable Display', 'Nunito', -apple-system, 'Inter', system-ui, sans-serif;
-  font-size: 24vmin;
+  font-size: 22vmin;
   font-weight: 700;
   line-height: 1;
   letter-spacing: -0.8vmin;
@@ -145,7 +144,7 @@ body {
 }
 
 .date {
-  font-size: 3.4vmin;
+  font-size: 3vmin;
   font-weight: 500;
   color: #6e6e73;
   text-transform: capitalize;
@@ -159,7 +158,7 @@ body {
   -webkit-backdrop-filter: saturate(180%) blur(3vmin);
   backdrop-filter: saturate(180%) blur(3vmin);
   box-shadow: 0 0.4vmin 1.2vmin rgba(0, 0, 0, 0.05), 0 2vmin 5vmin rgba(0, 0, 0, 0.08);
-  font-size: 4.4vmin;
+  font-size: 3.8vmin;
   font-weight: 650;
   letter-spacing: -0.1vmin;
   color: #1d1d1f;
@@ -240,7 +239,7 @@ body {
 }
 
 .screen-opening .lock-icon {
-  color: #34c759;
+  color: #86868b;
   animation: icon-pop 0.3s cubic-bezier(0.32, 0.72, 0, 1) forwards;
 }
 

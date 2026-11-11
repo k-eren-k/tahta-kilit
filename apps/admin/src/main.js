@@ -1,4 +1,5 @@
 import '@tahta/web-kit/style.css';
+import './people.css';
 import { createClient, warmServer } from '@tahta/web-kit/api.js';
 import { renderForcedPassword, renderLogin, renderServerSetup } from '@tahta/web-kit/auth-views.js';
 import { needsServerSetup } from '@tahta/web-kit/server.js';

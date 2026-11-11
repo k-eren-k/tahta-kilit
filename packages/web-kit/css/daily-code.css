@@ -1,31 +1,82 @@
 .daily-code {
+  position: relative;
+  overflow: hidden;
   display: grid;
   justify-items: center;
-  gap: 2px;
-  padding: 14px 16px;
-  border-radius: var(--radius-card);
-  background: var(--brand-soft);
-  color: var(--brand);
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid #dfe7fb;
+  border-radius: 22px;
+  background:
+    radial-gradient(circle at 100% 0, rgba(31, 79, 216, 0.1), transparent 42%),
+    linear-gradient(135deg, #ffffff 0%, #f6f8ff 100%);
+  box-shadow: var(--shadow-card);
   text-align: center;
 }
 
+.daily-code::before {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: var(--brand);
+  content: '';
+}
+
+.daily-code-heading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.daily-code-icon {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+.daily-code-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
 .daily-code-label {
-  font-size: 0.875rem;
-  font-weight: 650;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  font-weight: 750;
 }
 
 .daily-code-value {
-  font-size: 2.5rem;
+  display: flex;
+  justify-content: center;
+  gap: 9px;
+}
+
+.daily-code-digit {
+  width: 44px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #dce4f6;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.86);
+  box-shadow: 0 2px 5px rgba(31, 79, 216, 0.06);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 1.75rem;
   font-weight: 800;
-  letter-spacing: 0.35em;
-  padding-left: 0.35em;
   font-variant-numeric: tabular-nums;
-  line-height: 1.15;
+  line-height: 1;
 }
 
 .daily-code-hint {
-  font-size: 0.8125rem;
+  max-width: 32ch;
   color: var(--muted);
+  font-size: 0.76rem;
+  line-height: 1.4;
 }
 
 .secret-danger {
@@ -36,4 +87,20 @@
 .item-icon-bad {
   background: var(--bad-soft);
   color: var(--bad);
+}
+
+@media (max-width: 360px) {
+  .daily-code {
+    gap: 10px;
+    padding: 14px 12px;
+  }
+
+  .daily-code-value {
+    gap: 7px;
+  }
+
+  .daily-code-digit {
+    width: 40px;
+    height: 48px;
+  }
 }

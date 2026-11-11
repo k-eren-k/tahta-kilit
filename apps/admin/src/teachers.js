@@ -21,6 +21,7 @@ export function renderTeachers(screen, { client, context, onSessionEnd }) {
   const attempt = createAttempt(onSessionEnd);
   const cached = client.peek(PATH);
   const state = { teachers: cached ? cached.teachers : null, query: '' };
+  const summary = h('div', { class: 'people-summary' });
   const listHost = h('div', { class: 'stack' });
   const search = searchInput({ placeholder: A.searchTeachers, onInput: (value) => { state.query = value.trim().toLowerCase(); draw(); } });
 
@@ -32,9 +33,19 @@ export function renderTeachers(screen, { client, context, onSessionEnd }) {
     });
 
   function draw() {
+    const activeCount = state.teachers.filter((teacher) => !teacher.disabled).length;
+    const disabledCount = state.teachers.length - activeCount;
+    summary.replaceChildren(
+      h('div', { class: 'people-metric' }, h('span', { class: 'people-metric-value' }, String(state.teachers.length)), h('span', { class: 'people-metric-label' }, A.teacherCount)),
+      h('div', { class: 'people-metric people-metric-good' }, h('span', { class: 'people-metric-value' }, String(activeCount)), h('span', { class: 'people-metric-label' }, A.activeTeachers)),
+      h('div', { class: 'people-metric people-metric-muted' }, h('span', { class: 'people-metric-value' }, String(disabledCount)), h('span', { class: 'people-metric-label' }, A.disabledTeachers)),
+    );
     if (state.teachers.length === 0) return listHost.replaceChildren(emptyState({ iconName: 'teachers', title: A.noTeachers, text: A.teacherHint }));
     const shown = state.teachers.filter((teacher) => `${teacher.fullName} ${teacher.username}`.toLowerCase().includes(state.query));
-    listHost.replaceChildren(listOf(shown.map((teacher) => row({ leading: avatar(teacher.fullName), title: teacher.fullName, subtitle: teacher.username, trailing: badgeFor(teacher), onClick: () => openActions(teacher) }))));
+    if (shown.length === 0) return listHost.replaceChildren(emptyState({ iconName: 'teachers', title: A.noTeacherMatches, text: A.noTeacherMatchesHint }));
+    const list = listOf(shown.map((teacher) => row({ leading: avatar(teacher.fullName), title: teacher.fullName, subtitle: teacher.username, trailing: badgeFor(teacher), onClick: () => openActions(teacher) })));
+    list.classList.add('people-list');
+    listHost.replaceChildren(list);
   }
 
   async function reset(teacher) {
@@ -73,7 +84,7 @@ export function renderTeachers(screen, { client, context, onSessionEnd }) {
     });
   }
 
-  screen.append(search.node, listHost);
+  screen.append(summary, search.node, listHost);
   context.fab({ icon: 'plus', label: A.addTeacher, onClick: () => openTeacherForm({ onSessionEnd, onCreate: async (body) => { const created = await client.post(PATH, body); refresh(); return created; } }) });
   if (state.teachers) draw();
   else listHost.replaceChildren(...skeletons(4, 'row'));

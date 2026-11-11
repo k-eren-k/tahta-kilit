@@ -1,6 +1,6 @@
 import { dateText } from '@tahta/web-kit/format.js';
 import { h } from '@tahta/web-kit/dom.js';
-import { avatar, listOf, row } from '@tahta/web-kit/rows.js';
+import { iconBadge, listOf, row } from '@tahta/web-kit/rows.js';
 import { actionSheet, confirmSheet } from '@tahta/web-kit/sheets.js';
 import { showError, toast } from '@tahta/web-kit/toast.js';
 import { A } from '@tahta/web-kit/tr-admin.js';
@@ -15,7 +15,7 @@ const BADGES = { active: ['badge badge-good', A.keyActive], expired: ['badge', A
 function keyRow(key, onOpen) {
   const [className, text] = BADGES[key.status];
   return row({
-    leading: avatar(key.teacherName),
+    leading: iconBadge('key', key.status === 'active' ? 'good' : ''),
     title: key.teacherName,
     subtitle: `${A.until} ${dateText(key.validUntil, { short: true })}`,
     trailing: h('span', { class: className }, text),
@@ -30,7 +30,8 @@ export function renderKeys(screen, { client, context, onSessionEnd }) {
   const cached = client.peek(PATH);
   const state = { keys: cached ? cached.keys : null };
   const listHost = h('div', { class: 'stack' });
-  const note = h('p', { class: 'muted', hidden: true }, A.keysInfo);
+  const summary = h('div', { class: 'people-summary' });
+  const note = h('p', { class: 'people-note', hidden: true }, A.keysInfo);
   let opening = false;
 
   const guard = createLoader({ onSessionEnd, onFailure: (error) => (state.keys ? showError(error) : listHost.replaceChildren(failureState(error, refresh))) });
@@ -43,8 +44,16 @@ export function renderKeys(screen, { client, context, onSessionEnd }) {
   function draw() {
     note.hidden = state.keys.length === 0;
     if (state.keys.length === 0) return listHost.replaceChildren(emptyState({ iconName: 'keys', title: A.noKeys, text: A.keysInfo }));
+    const countStatus = (status) => state.keys.filter((key) => key.status === status).length;
+    summary.replaceChildren(
+      h('div', { class: 'people-metric' }, h('span', { class: 'people-metric-value' }, String(state.keys.length)), h('span', { class: 'people-metric-label' }, A.keyCount)),
+      h('div', { class: 'people-metric people-metric-good' }, h('span', { class: 'people-metric-value' }, String(countStatus('active'))), h('span', { class: 'people-metric-label' }, A.keyActive)),
+      h('div', { class: 'people-metric people-metric-muted' }, h('span', { class: 'people-metric-value' }, String(countStatus('expired') + countStatus('revoked'))), h('span', { class: 'people-metric-label' }, A.keyInactive)),
+    );
     const sorted = [...state.keys].sort((left, right) => ORDER[left.status] - ORDER[right.status] || right.validFrom - left.validFrom);
-    listHost.replaceChildren(listOf(sorted.map((key) => keyRow(key, openActions))));
+    const list = listOf(sorted.map((key) => keyRow(key, openActions)));
+    list.classList.add('people-list');
+    listHost.replaceChildren(list);
   }
 
   async function revoke(key) {
@@ -80,7 +89,7 @@ export function renderKeys(screen, { client, context, onSessionEnd }) {
     });
   }
 
-  host.append(note, listHost);
+  host.append(summary, note, listHost);
   context.fab({ icon: 'key', label: A.newKey, onClick: openIssue });
   if (state.keys) draw();
   else listHost.replaceChildren(...skeletons(3, 'row'));

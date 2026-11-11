@@ -32,6 +32,7 @@ export function createBoardScreen(screen, options) {
     state.filter = id;
     draw();
   });
+  chips.node.classList.add('board-filters');
   const search = searchInput({
     placeholder: T.searchBoards,
     onInput: (value) => {

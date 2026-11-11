@@ -41,14 +41,14 @@ cargo run -p tahta-kilit-daemon
 cd apps/board/ui && npx tauri dev
 ```
 
-## Dolu demo (ekranları görmek için)
+## Anlık tasarım düzenlemeli demo
 
 ```
 npm install
 npm run demo
 ```
 
-Gerçek akışlarla (eşleşme, açma, flash anahtarı, iptal) 4 öğretmen, 6 tahta ve günlük kayıtları oluşturur. Açılan adresler: yönetici `http://localhost:5001` (mudur / Demo-1234), öğretmen `http://localhost:5002` (ayse / Demo-1234). Ctrl+C ile kapanır; veriler bellekte tutulur, kalıcı değildir.
+Yönetici ve öğretmen sitelerini HMR ile açar; CSS/JS değişiklikleri tarayıcıya kaydedince yansır. Gerçek akışlarla (eşleşme, açma, flash anahtarı, iptal) 4 öğretmen, 6 tahta ve günlük kayıtları oluşturur. Açılan adresler: yönetici `http://localhost:5001` (mudur / Demo-1234), öğretmen `http://localhost:5002` (ayse / Demo-1234). Ctrl+C ile kapanır; veriler bellekte tutulur, kalıcı değildir.
 
 ## Test
 

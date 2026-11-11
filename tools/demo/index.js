@@ -1,9 +1,9 @@
 import { resolve } from 'node:path';
+import { createServer as createViteServer } from 'vite';
 import { createApp } from '../../apps/api/src/app.js';
 import { createClient } from './client.js';
 import { createUsbBench, pairBoard, startBoard, waitFor } from './boards.js';
 import { CLASS_NAMES, PASSWORD, PORTS, TEACHERS, USB_SERIALS } from './fixtures.js';
-import { listenWithFrontend } from './servers.js';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const API_URL = `http://127.0.0.1:${PORTS.api}`;
@@ -41,6 +41,7 @@ async function runScenario({ admin, teachers, boards, bench }) {
 }
 
 async function main() {
+  process.env.TAHTA_DEMO_API_PORT = String(PORTS.api);
   const api = await createApp({ adminPass: PASSWORD, now: Date.now });
   await new Promise((resolveListen) => api.server.listen(PORTS.api, '127.0.0.1', resolveListen));
   const admin = createClient(API_URL);
@@ -52,16 +53,25 @@ async function main() {
     const daemon = startBoard({ apiUrl: API_URL, index, bench: index === 2 ? bench : null });
     boards.push({ daemon, record: await pairBoard({ admin, daemon, className }) });
   }
-  const adminSite = await listenWithFrontend({ api, distDirectory: resolve(ROOT, 'apps/admin/dist'), port: PORTS.admin });
-  const teacherSite = await listenWithFrontend({ api, distDirectory: resolve(ROOT, 'apps/teacher/dist'), port: PORTS.teacher });
+  const adminSite = await createViteServer({
+    configFile: resolve(ROOT, 'apps/admin/vite.config.js'),
+    root: resolve(ROOT, 'apps/admin'),
+    server: { host: '127.0.0.1', port: PORTS.admin, strictPort: true },
+  });
+  const teacherSite = await createViteServer({
+    configFile: resolve(ROOT, 'apps/teacher/vite.config.js'),
+    root: resolve(ROOT, 'apps/teacher'),
+    server: { host: '127.0.0.1', port: PORTS.teacher, strictPort: true },
+  });
+  await Promise.all([adminSite.listen(), teacherSite.listen()]);
   boards[5].daemon.stop();
   console.log(`\nDemo hazır.\n  Yönetici: http://localhost:${PORTS.admin}  (mudur / ${PASSWORD})\n  Öğretmen: http://localhost:${PORTS.teacher}  (ayse / ${PASSWORD}; mehmet, zeynep, ali de aynı parola)\n  Durdurmak için Ctrl+C\n`);
   runScenario({ admin, teachers, boards, bench }).catch((error) => console.error('Senaryo hatası:', error.message));
   process.on('SIGINT', () => {
     boards.forEach((board) => board.daemon.stop());
-    adminSite.close();
-    teacherSite.close();
-    api.close().then(() => process.exit(0));
+    Promise.all([adminSite.close(), teacherSite.close()])
+      .then(() => api.close())
+      .then(() => process.exit(0));
   });
 }
 

@@ -29,4 +29,4 @@ Paket `target/release/bundle/deb/` altına çıkar. Kurulum: `sudo apt install .
 `derle.bat` dosyasına çift tıklayın. Rust ve Visual Studio C++ araçlarını yoksa kendisi kurar (kurulum sonrası bir kez yeniden çalıştırmanız gerekir), sonra exe'yi `cikti-pc` klasörüne koyar. APK için Android SDK gerektiği için GitHub derlemesi (`yayinla.bat`) kullanılır.
 
 Elle yapmak isterseniz:
-`cd apps\board\ui` ardından `npx tauri build --bundles nsis -- --features embedded`. Windows'ta servis ekranın içinde çalışır; flash bellek algılama bu sürümde yoktur (yalnız telefonla açma).
+`cd apps\board\ui` ardından `npx tauri build --bundles nsis -- --features embedded`. Windows'ta servis ekranın içinde çalışır; takılı ve Windows tarafından bağlanmış USB sürücüleri PowerShell/CIM ile taranır.

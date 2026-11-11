@@ -18,10 +18,16 @@ export function createBoardCard({ clock, actions, tool }) {
     const name = h('h3', { class: 'board-name' });
     const chip = h('span', { class: 'status', 'aria-live': 'polite' });
     const toolButton = tool ? h('button', { type: 'button', class: 'board-tool', onClick: () => tool.run(view) }) : null;
-    const info = h('div', { class: 'board-info' });
     const buttons = h('div', { class: 'board-actions' });
-    const node = h('article', { class: 'board' }, h('div', { class: 'board-head' }, name, chip, toolButton), info, buttons);
     const note = h('span', { class: 'board-note' });
+    const info = h('div', { class: 'board-info' }, icon('clock'), note);
+    const identity = h('div', { class: 'board-identity' }, h('div', { class: 'board-title-row' }, name, chip), info);
+    const node = h(
+      'article',
+      { class: 'board' },
+      h('div', { class: 'board-head' }, h('span', { class: 'board-symbol' }, icon('boards')), identity, toolButton),
+      h('div', { class: 'board-footer' }, buttons),
+    );
     let signature = '';
 
     function setText(element, text) {
@@ -29,7 +35,6 @@ export function createBoardCard({ clock, actions, tool }) {
     }
 
     function drawInfo() {
-      if (info.firstChild !== note) info.replaceChildren(note);
       if (view.status === 'unlocked') return setText(note, T.openUntilLocked);
       const seen = `${T.lastSeen}: ${relativeTime(view.lastSeenAt, clock.now())}`;
       setText(note, view.status === 'offline' ? `${T.offlineHint} ${seen}` : seen);
