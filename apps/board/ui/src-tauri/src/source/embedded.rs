@@ -31,7 +31,15 @@ fn data_dir() -> PathBuf {
 }
 
 pub fn start(app: AppHandle) {
-    let daemon = Arc::new(Daemon::new(DaemonOptions::new(&api_url(), data_dir())));
+    let mut options = DaemonOptions::new(&api_url(), data_dir());
+    #[cfg(windows)]
+    {
+        options.on_uninstall = Box::new(|| {
+            crate::winlock::prepare_uninstall();
+            tahta_board_core::uninstall::schedule();
+        });
+    }
+    let daemon = Arc::new(Daemon::new(options));
     daemon.start();
     let _ = DAEMON.set(Arc::clone(&daemon));
     thread::spawn(move || {

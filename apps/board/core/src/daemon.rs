@@ -19,7 +19,7 @@ use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
-const LOCAL_TICK_MS: u64 = 1000;
+const LOCAL_TICK_MS: u64 = 500;
 const SLICE_MS: u64 = 100;
 
 pub struct DaemonOptions {

@@ -16,6 +16,10 @@ pub fn schedule() {
 
 #[cfg(windows)]
 pub fn schedule() {
+    use std::os::windows::process::CommandExt;
+
+    const CREATE_NO_WINDOW: u32 = 0x08000000;
+
     let Ok(path) = std::env::current_exe() else {
         return;
     };
@@ -28,7 +32,7 @@ pub fn schedule() {
         return;
     }
     let line = format!("ping -n 4 127.0.0.1 >nul & \"{}\" /S", uninstaller.display());
-    match Command::new("cmd").args(["/C", &line]).spawn() {
+    match Command::new("cmd").args(["/C", &line]).creation_flags(CREATE_NO_WINDOW).spawn() {
         Ok(_) => std::process::exit(0),
         Err(error) => eprintln!("could not start Smartboard Lock uninstaller: {error}"),
     }

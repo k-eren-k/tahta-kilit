@@ -149,7 +149,7 @@ impl UsbProvider for WindowsUsbProvider {
             .unwrap_or_else(|poisoned| poisoned.into_inner())
             .as_ref()
         {
-            if scanned_at.elapsed() < Duration::from_secs(2) {
+            if scanned_at.elapsed() < Duration::from_millis(500) {
                 return drives.clone();
             }
         }

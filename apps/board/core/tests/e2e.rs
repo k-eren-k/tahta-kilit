@@ -87,6 +87,34 @@ fn usb_key_unlocks_on_any_drive_holding_the_file() {
 }
 
 #[test]
+fn existing_usb_key_unlocks_a_board_paired_later() {
+    let world = pair_board();
+    let (token, _) = issue_usb(&world, "SER-123");
+    let directory = tempfile::tempdir().expect("geçici klasör");
+    let later_board = build_rig(&world._server.url, directory.path());
+    later_board.daemon.boot_step();
+    later_board.daemon.network_step();
+    let code = later_board.daemon.view().code.expect("eşleşme kodu");
+    assert_eq!(world.admin.post("/v1/admin/boards/pair", json!({ "code": code, "className": "6-A" })).0, 200);
+    later_board.daemon.network_step();
+    later_board.daemon.network_step();
+    later_board.usb.insert("OTHER-999", "/mnt/copy", Some(&token));
+    later_board.daemon.local_step();
+    assert_eq!(later_board.daemon.state(), State::Unlocked);
+}
+
+#[test]
+fn retries_usb_when_key_file_is_not_ready_on_first_scan() {
+    let world = pair_board();
+    let (token, _) = issue_usb(&world, "SER-123");
+    world.rig.usb.insert("OTHER-999", "/mnt/copy", None);
+    world.rig.daemon.local_step();
+    world.rig.usb.files.lock().unwrap().insert("/mnt/copy".into(), token);
+    world.rig.daemon.local_step();
+    assert_eq!(world.rig.daemon.state(), State::Unlocked);
+}
+
+#[test]
 fn unreadable_usb_key_is_denied() {
     let world = pair_board();
     world.rig.usb.insert("OTHER-999", "/mnt/copy", Some("bozuk"));

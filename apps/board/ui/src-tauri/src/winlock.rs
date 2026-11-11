@@ -29,6 +29,11 @@ pub fn release_policies() {
     }
 }
 
+pub fn prepare_uninstall() {
+    release_policies();
+    delete_policy("Software\\Microsoft\\Windows\\CurrentVersion\\Run", "SmartboardLock");
+}
+
 pub fn apply_policies() {
     let one: [u8; 4] = 1u32.to_le_bytes();
     for name in SYSTEM_VALUES {

@@ -43,8 +43,11 @@ fn claim(core: &Core, entry: &Entry) -> Option<bool> {
         set_notice(&mut rt, &core.clock, "usb_blocked");
         return None;
     }
-    rt.usb.processed.insert(entry.id());
     Some(true)
+}
+
+fn mark_processed(core: &Core, entry: &Entry) {
+    core.runtime().usb.processed.insert(entry.id());
 }
 
 fn record(core: &Core, action: &str, jti: &str, reason: &str) {
@@ -105,6 +108,7 @@ pub fn usb_step(core: &Core) {
             Some(true) => {}
         }
         if let Some(content) = (core.read_key)(&entry.mountpoint) {
+            mark_processed(core, entry);
             try_drive(core, entry, &content);
         }
         if core.runtime().state != State::Locked {

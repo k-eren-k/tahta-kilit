@@ -5,4 +5,5 @@
 
 !macro NSIS_HOOK_PREUNINSTALL
   DeleteRegValue HKLM "Software\Microsoft\Windows\CurrentVersion\Run" "TahtaKilit"
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "SmartboardLock"
 !macroend
