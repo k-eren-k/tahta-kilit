@@ -138,23 +138,8 @@ pub fn parse_windows_drives(text: &str) -> Vec<UsbDrive> {
 pub struct WindowsUsbProvider;
 
 #[cfg(target_os = "windows")]
-impl UsbProvider for WindowsUsbProvider {
-    fn list(&self) -> Vec<UsbDrive> {
-        use std::sync::Mutex;
-        use std::time::{Duration, Instant};
-
-        static CACHE: Mutex<Option<(Instant, Vec<UsbDrive>)>> = Mutex::new(None);
-        if let Some((scanned_at, drives)) = CACHE
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .as_ref()
-        {
-            if scanned_at.elapsed() < Duration::from_millis(500) {
-                return drives.clone();
-            }
-        }
-
-        const SCRIPT: &str = r#"
+fn scan_windows_drives() -> Vec<UsbDrive> {
+    const SCRIPT: &str = r#"
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new()
 $drives = @(Get-CimInstance -ClassName Win32_DiskDrive | Where-Object { $_.InterfaceType -eq 'USB' } | ForEach-Object {
@@ -172,36 +157,251 @@ $drives = @(Get-CimInstance -ClassName Win32_DiskDrive | Where-Object { $_.Inter
 })
 ConvertTo-Json -InputObject $drives -Compress -Depth 4
 "#;
-        let drives = match Command::new("powershell.exe")
-            .args([
-                "-NoLogo",
-                "-NoProfile",
-                "-NonInteractive",
-                "-Command",
-                SCRIPT,
-            ])
-            .output()
+    use std::os::windows::process::CommandExt;
+
+    const CREATE_NO_WINDOW: u32 = 0x08000000;
+    match Command::new("powershell.exe")
+        .args([
+            "-NoLogo",
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            SCRIPT,
+        ])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+    {
+        Ok(output) if output.status.success() => {
+            parse_windows_drives(&String::from_utf8_lossy(&output.stdout))
+        }
+        Ok(output) => {
+            eprintln!(
+                "Windows USB taraması başarısız: {}",
+                String::from_utf8_lossy(&output.stderr).trim()
+            );
+            Vec::new()
+        }
+        Err(error) => {
+            eprintln!("Windows USB taraması başlatılamadı: {error}");
+            Vec::new()
+        }
+    }
+}
+
+#[cfg(target_os = "windows")]
+mod windows_device_events {
+    use super::{scan_windows_drives, UsbDrive};
+    use std::mem::{size_of, zeroed};
+    use std::ptr::{null, null_mut};
+    use std::sync::mpsc::{sync_channel, SyncSender};
+    use std::sync::{Mutex, OnceLock};
+    use std::thread;
+    use std::time::{Duration, Instant};
+    use windows_sys::core::GUID;
+    use windows_sys::Win32::Foundation::{GetLastError, HWND, LPARAM, LRESULT, WPARAM};
+    use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        CreateWindowExW, DefWindowProcW, DispatchMessageW, GetMessageW, RegisterClassW,
+        RegisterDeviceNotificationW, TranslateMessage, DBT_DEVICEARRIVAL, DBT_DEVICEREMOVECOMPLETE,
+        DBT_DEVTYP_DEVICEINTERFACE, DEVICE_NOTIFY_WINDOW_HANDLE, DEV_BROADCAST_DEVICEINTERFACE_W,
+        HWND_MESSAGE, MSG, WM_DEVICECHANGE, WNDCLASSW,
+    };
+
+    const VOLUME_INTERFACE: GUID = GUID::from_u128(0x53f5630d_b6bf_11d0_94f2_00a0c91efb8b);
+    const RESCAN_DELAY: Duration = Duration::from_millis(750);
+
+    static LAST_DEVICE_CHANGE: Mutex<Option<Instant>> = Mutex::new(None);
+    static CACHED_DRIVES: Mutex<Vec<UsbDrive>> = Mutex::new(Vec::new());
+    static WATCHER_STARTED: OnceLock<bool> = OnceLock::new();
+
+    fn take_ready_device_change(last_change: &mut Option<Instant>, now: Instant) -> bool {
+        if last_change.is_some_and(|at| now.duration_since(at) >= RESCAN_DELAY) {
+            *last_change = None;
+            true
+        } else {
+            false
+        }
+    }
+
+    unsafe extern "system" fn device_window_proc(
+        window: HWND,
+        message: u32,
+        wparam: WPARAM,
+        lparam: LPARAM,
+    ) -> LRESULT {
+        if message == WM_DEVICECHANGE
+            && (wparam == DBT_DEVICEARRIVAL as WPARAM
+                || wparam == DBT_DEVICEREMOVECOMPLETE as WPARAM)
         {
-            Ok(output) if output.status.success() => {
-                parse_windows_drives(&String::from_utf8_lossy(&output.stdout))
-            }
-            Ok(output) => {
-                eprintln!(
-                    "Windows USB taraması başarısız: {}",
-                    String::from_utf8_lossy(&output.stderr).trim()
-                );
-                Vec::new()
-            }
-            Err(error) => {
-                eprintln!("Windows USB taraması başlatılamadı: {error}");
-                Vec::new()
-            }
+            *LAST_DEVICE_CHANGE
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(Instant::now());
+            return 1;
+        }
+        DefWindowProcW(window, message, wparam, lparam)
+    }
+
+    fn watcher_thread(ready: SyncSender<bool>) {
+        let class_name: Vec<u16> = "TahtaKilitUsbDeviceWatcher\0".encode_utf16().collect();
+        let instance = unsafe { GetModuleHandleW(null()) };
+        if instance.is_null() {
+            eprintln!("Windows USB olay dinleyicisi başlatılamadı: {}", unsafe {
+                GetLastError()
+            });
+            let _ = ready.send(false);
+            return;
+        }
+        let window_class = WNDCLASSW {
+            style: 0,
+            lpfnWndProc: Some(device_window_proc),
+            cbClsExtra: 0,
+            cbWndExtra: 0,
+            hInstance: instance,
+            hIcon: null_mut(),
+            hCursor: null_mut(),
+            hbrBackground: null_mut(),
+            lpszMenuName: null(),
+            lpszClassName: class_name.as_ptr(),
         };
-        *CACHE
+        if unsafe { RegisterClassW(&window_class) } == 0 {
+            eprintln!(
+                "Windows USB olay dinleyicisi sınıfı kaydedilemedi: {}",
+                unsafe { GetLastError() }
+            );
+            let _ = ready.send(false);
+            return;
+        }
+        let window = unsafe {
+            CreateWindowExW(
+                0,
+                class_name.as_ptr(),
+                class_name.as_ptr(),
+                0,
+                0,
+                0,
+                0,
+                0,
+                HWND_MESSAGE,
+                null_mut(),
+                instance,
+                null(),
+            )
+        };
+        if window.is_null() {
+            eprintln!("Windows USB olay penceresi oluşturulamadı: {}", unsafe {
+                GetLastError()
+            });
+            let _ = ready.send(false);
+            return;
+        }
+        let filter = DEV_BROADCAST_DEVICEINTERFACE_W {
+            dbcc_size: size_of::<DEV_BROADCAST_DEVICEINTERFACE_W>() as u32,
+            dbcc_devicetype: DBT_DEVTYP_DEVICEINTERFACE,
+            dbcc_reserved: 0,
+            dbcc_classguid: VOLUME_INTERFACE,
+            dbcc_name: [0],
+        };
+        let notification = unsafe {
+            RegisterDeviceNotificationW(
+                window,
+                &filter as *const _ as *const _,
+                DEVICE_NOTIFY_WINDOW_HANDLE,
+            )
+        };
+        if notification.is_null() {
+            eprintln!("Windows USB olay bildirimi kaydedilemedi: {}", unsafe {
+                GetLastError()
+            });
+            let _ = ready.send(false);
+            return;
+        }
+        if ready.send(true).is_err() {
+            return;
+        }
+        let _notification = notification;
+        let mut message: MSG = unsafe { zeroed() };
+        loop {
+            let result = unsafe { GetMessageW(&mut message, null_mut(), 0, 0) };
+            if result <= 0 {
+                if result < 0 {
+                    eprintln!("Windows USB olay dinleyicisi durdu: {}", unsafe {
+                        GetLastError()
+                    });
+                }
+                return;
+            }
+            unsafe {
+                TranslateMessage(&message);
+                DispatchMessageW(&message);
+            }
+        }
+    }
+
+    fn ensure_watcher() {
+        WATCHER_STARTED.get_or_init(|| {
+            let (ready_sender, ready_receiver) = sync_channel(0);
+            if let Err(error) = thread::Builder::new()
+                .name("usb-device-events".into())
+                .spawn(move || watcher_thread(ready_sender))
+            {
+                eprintln!("Windows USB olay dinleyicisi başlatılamadı: {error}");
+                return false;
+            }
+            ready_receiver.recv().unwrap_or(false)
+        });
+    }
+
+    pub fn list() -> Vec<UsbDrive> {
+        ensure_watcher();
+        let should_scan = {
+            let mut last_change = LAST_DEVICE_CHANGE
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            take_ready_device_change(&mut last_change, Instant::now())
+        };
+        if should_scan {
+            *CACHED_DRIVES
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner()) = scan_windows_drives();
+        }
+        CACHED_DRIVES
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner()) =
-            Some((Instant::now(), drives.clone()));
-        drives
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .clone()
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::{take_ready_device_change, RESCAN_DELAY};
+        use std::time::{Duration, Instant};
+
+        #[test]
+        fn schedules_scan_only_after_device_change_settles() {
+            let changed_at = Instant::now();
+            let mut last_change = None;
+            assert!(!take_ready_device_change(&mut last_change, changed_at));
+
+            last_change = Some(changed_at);
+            assert!(!take_ready_device_change(
+                &mut last_change,
+                changed_at + RESCAN_DELAY - Duration::from_millis(1)
+            ));
+            assert!(take_ready_device_change(
+                &mut last_change,
+                changed_at + RESCAN_DELAY
+            ));
+            assert!(!take_ready_device_change(
+                &mut last_change,
+                changed_at + RESCAN_DELAY + Duration::from_secs(1)
+            ));
+        }
+    }
+}
+
+#[cfg(target_os = "windows")]
+impl UsbProvider for WindowsUsbProvider {
+    fn list(&self) -> Vec<UsbDrive> {
+        windows_device_events::list()
     }
 }
 

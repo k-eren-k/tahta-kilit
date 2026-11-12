@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use tahta_board_core::clock::NowFn;
 use tahta_board_core::usb_drives::{UsbDrive, UsbProvider};
@@ -10,6 +10,7 @@ use tahta_board_core::{Daemon, DaemonOptions};
 pub struct FakeUsb {
     pub drives: Arc<Mutex<Vec<UsbDrive>>>,
     pub files: Arc<Mutex<HashMap<String, String>>>,
+    pub list_calls: Arc<AtomicUsize>,
 }
 
 impl FakeUsb {
@@ -30,6 +31,7 @@ struct Provider(FakeUsb);
 
 impl UsbProvider for Provider {
     fn list(&self) -> Vec<UsbDrive> {
+        self.0.list_calls.fetch_add(1, Ordering::SeqCst);
         self.0.drives.lock().unwrap().clone()
     }
 }

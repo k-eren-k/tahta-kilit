@@ -87,6 +87,18 @@ fn usb_key_unlocks_on_any_drive_holding_the_file() {
 }
 
 #[test]
+fn usb_is_not_scanned_while_board_is_unlocked() {
+    let world = pair_board();
+    teacher_command(&world, "unlock", json!({}));
+    world.rig.daemon.local_step();
+    assert_eq!(world.rig.usb.list_calls.load(Ordering::SeqCst), 0);
+
+    teacher_command(&world, "lock", json!({}));
+    world.rig.daemon.local_step();
+    assert_eq!(world.rig.usb.list_calls.load(Ordering::SeqCst), 1);
+}
+
+#[test]
 fn existing_usb_key_unlocks_a_board_paired_later() {
     let world = pair_board();
     let (token, _) = issue_usb(&world, "SER-123");

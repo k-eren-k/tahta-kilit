@@ -7,7 +7,6 @@ import { T } from '@tahta/web-kit/tr.js';
 import { emptyState } from '@tahta/web-kit/widgets.js';
 import { createBoardActions } from './board-actions.js';
 import { openPairSheet, openRenameSheet } from './board-sheets.js';
-import { openRemovalSheet } from './removal-sheet.js';
 
 const LIST_PATH = '/v1/admin/boards';
 
@@ -35,20 +34,10 @@ export function renderBoards(screen, { client, context, onSessionEnd }) {
       if (done) controller.refresh();
       return done;
     };
-    const remove = () => openRemovalSheet({
-      board: view,
-      onSessionEnd,
-      onRemove: async (code) => {
-        await actions.uninstall(view.id, code);
-        toast(A.removeSent);
-        controller.refresh();
-      },
-    });
     actionSheet({
       title: view.className,
       actions: [
         { label: A.rename, icon: 'edit', run: () => openRenameSheet({ board: view, onRename: rename }) },
-        { label: A.removeBoard, icon: 'trash', danger: true, run: remove },
       ],
     });
   }

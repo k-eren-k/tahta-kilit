@@ -90,8 +90,16 @@ fn try_drive(core: &Core, entry: &Entry, content: &str) {
 }
 
 pub fn usb_step(core: &Core) {
-    if !core.runtime().identity.as_ref().is_some_and(|identity| identity.is_paired()) {
-        return;
+    {
+        let rt = core.runtime();
+        if rt.state != State::Locked
+            || !rt
+                .identity
+                .as_ref()
+                .is_some_and(|identity| identity.is_paired())
+        {
+            return;
+        }
     }
     let mut found = Vec::new();
     for drive in core.usb_provider.list() {

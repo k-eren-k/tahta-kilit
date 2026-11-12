@@ -12,7 +12,7 @@ fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
-fn delete_policy(key: &str, name: &str) {
+fn delete_registry_value(key: &str, name: &str) {
     let key = wide(key);
     let name = wide(name);
     unsafe {
@@ -22,16 +22,16 @@ fn delete_policy(key: &str, name: &str) {
 
 pub fn release_policies() {
     for name in SYSTEM_VALUES {
-        delete_policy(SYSTEM_POLICY, name);
+        delete_registry_value(SYSTEM_POLICY, name);
     }
     for name in EXPLORER_VALUES {
-        delete_policy(EXPLORER_POLICY, name);
+        delete_registry_value(EXPLORER_POLICY, name);
     }
 }
 
 pub fn prepare_uninstall() {
     release_policies();
-    delete_policy("Software\\Microsoft\\Windows\\CurrentVersion\\Run", "SmartboardLock");
+    delete_registry_value("Software\\Microsoft\\Windows\\CurrentVersion\\Run", "SmartboardLock");
 }
 
 pub fn apply_policies() {
@@ -60,14 +60,9 @@ pub fn single_instance() -> bool {
     }
 }
 
-pub fn register_autostart() {
-    let Ok(path) = std::env::current_exe() else {
-        return;
-    };
-    let value = wide(&format!("\"{}\"", path.display()));
-    let key = wide("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
-    let name = wide("SmartboardLock");
-    unsafe {
-        RegSetKeyValueW(HKEY_CURRENT_USER, key.as_ptr(), name.as_ptr(), REG_SZ, value.as_ptr() as *const _, (value.len() * 2) as u32);
-    }
+pub fn remove_legacy_autostart() {
+    delete_registry_value(
+        "Software\\Microsoft\\Windows\\CurrentVersion\\Run",
+        "SmartboardLock",
+    );
 }

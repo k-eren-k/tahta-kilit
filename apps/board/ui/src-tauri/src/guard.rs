@@ -62,7 +62,7 @@ pub fn prepare(app: &AppHandle) {
         show_locked(&window);
         #[cfg(windows)]
         {
-            winlock::register_autostart();
+            winlock::remove_legacy_autostart();
             winlock::apply_policies();
         }
         enforce_loop(window);
