@@ -1,7 +1,6 @@
 export const A = {
   tabOverview: 'Özet',
   tabBoards: 'Tahtalar',
-  tabPeople: 'Öğretmen',
   tabPeople: 'Öğretmenler',
   profile: 'Profil',
   keyWord: 'Anahtar',

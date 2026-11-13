@@ -19,8 +19,8 @@ use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
-const LOCAL_TICK_MS: u64 = 500;
-const SLICE_MS: u64 = 100;
+const LOCAL_TICK_MS: u64 = 150;
+const SLICE_MS: u64 = 50;
 
 pub struct DaemonOptions {
     pub api_url: String,
@@ -45,7 +45,7 @@ impl DaemonOptions {
             usb_provider: default_provider(),
             read_key_file: Box::new(|mountpoint| default_read_key_file(mountpoint)),
             on_uninstall: Box::new(crate::uninstall::schedule),
-            long_poll_ms: std::env::var("TAHTA_LONG_POLL_MS").ok().and_then(|value| value.parse().ok()).unwrap_or(8000),
+            long_poll_ms: std::env::var("TAHTA_LONG_POLL_MS").ok().and_then(|value| value.parse().ok()).unwrap_or(3500),
         }
     }
 }

@@ -1,6 +1,7 @@
 import { getServerUrl } from './server.js';
 
-const REQUEST_TIMEOUT_MS = 15_000;
+const REQUEST_TIMEOUT_MS = 20_000;
+const RETRY_DELAYS_MS = [300, 750];
 
 export class ClientError extends Error {
   constructor(code, status, message) {
@@ -10,10 +11,42 @@ export class ClientError extends Error {
   }
 }
 
+function notifyNetwork(online) {
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+    window.dispatchEvent(new CustomEvent('tahta:network', { detail: online }));
+  }
+}
+
+function pause(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function isTokenExpired(token) {
+  if (!token || typeof token !== 'string') return false;
+  try {
+    const part = token.split('.')[0];
+    if (!part) return false;
+    const base64 = part.replace(/-/g, '+').replace(/_/g, '/');
+    const json = JSON.parse(atob(base64));
+    return typeof json.exp === 'number' && Math.floor(Date.now() / 1000) + 15 >= json.exp;
+  } catch {
+    return false;
+  }
+}
+
 export function warmServer() {
-  const ping = () => fetch(`${getServerUrl()}/v1/health`, { cache: 'no-store' }).catch(() => null);
+  const ping = () => {
+    const url = getServerUrl();
+    if (!url) return Promise.resolve(null);
+    return fetch(`${url}/v1/health`, { cache: 'no-store' })
+      .then((res) => {
+        if (res && res.ok) notifyNetwork(true);
+        return res;
+      })
+      .catch(() => null);
+  };
   ping();
-  return setInterval(ping, 240_000);
+  return setInterval(ping, 180_000);
 }
 
 export function createClient(storageKey) {
@@ -38,15 +71,21 @@ export function createClient(storageKey) {
     }
   }
 
-  async function send(method, path, body, token) {
-    const headers = { 'content-type': 'application/json' };
+  async function sendOnce(method, path, body, token) {
+    const headers = {};
+    if (body !== undefined) headers['content-type'] = 'application/json';
     if (token) headers.authorization = `Bearer ${token}`;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
     let response;
     let json = {};
     try {
-      response = await fetch(`${getServerUrl()}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: controller.signal });
+      response = await fetch(`${getServerUrl()}${path}`, {
+        method,
+        headers,
+        body: body === undefined ? undefined : JSON.stringify(body),
+        signal: controller.signal,
+      });
       try {
         json = await response.json();
       } catch (error) {
@@ -57,14 +96,32 @@ export function createClient(storageKey) {
     } finally {
       clearTimeout(timer);
     }
+    notifyNetwork(true);
     if (response.ok) return json;
     const error = json.error || {};
     throw new ClientError(error.code || 'server_error', response.status, error.message);
   }
 
+  async function send(method, path, body, token) {
+    const canRetry = method === 'GET' || path === '/v1/auth/login' || path === '/v1/health';
+    const attempts = canRetry ? RETRY_DELAYS_MS.length + 1 : 1;
+    let lastError;
+    for (let index = 0; index < attempts; index += 1) {
+      try {
+        return await sendOnce(method, path, body, token);
+      } catch (error) {
+        lastError = error;
+        const transient = error.code === 'offline' || error.status === 502 || error.status === 503 || error.status === 504;
+        if (!transient || index + 1 >= attempts) throw error;
+        await pause(RETRY_DELAYS_MS[index]);
+      }
+    }
+    throw lastError;
+  }
+
   function refresh() {
     if (!refreshing) {
-      refreshing = send('POST', '/v1/auth/refresh', { refreshToken: session.refreshToken })
+      refreshing = sendOnce('POST', '/v1/auth/refresh', { refreshToken: session.refreshToken })
         .then(setSession)
         .catch((error) => {
           if (error.status === 401) setSession(null);
@@ -105,6 +162,13 @@ export function createClient(storageKey) {
   }
 
   async function call(method, path, body) {
+    if (session && session.accessToken && session.refreshToken && isTokenExpired(session.accessToken)) {
+      try {
+        await refresh();
+      } catch (error) {
+        if (error.status === 401) throw error;
+      }
+    }
     try {
       return await send(method, path, body, session && session.accessToken);
     } catch (error) {
@@ -145,7 +209,7 @@ export function createClient(storageKey) {
       const refreshToken = session && session.refreshToken;
       setSession(null);
       forgetCache();
-      if (refreshToken) await send('POST', '/v1/auth/logout', { refreshToken }).catch(() => null);
+      if (refreshToken) await sendOnce('POST', '/v1/auth/logout', { refreshToken }).catch(() => null);
     },
   };
 }

@@ -6,6 +6,7 @@ import { createShell, watchConnectivity } from '@tahta/web-kit/shell.js';
 import { T } from '@tahta/web-kit/tr.js';
 import { renderAccount } from './account-screen.js';
 import { renderBoards } from './boards-screen.js';
+import { warmFlashKey } from './flash-sheet.js';
 
 const root = document.getElementById('app');
 const client = createClient('tahtakilit.teacher');
@@ -27,6 +28,7 @@ function openShell() {
     ],
   });
   shell.go('boards');
+  setTimeout(() => warmFlashKey(client), 2000);
 }
 
 function start() {

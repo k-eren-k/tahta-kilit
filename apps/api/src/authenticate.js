@@ -3,8 +3,8 @@ import { DuplicateKeyError } from './db/errors.js';
 import { readAccessToken } from './security.js';
 import { verifyRequestSignature } from '@tahta/protocol/request-signing.js';
 
-const NONCE_LIFETIME_MS = 120_000;
-const MAX_SKEW_SECONDS = 60;
+const NONCE_LIFETIME_MS = 240_000;
+const MAX_SKEW_SECONDS = 180;
 const PASSWORD_CHANGE_PATH = '/v1/auth/change-password';
 const NONCE_CLEANUP_CHANCE = 0.02;
 

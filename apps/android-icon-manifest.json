@@ -1,6 +1,7 @@
 {
-  "default": "admin/icon.svg",
-  "android_bg": "android-icon-background.svg",
-  "android_fg": "android-icon-foreground.svg",
-  "android_fg_scale": 95
+  "default": "app-icon.png",
+  "bg_color": "#3198f5",
+  "android_bg": "android-icon-background.png",
+  "android_fg": "android-icon-foreground.png",
+  "android_fg_scale": 100
 }

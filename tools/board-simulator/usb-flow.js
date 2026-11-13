@@ -7,16 +7,21 @@ import { setNotice, unlockOpen } from './lock-actions.js';
 
 const MAX_FAILURES = 5;
 const BLOCK_MS = 60_000;
-const KEY_PATH = ['.tahtakilit', 'anahtar.tkk'];
+const KEY_PATHS = [
+  ['.tahtakilit', 'anahtar.tkk'],
+  ['tahtakilit', 'anahtar.tkk'],
+  ['anahtar.tkk'],
+];
 const MAX_KEY_BYTES = 4096;
 
 export function defaultReadKeyFile(mountpoint) {
-  try {
-    const content = readFileSync(join(mountpoint, ...KEY_PATH));
-    return content.length <= MAX_KEY_BYTES ? content.toString('utf8') : null;
-  } catch {
-    return null;
+  for (const parts of KEY_PATHS) {
+    try {
+      const content = readFileSync(join(mountpoint, ...parts));
+      if (content.length > 0 && content.length <= MAX_KEY_BYTES) return content.toString('utf8');
+    } catch {}
   }
+  return null;
 }
 
 export function createAttemptLimiter() {

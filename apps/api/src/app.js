@@ -59,7 +59,7 @@ function applyCors(request, response, state) {
   response.setHeader('vary', 'Origin');
   response.setHeader('access-control-allow-headers', 'authorization, content-type');
   response.setHeader('access-control-allow-methods', 'GET, POST, PATCH, DELETE, OPTIONS');
-  response.setHeader('access-control-max-age', '600');
+  response.setHeader('access-control-max-age', '86400');
 }
 
 async function handleRequest(request, response, state) {

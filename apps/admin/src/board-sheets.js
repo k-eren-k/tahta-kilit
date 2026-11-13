@@ -5,6 +5,7 @@ import { formSheet } from '@tahta/web-kit/sheets.js';
 import { showError } from '@tahta/web-kit/toast.js';
 import { A } from '@tahta/web-kit/tr-admin.js';
 import { T } from '@tahta/web-kit/tr.js';
+import { scanPairingCode, scanSupported } from './scanner.js';
 
 const CODE_LENGTH = 6;
 
@@ -17,8 +18,24 @@ function codeInput() {
   return input;
 }
 
-function scanButton() {
-  return h('button', { type: 'button', class: 'btn btn-tonal btn-block', disabled: true }, icon('qr'), A.scanSoon);
+function scanButton(onDetected) {
+  const supported = scanSupported();
+  return h(
+    'button',
+    {
+      type: 'button',
+      class: 'btn btn-tonal btn-block',
+      disabled: !supported,
+      onClick: supported
+        ? async () => {
+            const scanned = await scanPairingCode();
+            if (scanned) onDetected(scanned);
+          }
+        : null,
+    },
+    icon('qr'),
+    supported ? A.scanQr : A.scanSoon,
+  );
 }
 
 export function openPairSheet({ onPair, onSessionEnd }) {
@@ -37,7 +54,17 @@ export function openPairSheet({ onPair, onSessionEnd }) {
   return formSheet({
     title: A.addBoard,
     subtitle: A.pairingHelp,
-    body: h('div', { class: 'stack' }, scanButton(), codeField, nameField),
+    body: h(
+      'div',
+      { class: 'stack' },
+      scanButton((scanned) => {
+        code.value = scanned;
+        codeField.setError('');
+        className.focus();
+      }),
+      codeField,
+      nameField,
+    ),
     submitLabel: A.addBoard,
     focus: false,
     onSubmit: async () => {

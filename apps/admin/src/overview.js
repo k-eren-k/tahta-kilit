@@ -109,11 +109,19 @@ export function renderOverview(screen, { client, context, onSessionEnd }) {
     drawDetail();
   }
 
+  let consecutiveFailures = 0;
   const load = createLoader({
     onSessionEnd,
-    onSuccess: () => connection.show(null),
+    onSuccess: () => {
+      consecutiveFailures = 0;
+      connection.show(null);
+    },
     onFailure: (error) => {
-      if (state.boards) return connection.show(error);
+      consecutiveFailures += 1;
+      if (state.boards) {
+        if (consecutiveFailures >= 2) connection.show(error);
+        return;
+      }
       statusKey = 'failed';
       statusHost.replaceChildren(failureState(error, () => poller.now()));
     },

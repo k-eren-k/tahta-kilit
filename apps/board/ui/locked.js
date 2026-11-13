@@ -53,8 +53,7 @@ export function renderLocked(root, view, { onCode }) {
   footer.append(buildStatus(view), element('div', 'hint', tr.lockedHint));
   stage.append(lockIcon(), clock, date, className);
   const daily = createKeypad({ name: 'daily', length: 4, title: tr.codeTitle, label: tr.codeOpen, onSubmit: onCode });
-  const removal = createKeypad({ name: 'removal', length: 8, title: tr.removalTitle, label: tr.removalOpen, danger: true, onSubmit: onCode });
-  root.replaceChildren(buildNotice(view.notice), stage, footer, ...daily.nodes, ...removal.nodes);
+  root.replaceChildren(buildNotice(view.notice), stage, footer, ...daily.nodes);
 
   function tick() {
     const now = new Date();

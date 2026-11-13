@@ -1,6 +1,6 @@
 import { readJson, writeJson } from './store.js';
 
-const TOLERANCE_MS = 5 * 60 * 1000;
+const TOLERANCE_MS = 15 * 60 * 1000;
 const SAVE_INTERVAL_MS = 30_000;
 
 export function createClockGuard({ file, systemNow }) {

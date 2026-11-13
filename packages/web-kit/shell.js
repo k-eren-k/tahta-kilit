@@ -6,10 +6,12 @@ import { T } from './tr.js';
 export function watchConnectivity() {
   const bar = h('div', { class: 'offline-bar', role: 'status' }, T.offlineBanner);
   document.body.prepend(bar);
-  const update = () => document.body.classList.toggle('is-offline', !navigator.onLine);
-  window.addEventListener('online', update);
-  window.addEventListener('offline', update);
-  update();
+  const setOffline = (offline) => document.body.classList.toggle('is-offline', Boolean(offline));
+  window.addEventListener('online', () => setOffline(false));
+  window.addEventListener('offline', () => setOffline(true));
+  window.addEventListener('tahta:network', (event) => {
+    if (event.detail === true) setOffline(false);
+  });
 }
 
 export function createShell({ root, tabs, profile = null }) {

@@ -4,14 +4,21 @@
   display: grid;
   justify-items: center;
   gap: 12px;
-  padding: 16px;
-  border: 1px solid #dfe7fb;
+  padding: 18px 16px;
+  border: 1px solid #d8e3fb;
   border-radius: 22px;
   background:
-    radial-gradient(circle at 100% 0, rgba(31, 79, 216, 0.1), transparent 42%),
-    linear-gradient(135deg, #ffffff 0%, #f6f8ff 100%);
+    radial-gradient(circle at 100% 0, rgba(31, 79, 216, 0.12), transparent 46%),
+    linear-gradient(135deg, #ffffff 0%, #f4f7ff 100%);
   box-shadow: var(--shadow-card);
   text-align: center;
+  cursor: pointer;
+  transition: transform 0.15s var(--ease), box-shadow 0.15s var(--ease), border-color 0.15s var(--ease);
+}
+
+.daily-code:active {
+  transform: scale(0.985);
+  border-color: var(--brand-ring);
 }
 
 .daily-code::before {
@@ -45,28 +52,28 @@
 
 .daily-code-label {
   color: var(--ink-soft);
-  font-size: 0.9rem;
+  font-size: 0.92rem;
   font-weight: 750;
 }
 
 .daily-code-value {
   display: flex;
   justify-content: center;
-  gap: 9px;
+  gap: 10px;
 }
 
 .daily-code-digit {
-  width: 44px;
-  height: 52px;
+  width: 46px;
+  height: 54px;
   display: grid;
   place-items: center;
-  border: 1px solid #dce4f6;
-  border-radius: 13px;
-  background: rgba(255, 255, 255, 0.86);
-  box-shadow: 0 2px 5px rgba(31, 79, 216, 0.06);
+  border: 1px solid #d5e0f6;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 3px 8px rgba(31, 79, 216, 0.08);
   color: var(--ink);
   font-family: var(--mono);
-  font-size: 1.75rem;
+  font-size: 1.8rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   line-height: 1;
@@ -75,7 +82,7 @@
 .daily-code-hint {
   max-width: 32ch;
   color: var(--muted);
-  font-size: 0.76rem;
+  font-size: 0.77rem;
   line-height: 1.4;
 }
 

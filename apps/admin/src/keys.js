@@ -5,7 +5,7 @@ import { actionSheet, confirmSheet } from '@tahta/web-kit/sheets.js';
 import { showError, toast } from '@tahta/web-kit/toast.js';
 import { A } from '@tahta/web-kit/tr-admin.js';
 import { emptyState, failureState, skeletons } from '@tahta/web-kit/widgets.js';
-import { openIssueSheet } from './key-sheets.js';
+import { getRememberedKey, openIssueSheet, openReadySheet } from './key-sheets.js';
 import { createAttempt, createLoader } from './requests.js';
 
 const PATH = '/v1/admin/usb-keys';
@@ -65,7 +65,13 @@ export function renderKeys(screen, { client, context, onSessionEnd }) {
   }
 
   function openActions(key) {
-    actionSheet({ title: key.teacherName, subtitle: `${A.validUntil}: ${dateText(key.validUntil)}`, actions: [{ label: A.revoke, icon: 'close', danger: true, run: () => revoke(key) }] });
+    const remembered = getRememberedKey(key.jti);
+    const actions = [];
+    if (remembered) {
+      actions.push({ label: A.download, icon: 'download', run: () => openReadySheet(remembered, key.teacherName) });
+    }
+    actions.push({ label: A.revoke, icon: 'close', danger: true, run: () => revoke(key) });
+    actionSheet({ title: key.teacherName, subtitle: `${A.validUntil}: ${dateText(key.validUntil)}`, actions });
   }
 
   async function openIssue() {

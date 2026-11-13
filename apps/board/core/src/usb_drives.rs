@@ -1,4 +1,5 @@
 use serde_json::Value;
+use std::path::Path;
 use std::process::Command;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -13,6 +14,13 @@ pub trait UsbProvider: Send + Sync {
 
 pub fn normalize_serial(serial: &str) -> String {
     serial.trim().to_uppercase()
+}
+
+pub fn has_key_file(mountpoint: &str) -> bool {
+    let base = Path::new(mountpoint);
+    base.join(".tahtakilit").join("anahtar.tkk").is_file()
+        || base.join("tahtakilit").join("anahtar.tkk").is_file()
+        || base.join("anahtar.tkk").is_file()
 }
 
 fn collect_mountpoints(device: &Value) -> Vec<String> {
@@ -67,11 +75,51 @@ pub fn parse_lsblk(text: &str) -> Vec<UsbDrive> {
         .collect()
 }
 
+fn scan_linux_key_mounts(existing: &mut Vec<UsbDrive>) {
+    let known: std::collections::HashSet<String> = existing
+        .iter()
+        .flat_map(|drive| drive.mountpoints.iter().cloned())
+        .collect();
+    for root in ["/media", "/run/media", "/mnt"] {
+        let Ok(entries) = std::fs::read_dir(root) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if !path.is_dir() {
+                continue;
+            }
+            let candidates = std::fs::read_dir(&path)
+                .ok()
+                .into_iter()
+                .flatten()
+                .flatten()
+                .map(|sub| sub.path())
+                .filter(|sub| sub.is_dir())
+                .chain(std::iter::once(path));
+            for candidate in candidates {
+                let mount = candidate.to_string_lossy().to_string();
+                if !known.contains(&mount) && has_key_file(&mount) {
+                    let serial = candidate
+                        .file_name()
+                        .and_then(|name| name.to_str())
+                        .unwrap_or("USB")
+                        .to_string();
+                    existing.push(UsbDrive {
+                        serial,
+                        mountpoints: vec![mount],
+                    });
+                }
+            }
+        }
+    }
+}
+
 pub struct LsblkProvider;
 
 impl UsbProvider for LsblkProvider {
     fn list(&self) -> Vec<UsbDrive> {
-        match Command::new("lsblk")
+        let mut drives = match Command::new("lsblk")
             .args(["-J", "-o", "NAME,SERIAL,MOUNTPOINT,TRAN"])
             .output()
         {
@@ -89,7 +137,9 @@ impl UsbProvider for LsblkProvider {
                 eprintln!("lsblk USB taraması başlatılamadı: {error}");
                 Vec::new()
             }
-        }
+        };
+        scan_linux_key_mounts(&mut drives);
+        drives
     }
 }
 
@@ -139,53 +189,54 @@ pub struct WindowsUsbProvider;
 
 #[cfg(target_os = "windows")]
 fn scan_windows_drives() -> Vec<UsbDrive> {
-    const SCRIPT: &str = r#"
-$ErrorActionPreference = 'Stop'
-[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new()
-$drives = @(Get-CimInstance -ClassName Win32_DiskDrive | Where-Object { $_.InterfaceType -eq 'USB' } | ForEach-Object {
-  $disk = $_
-  $serial = [string]$disk.SerialNumber
-  if ([string]::IsNullOrWhiteSpace($serial)) { $serial = [string]$disk.PNPDeviceID }
-  if ([string]::IsNullOrWhiteSpace($serial)) { $serial = [string]$disk.DeviceID }
-  $mountpoints = @()
-  foreach ($partition in @(Get-CimAssociatedInstance -InputObject $disk -Association Win32_DiskDriveToDiskPartition -ErrorAction SilentlyContinue)) {
-    foreach ($volume in @(Get-CimAssociatedInstance -InputObject $partition -Association Win32_LogicalDiskToPartition -ErrorAction SilentlyContinue)) {
-      if (-not [string]::IsNullOrWhiteSpace([string]$volume.DeviceID)) { $mountpoints += "$($volume.DeviceID)\" }
-    }
-  }
-  if ($mountpoints.Count -gt 0) { [PSCustomObject]@{ serial = $serial.Trim(); mountpoints = $mountpoints } }
-})
-ConvertTo-Json -InputObject $drives -Compress -Depth 4
-"#;
-    use std::os::windows::process::CommandExt;
+    use std::ptr::null_mut;
+    use windows_sys::Win32::Storage::FileSystem::{
+        GetDriveTypeW, GetLogicalDrives, GetVolumeInformationW,
+    };
 
-    const CREATE_NO_WINDOW: u32 = 0x08000000;
-    match Command::new("powershell.exe")
-        .args([
-            "-NoLogo",
-            "-NoProfile",
-            "-NonInteractive",
-            "-Command",
-            SCRIPT,
-        ])
-        .creation_flags(CREATE_NO_WINDOW)
-        .output()
-    {
-        Ok(output) if output.status.success() => {
-            parse_windows_drives(&String::from_utf8_lossy(&output.stdout))
-        }
-        Ok(output) => {
-            eprintln!(
-                "Windows USB taraması başarısız: {}",
-                String::from_utf8_lossy(&output.stderr).trim()
-            );
-            Vec::new()
-        }
-        Err(error) => {
-            eprintln!("Windows USB taraması başlatılamadı: {error}");
-            Vec::new()
-        }
+    const DRIVE_REMOVABLE: u32 = 2;
+    const DRIVE_FIXED: u32 = 3;
+
+    let mask = unsafe { GetLogicalDrives() };
+    if mask == 0 {
+        return Vec::new();
     }
+    let mut drives = Vec::new();
+    for bit in 0..26u8 {
+        if (mask & (1u32 << bit)) == 0 {
+            continue;
+        }
+        let letter = (b'A' + bit) as char;
+        let mountpoint = format!("{letter}:\\");
+        let wide: [u16; 4] = [letter as u16, b':' as u16, b'\\' as u16, 0];
+        let drive_type = unsafe { GetDriveTypeW(wide.as_ptr()) };
+        if drive_type != DRIVE_REMOVABLE && !(drive_type == DRIVE_FIXED && has_key_file(&mountpoint)) {
+            continue;
+        }
+        let mut serial_num: u32 = 0;
+        let ok = unsafe {
+            GetVolumeInformationW(
+                wide.as_ptr(),
+                null_mut(),
+                0,
+                &mut serial_num,
+                null_mut(),
+                null_mut(),
+                null_mut(),
+                0,
+            )
+        };
+        let serial = if ok != 0 && serial_num != 0 {
+            format!("{serial_num:08X}")
+        } else {
+            format!("{letter}:")
+        };
+        drives.push(UsbDrive {
+            serial,
+            mountpoints: vec![mountpoint],
+        });
+    }
+    drives
 }
 
 #[cfg(target_os = "windows")]
@@ -208,7 +259,7 @@ mod windows_device_events {
     };
 
     const VOLUME_INTERFACE: GUID = GUID::from_u128(0x53f5630d_b6bf_11d0_94f2_00a0c91efb8b);
-    const RESCAN_DELAY: Duration = Duration::from_millis(750);
+    const RESCAN_DELAY: Duration = Duration::from_millis(80);
 
     static LAST_DEVICE_CHANGE: Mutex<Option<Instant>> = Mutex::new(None);
     static CACHED_DRIVES: Mutex<Vec<UsbDrive>> = Mutex::new(Vec::new());
@@ -353,21 +404,17 @@ mod windows_device_events {
 
     pub fn list() -> Vec<UsbDrive> {
         ensure_watcher();
-        let should_scan = {
+        {
             let mut last_change = LAST_DEVICE_CHANGE
                 .lock()
                 .unwrap_or_else(|poisoned| poisoned.into_inner());
-            take_ready_device_change(&mut last_change, Instant::now())
-        };
-        if should_scan {
-            *CACHED_DRIVES
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner()) = scan_windows_drives();
+            let _ = take_ready_device_change(&mut last_change, Instant::now());
         }
-        CACHED_DRIVES
+        let drives = scan_windows_drives();
+        *CACHED_DRIVES
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .clone()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = drives.clone();
+        drives
     }
 
     #[cfg(test)]

@@ -6,7 +6,7 @@ use std::time::Duration;
 use tahta_board_core::{default_api_url, Daemon, DaemonOptions};
 use tauri::AppHandle;
 
-const PUSH_MS: u64 = 50;
+const PUSH_MS: u64 = 25;
 static DAEMON: OnceLock<Arc<Daemon>> = OnceLock::new();
 
 pub fn submit_code(code: &str) {

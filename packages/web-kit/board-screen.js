@@ -139,14 +139,18 @@ export function createBoardScreen(screen, options) {
     empty.failure(error);
   }
 
+  let consecutiveFailures = 0;
+
   async function load() {
     try {
       accept(await fetchData(), true);
+      consecutiveFailures = 0;
       notice.show(null);
     } catch (error) {
       if (error.status === 401) return onSessionEnd();
+      consecutiveFailures += 1;
       if (state.boards === null) showFailure(error);
-      else notice.show(error);
+      else if (consecutiveFailures >= 2) notice.show(error);
     }
   }
 

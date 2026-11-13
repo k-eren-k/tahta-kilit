@@ -1,7 +1,7 @@
 use std::ptr::null;
 use windows_sys::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS};
+use windows_sys::Win32::System::Registry::{RegDeleteKeyValueW, HKEY_CURRENT_USER};
 use windows_sys::Win32::System::Threading::CreateMutexW;
-use windows_sys::Win32::System::Registry::{RegDeleteKeyValueW, RegSetKeyValueW, HKEY_CURRENT_USER, REG_SZ};
 
 const SYSTEM_POLICY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\System";
 const EXPLORER_POLICY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer";
@@ -32,24 +32,6 @@ pub fn release_policies() {
 pub fn prepare_uninstall() {
     release_policies();
     delete_registry_value("Software\\Microsoft\\Windows\\CurrentVersion\\Run", "SmartboardLock");
-}
-
-pub fn apply_policies() {
-    let one: [u8; 4] = 1u32.to_le_bytes();
-    for name in SYSTEM_VALUES {
-        let key = wide(SYSTEM_POLICY);
-        let value = wide(name);
-        unsafe {
-            RegSetKeyValueW(HKEY_CURRENT_USER, key.as_ptr(), value.as_ptr(), REG_SZ, one.as_ptr() as *const _, 4);
-        }
-    }
-    for name in EXPLORER_VALUES {
-        let key = wide(EXPLORER_POLICY);
-        let value = wide(name);
-        unsafe {
-            RegSetKeyValueW(HKEY_CURRENT_USER, key.as_ptr(), value.as_ptr(), REG_SZ, one.as_ptr() as *const _, 4);
-        }
-    }
 }
 
 pub fn single_instance() -> bool {

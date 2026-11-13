@@ -48724,7 +48724,15 @@ function applyOptions(cursor, options) {
   return next;
 }
 async function createMongoEngine({ uri, dbName }) {
-  const client = new import_mongodb.MongoClient(uri, { maxPoolSize: 10, serverSelectionTimeoutMS: 8e3 });
+  const client = new import_mongodb.MongoClient(uri, {
+    maxPoolSize: 10,
+    minPoolSize: 1,
+    serverSelectionTimeoutMS: 1e4,
+    connectTimeoutMS: 1e4,
+    socketTimeoutMS: 25e3,
+    retryReads: true,
+    retryWrites: true
+  });
   await client.connect();
   const database = client.db(dbName);
   function collection(name) {
@@ -48981,8 +48989,8 @@ function verifyRequestSignature({ method, path, body, headers, publicKey }) {
 }
 
 // src/authenticate.js
-var NONCE_LIFETIME_MS = 12e4;
-var MAX_SKEW_SECONDS = 60;
+var NONCE_LIFETIME_MS = 24e4;
+var MAX_SKEW_SECONDS = 180;
 var PASSWORD_CHANGE_PATH = "/v1/auth/change-password";
 var NONCE_CLEANUP_CHANCE = 0.02;
 async function findUser(db, payload) {
@@ -49038,7 +49046,7 @@ async function authenticate(ctx, level) {
 }
 
 // src/config.js
-var DEFAULT_ORIGINS = ["http://tauri.localhost", "https://tauri.localhost", "tauri://localhost"];
+var DEFAULT_ORIGINS = ["http://tauri.localhost", "https://tauri.localhost", "tauri://localhost", "capacitor://localhost", "http://localhost", "https://localhost"];
 function list(value) {
   return String(value || "").split(",").map((entry) => entry.trim()).filter(Boolean);
 }
@@ -49462,7 +49470,7 @@ function buildPayload2({ teacher, signingKey, nowMs, validDays, durationMinutes 
     skid: signingKey.skid,
     sub: teacher.id,
     iat: issuedAt,
-    nbf: issuedAt,
+    nbf: Math.max(0, issuedAt - 86400),
     exp: issuedAt + validDays * 86400,
     dur: durationMinutes
   };
@@ -49987,7 +49995,7 @@ function applyCors(request, response, state) {
   response.setHeader("vary", "Origin");
   response.setHeader("access-control-allow-headers", "authorization, content-type");
   response.setHeader("access-control-allow-methods", "GET, POST, PATCH, DELETE, OPTIONS");
-  response.setHeader("access-control-max-age", "600");
+  response.setHeader("access-control-max-age", "86400");
 }
 async function handleRequest(request, response, state) {
   const url = new URL(request.url, "http://localhost");
@@ -50041,14 +50049,18 @@ function startupBody(error) {
   return { error: { code: "startup_failed", message: "Sunucu ba\u015Flat\u0131lamad\u0131", detail } };
 }
 async function handler(request, response) {
-  appPromise ||= createApp({ ...configFromEnv(), indexes: false });
-  try {
-    const app = await appPromise;
-    return app.handler(request, response);
-  } catch (error) {
-    appPromise = null;
-    console.error(error);
-    return sendJson(response, 503, startupBody(error));
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    appPromise ||= createApp({ ...configFromEnv(), indexes: false });
+    try {
+      const app = await appPromise;
+      return app.handler(request, response);
+    } catch (error) {
+      appPromise = null;
+      if (attempt === 1) {
+        console.error(error);
+        return sendJson(response, 503, startupBody(error));
+      }
+    }
   }
 }
 export {

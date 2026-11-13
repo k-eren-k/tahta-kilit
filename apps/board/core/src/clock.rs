@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-const TOLERANCE_MS: i64 = 5 * 60 * 1000;
+const TOLERANCE_MS: i64 = 15 * 60 * 1000;
 const SAVE_INTERVAL_MS: i64 = 30_000;
 const OFFSET_SAVE_MS: i64 = 2000;
 

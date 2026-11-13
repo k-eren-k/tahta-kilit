@@ -12,12 +12,23 @@ const BLOCK_MS: i64 = 60_000;
 const MAX_KEY_BYTES: u64 = 4096;
 
 pub fn default_read_key_file(mountpoint: &str) -> Option<String> {
-    let path = Path::new(mountpoint).join(".tahtakilit").join("anahtar.tkk");
-    let size = std::fs::metadata(&path).ok()?.len();
-    if size > MAX_KEY_BYTES {
-        return None;
+    let base = Path::new(mountpoint);
+    let candidates = [
+        base.join(".tahtakilit").join("anahtar.tkk"),
+        base.join("tahtakilit").join("anahtar.tkk"),
+        base.join("anahtar.tkk"),
+    ];
+    for path in candidates {
+        let Ok(meta) = std::fs::metadata(&path) else {
+            continue;
+        };
+        if meta.is_file() && meta.len() > 0 && meta.len() <= MAX_KEY_BYTES {
+            if let Ok(content) = std::fs::read_to_string(&path) {
+                return Some(content);
+            }
+        }
     }
-    std::fs::read_to_string(path).ok()
+    None
 }
 
 struct Entry {

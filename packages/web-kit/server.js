@@ -42,11 +42,14 @@ export function needsServerSetup() {
 export async function checkServer(value, fetchImpl = fetch) {
   const base = normalizeServerUrl(value);
   if (!base) return false;
-  try {
-    const response = await fetchImpl(`${base}/v1/health`, { cache: 'no-store' });
-    const body = await response.json();
-    return response.ok && body.ok === true;
-  } catch {
-    return false;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const response = await fetchImpl(`${base}/v1/health`, { cache: 'no-store' });
+      const body = await response.json();
+      if (response.ok && body.ok === true) return true;
+      if (response.status < 500) return false;
+    } catch {}
+    if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 350));
   }
+  return false;
 }

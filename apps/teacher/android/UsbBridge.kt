@@ -9,6 +9,7 @@ import android.hardware.usb.UsbConstants
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import android.os.Build
+import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.webkit.JavascriptInterface
@@ -24,7 +25,32 @@ class UsbBridge(private val context: Context, private val webView: WebView) {
     private val action = "com.tahtakilit.USB_PERMISSION"
 
     private fun storage(): List<UsbDevice> = manager.deviceList.values.filter { device ->
-        (0 until device.interfaceCount).any { device.getInterface(it).interfaceClass == UsbConstants.USB_CLASS_MASS_STORAGE }
+        device.deviceClass == UsbConstants.USB_CLASS_MASS_STORAGE ||
+            (0 until device.interfaceCount).any { device.getInterface(it).interfaceClass == UsbConstants.USB_CLASS_MASS_STORAGE }
+    }
+
+    private fun mountedRoots(): List<File> {
+        val candidates = linkedSetOf<File>()
+        context.getExternalFilesDirs(null).filterNotNull().forEach { appDir ->
+            if (!Environment.isExternalStorageEmulated(appDir)) {
+                val root = appDir.parentFile?.parentFile?.parentFile?.parentFile
+                if (root != null && root.exists()) candidates.add(root)
+                candidates.add(appDir)
+            }
+        }
+        listOf("/storage", "/mnt/media_rw").forEach { base ->
+            File(base).listFiles()?.forEach { child ->
+                val name = child.name.lowercase()
+                if (child.isDirectory && name != "emulated" && name != "self" && name != "enc_emulated") {
+                    candidates.add(child)
+                }
+            }
+        }
+        listOf("/storage/usbdisk", "/storage/usbotg", "/mnt/usb_storage").forEach { path ->
+            val file = File(path)
+            if (file.exists() && file.isDirectory) candidates.add(file)
+        }
+        return candidates.filter { it.exists() && it.canWrite() }
     }
 
     private fun reply(id: String, body: JSONObject) {
@@ -40,7 +66,9 @@ class UsbBridge(private val context: Context, private val webView: WebView) {
         if (manager.hasPermission(device)) return done(true)
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(received: Context, intent: Intent) {
-                context.unregisterReceiver(this)
+                try {
+                    context.unregisterReceiver(this)
+                } catch (_: Exception) {}
                 done(intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false))
             }
         }
@@ -53,7 +81,14 @@ class UsbBridge(private val context: Context, private val webView: WebView) {
     @JavascriptInterface
     fun list(id: String) {
         val devices = storage()
-        if (devices.isEmpty()) return reply(id, JSONObject().put("drives", JSONArray()))
+        if (devices.isEmpty()) {
+            val roots = mountedRoots()
+            val array = JSONArray()
+            roots.forEach { root ->
+                array.put(JSONObject().put("id", "path:${root.absolutePath}").put("name", root.name).put("serial", root.name))
+            }
+            return reply(id, JSONObject().put("drives", array))
+        }
         val result = JSONArray()
         var pending = devices.size
         devices.forEach { device ->
@@ -67,10 +102,9 @@ class UsbBridge(private val context: Context, private val webView: WebView) {
 
     @JavascriptInterface
     fun write(id: String, deviceId: String, token: String) {
-        val device = storage().firstOrNull { it.deviceName == deviceId } ?: return reply(id, JSONObject().put("error", "not_found"))
         Thread {
             val outcome = try {
-                writeToUsb(device, token)
+                writeToUsb(deviceId, token)
                 JSONObject().put("ok", true)
             } catch (error: Exception) {
                 JSONObject().put("error", error.message ?: "write_failed")
@@ -79,31 +113,25 @@ class UsbBridge(private val context: Context, private val webView: WebView) {
         }.start()
     }
 
-    private fun writeToUsb(device: UsbDevice, token: String) {
-        // USB cihazına doğrudan yazmak için Android Storage Access Framework kullan
-        // veya harici depolama yolunu bul
-        val usbPaths = listOf(
-            "/storage/${device.deviceName}",
-            "/mnt/media_rw/${device.deviceName}",
-            "/storage/usbdisk",
-            "/storage/usbotg"
-        )
-        
-        val usbPath = usbPaths.firstOrNull { File(it).exists() && File(it).canWrite() }
+    private fun writeToUsb(deviceId: String, token: String) {
+        val explicit = if (deviceId.startsWith("path:")) File(deviceId.removePrefix("path:")) else null
+        val root = (listOfNotNull(explicit) + mountedRoots()).firstOrNull { it.exists() && it.canWrite() }
             ?: throw IllegalStateException("usb_not_writable")
-        
-        val root = File(usbPath)
+
+        val bytes = token.toByteArray(Charsets.UTF_8)
         val folder = File(root, ".tahtakilit").apply { mkdirs() }
         val file = File(folder, "anahtar.tkk")
-        
+
         FileOutputStream(file).use { stream ->
-            stream.write(token.toByteArray(Charsets.UTF_8))
+            stream.write(bytes)
             stream.flush()
+            try {
+                stream.fd.sync()
+            } catch (_: Exception) {}
         }
-        
-        // Doğrulama
+
         val written = file.readBytes()
-        if (!written.contentEquals(token.toByteArray(Charsets.UTF_8))) {
+        if (!written.contentEquals(bytes)) {
             throw IllegalStateException("verify_failed")
         }
     }

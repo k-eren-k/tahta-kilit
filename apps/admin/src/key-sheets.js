@@ -10,8 +10,26 @@ import { canShareKeyFile, downloadKeyFile, shareKeyFile } from '@tahta/web-kit/k
 
 const VALID_DAYS = [7, 30, 90, 180, 365];
 const DEFAULT_DAYS = 30;
+const KEY_CACHE_PREFIX = 'tahtakilit.admin.usbKey.';
+
+export function rememberIssuedKey(issued) {
+  if (!issued || !issued.jti || !issued.token) return;
+  try {
+    localStorage.setItem(`${KEY_CACHE_PREFIX}${issued.jti}`, JSON.stringify(issued));
+  } catch {}
+}
+
+export function getRememberedKey(jti) {
+  try {
+    const raw = localStorage.getItem(`${KEY_CACHE_PREFIX}${jti}`);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
 
 export function openReadySheet(issued, teacherName) {
+  rememberIssuedKey(issued);
   const rows = [];
   if (canShareKeyFile(issued)) {
     const share = async () => {
@@ -25,7 +43,7 @@ export function openReadySheet(issued, teacherName) {
     subtitle: issued.fileName,
     onClick: async () => {
       try {
-        await downloadKeyFile(issued);
+        if (await downloadKeyFile(issued)) toast(T.flashDownloadSaved, 'success');
       } catch (error) {
         showError(error);
       }
@@ -52,6 +70,7 @@ export function openIssueSheet({ teachers, onIssue, onSessionEnd }) {
     onSubmit: async () => {
       try {
         const issued = await onIssue({ teacherId: teacher.value, validDays: Number(days.value) });
+        rememberIssuedKey(issued);
         return { issued, teacherName: teacher.selectedOptions[0].textContent };
       } catch (error) {
         if (error.status === 401) onSessionEnd();

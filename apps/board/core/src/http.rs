@@ -1,6 +1,7 @@
 use std::time::Duration;
 
-const TIMEOUT: Duration = Duration::from_secs(20);
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(4);
+const TIMEOUT: Duration = Duration::from_secs(10);
 
 pub struct Request {
     pub method: String,
@@ -24,7 +25,7 @@ pub struct UreqTransport {
 
 impl UreqTransport {
     pub fn new() -> Self {
-        Self { agent: ureq::AgentBuilder::new().timeout(TIMEOUT).build() }
+        Self { agent: ureq::AgentBuilder::new().timeout_connect(CONNECT_TIMEOUT).timeout(TIMEOUT).build() }
     }
 }
 

@@ -79,8 +79,19 @@ export function createKeypad({ name, length, title: heading, label, danger = fal
     button.addEventListener('click', () => press(key));
     grid.append(button);
   }
+  state.press = press;
+  state.setOpen = setOpen;
   toggle.addEventListener('click', () => setOpen(true));
   close.addEventListener('click', () => setOpen(false));
+  if (!state.boundKey) {
+    state.boundKey = true;
+    window.addEventListener('keydown', (event) => {
+      if (!state.open) return;
+      if (event.key >= '0' && event.key <= '9') state.press(event.key);
+      else if (event.key === 'Backspace') state.press('back');
+      else if (event.key === 'Escape') state.setOpen(false);
+    });
+  }
   paint();
   return { nodes: [panel, toggle] };
 }

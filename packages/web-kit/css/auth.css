@@ -2,11 +2,11 @@
   max-width: 420px;
   min-height: 100dvh;
   margin: 0 auto;
-  padding: calc(var(--safe-top) + 24px) 24px calc(var(--safe-bottom) + 24px);
+  padding: calc(var(--safe-top) + 24px) 22px calc(var(--safe-bottom) + 24px);
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 28px;
+  gap: 24px;
   animation: fade-in 0.4s var(--ease);
 }
 
@@ -19,10 +19,10 @@
 }
 
 .auth-logo {
-  width: 76px;
-  height: 76px;
+  width: 78px;
+  height: 78px;
   border-radius: 22px;
-  box-shadow: 0 10px 26px rgba(31, 79, 216, 0.3);
+  box-shadow: 0 10px 26px rgba(31, 79, 216, 0.28);
 }
 
 .auth-title {
@@ -46,9 +46,14 @@
 }
 
 .auth-form {
+  padding: 20px 18px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
 }
 
 .form-error {

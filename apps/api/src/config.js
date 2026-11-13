@@ -1,4 +1,4 @@
-const DEFAULT_ORIGINS = ['http://tauri.localhost', 'https://tauri.localhost', 'tauri://localhost'];
+const DEFAULT_ORIGINS = ['http://tauri.localhost', 'https://tauri.localhost', 'tauri://localhost', 'capacitor://localhost', 'http://localhost', 'https://localhost'];
 
 function list(value) {
   return String(value || '').split(',').map((entry) => entry.trim()).filter(Boolean);

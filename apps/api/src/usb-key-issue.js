@@ -14,7 +14,7 @@ function buildPayload({ teacher, signingKey, nowMs, validDays, durationMinutes }
     skid: signingKey.skid,
     sub: teacher.id,
     iat: issuedAt,
-    nbf: issuedAt,
+    nbf: Math.max(0, issuedAt - 86400),
     exp: issuedAt + validDays * 86400,
     dur: durationMinutes,
   };

@@ -11,13 +11,17 @@ function startupBody(error) {
 }
 
 export default async function handler(request, response) {
-  appPromise ||= createApp({ ...configFromEnv(), indexes: false });
-  try {
-    const app = await appPromise;
-    return app.handler(request, response);
-  } catch (error) {
-    appPromise = null;
-    console.error(error);
-    return sendJson(response, 503, startupBody(error));
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    appPromise ||= createApp({ ...configFromEnv(), indexes: false });
+    try {
+      const app = await appPromise;
+      return app.handler(request, response);
+    } catch (error) {
+      appPromise = null;
+      if (attempt === 1) {
+        console.error(error);
+        return sendJson(response, 503, startupBody(error));
+      }
+    }
   }
 }

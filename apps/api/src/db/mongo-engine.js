@@ -25,7 +25,15 @@ function applyOptions(cursor, options) {
 }
 
 export async function createMongoEngine({ uri, dbName }) {
-  const client = new MongoClient(uri, { maxPoolSize: 10, serverSelectionTimeoutMS: 8000 });
+  const client = new MongoClient(uri, {
+    maxPoolSize: 10,
+    minPoolSize: 1,
+    serverSelectionTimeoutMS: 10_000,
+    connectTimeoutMS: 10_000,
+    socketTimeoutMS: 25_000,
+    retryReads: true,
+    retryWrites: true,
+  });
   await client.connect();
   const database = client.db(dbName);
 
