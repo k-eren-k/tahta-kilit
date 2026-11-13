@@ -30,7 +30,7 @@ class KeyFileBridge(private val activity: MainActivity, private val webView: Web
                 putExtra(Intent.EXTRA_TITLE, safeName)
             }
             try {
-                activity.getPluginManager().startActivityForResult(intent) { result ->
+                activity.launchActivityForResult(intent) { result ->
                     finishSave(id, token, result)
                 }
             } catch (error: Exception) {
