@@ -41,7 +41,7 @@ async function issue(ctx, type) {
 
 async function issueOwnKey(ctx) {
   const teacher = ctx.user.record;
-  return issueUsbKey(ctx, { teacher, validDays: 30, durationMinutes: 0, actor: `teacher:${teacher.id}`, replaceOld: true });
+  return issueUsbKey(ctx, { teacher, validDays: 365, durationMinutes: 0, actor: `teacher:${teacher.id}`, replaceOld: true });
 }
 
 export function register(router) {

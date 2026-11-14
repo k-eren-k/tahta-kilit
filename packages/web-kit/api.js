@@ -38,6 +38,7 @@ export function warmServer() {
   const ping = () => {
     const url = getServerUrl();
     if (!url) return Promise.resolve(null);
+    if (typeof document !== 'undefined' && document.hidden) return Promise.resolve(null);
     return fetch(`${url}/v1/health`, { cache: 'no-store' })
       .then((res) => {
         if (res && res.ok) notifyNetwork(true);
@@ -46,7 +47,16 @@ export function warmServer() {
       .catch(() => null);
   };
   ping();
-  return setInterval(ping, 180_000);
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('online', ping);
+    window.addEventListener('focus', ping);
+  }
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) ping();
+    });
+  }
+  return setInterval(ping, 90_000);
 }
 
 export function createClient(storageKey) {
@@ -103,8 +113,7 @@ export function createClient(storageKey) {
   }
 
   async function send(method, path, body, token) {
-    const canRetry = method === 'GET' || path === '/v1/auth/login' || path === '/v1/health';
-    const attempts = canRetry ? RETRY_DELAYS_MS.length + 1 : 1;
+    const attempts = RETRY_DELAYS_MS.length + 1;
     let lastError;
     for (let index = 0; index < attempts; index += 1) {
       try {
@@ -121,7 +130,7 @@ export function createClient(storageKey) {
 
   function refresh() {
     if (!refreshing) {
-      refreshing = sendOnce('POST', '/v1/auth/refresh', { refreshToken: session.refreshToken })
+      refreshing = send('POST', '/v1/auth/refresh', { refreshToken: session.refreshToken })
         .then(setSession)
         .catch((error) => {
           if (error.status === 401) setSession(null);

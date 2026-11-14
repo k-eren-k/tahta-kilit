@@ -33,7 +33,7 @@ async function findActiveTeacher(ctx) {
 
 async function issue(ctx) {
   const teacher = await findActiveTeacher(ctx);
-  const validDays = integer(ctx.body.validDays, { min: 1, max: 365, fallback: 30 });
+  const validDays = integer(ctx.body.validDays, { min: 1, max: 365, fallback: 365 });
   const durationMinutes = 0;
   return issueUsbKey(ctx, { teacher, validDays, durationMinutes, actor: `admin:${ctx.user.id}` });
 }

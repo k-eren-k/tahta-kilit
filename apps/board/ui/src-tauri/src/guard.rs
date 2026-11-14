@@ -29,17 +29,19 @@ fn show_locked(window: &tauri::WebviewWindow) {
 fn enforce_loop(window: tauri::WebviewWindow) {
     std::thread::spawn(move || loop {
         std::thread::sleep(ENFORCE_EVERY);
-        if !ENFORCING.load(Ordering::SeqCst) {
-            continue;
-        }
-        let visible = window.is_visible().unwrap_or(false);
-        let fullscreen = window.is_fullscreen().unwrap_or(false);
-        let minimized = window.is_minimized().unwrap_or(false);
-        if !visible || !fullscreen || minimized {
-            let _ = window.unminimize();
-            show_locked(&window);
-        }
-        let _ = window.set_always_on_top(true);
+        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            if !ENFORCING.load(Ordering::SeqCst) {
+                return;
+            }
+            let visible = window.is_visible().unwrap_or(false);
+            let fullscreen = window.is_fullscreen().unwrap_or(false);
+            let minimized = window.is_minimized().unwrap_or(false);
+            if !visible || !fullscreen || minimized {
+                let _ = window.unminimize();
+                show_locked(&window);
+            }
+            let _ = window.set_always_on_top(true);
+        }));
     });
 }
 

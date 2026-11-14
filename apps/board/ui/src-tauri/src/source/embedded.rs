@@ -45,11 +45,13 @@ pub fn start(app: AppHandle) {
     thread::spawn(move || {
         let mut last = None;
         loop {
-            let current = daemon.view();
-            if last.as_ref() != Some(&current) {
-                publish(&app, serde_json::to_value(&current).unwrap_or_default());
-                last = Some(current);
-            }
+            let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let current = daemon.view();
+                if last.as_ref() != Some(&current) {
+                    publish(&app, serde_json::to_value(&current).unwrap_or_default());
+                    last = Some(current);
+                }
+            }));
             thread::sleep(Duration::from_millis(PUSH_MS));
         }
     });

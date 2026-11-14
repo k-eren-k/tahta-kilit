@@ -36,12 +36,16 @@ export function startPolling(task, intervalMs) {
   }
 
   document.addEventListener('visibilitychange', onVisible);
+  window.addEventListener('online', onVisible);
+  window.addEventListener('focus', onVisible);
   tick();
 
   function stop() {
     stopped = true;
     clearTimeout(timer);
     document.removeEventListener('visibilitychange', onVisible);
+    window.removeEventListener('online', onVisible);
+    window.removeEventListener('focus', onVisible);
   }
 
   stop.nudge = (durationMs = DEFAULT_BOOST_MS, fast = DEFAULT_FAST_MS) => {

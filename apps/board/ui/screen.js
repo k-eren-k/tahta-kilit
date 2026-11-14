@@ -31,6 +31,7 @@ function renderPairing(view) {
   const hasCode = Boolean(view.code);
   const details = element('div', 'pairing-details');
   details.append(
+    element('div', 'pairing-school', tr.schoolName),
     element('h1', 'pairing-title', tr.pairingTitle),
     stepsNode(),
     element('div', 'pairing-label', tr.codeLabel),

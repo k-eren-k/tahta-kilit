@@ -87,9 +87,9 @@ impl BoardApi {
         self.send("GET", &format!("/v1/pairing/{pairing_id}/status"), None, None)
     }
 
-    pub fn poll(&self, identity: &Identity, state: &str, unlocked_until: i64) -> Result<Value, ApiError> {
+    pub fn poll(&self, identity: &Identity, state: &str, unlocked_until: i64, wait_ms: u64) -> Result<Value, ApiError> {
         let until = if unlocked_until > 0 && unlocked_until < crate::lock::NEVER_MS { json!(unlocked_until) } else { Value::Null };
-        self.send_signed("POST", "/v1/board/poll", &json!({ "state": state, "unlockedUntil": until, "waitMs": self.wait_ms }), identity)
+        self.send_signed("POST", "/v1/board/poll", &json!({ "state": state, "unlockedUntil": until, "waitMs": wait_ms }), identity)
     }
 
     pub fn submit_code(&self, identity: &Identity, code: &str) -> Result<Value, ApiError> {

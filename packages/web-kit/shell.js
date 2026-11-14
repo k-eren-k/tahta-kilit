@@ -12,6 +12,12 @@ export function watchConnectivity() {
   window.addEventListener('tahta:network', (event) => {
     if (event.detail === true) setOffline(false);
   });
+  window.addEventListener('unhandledrejection', (event) => {
+    event.preventDefault();
+  });
+  window.addEventListener('error', (event) => {
+    event.preventDefault();
+  });
 }
 
 export function createShell({ root, tabs, profile = null }) {

@@ -41,6 +41,8 @@ async function runScenario({ admin, teachers, boards, bench }) {
 }
 
 async function main() {
+  process.on('uncaughtException', (error) => console.error('Demo beklenmeyen hata:', error));
+  process.on('unhandledRejection', (reason) => console.error('Demo işlenmeyen söz reddi:', reason));
   process.env.TAHTA_DEMO_API_PORT = String(PORTS.api);
   const api = await createApp({ adminPass: PASSWORD, now: Date.now });
   await new Promise((resolveListen) => api.server.listen(PORTS.api, '127.0.0.1', resolveListen));

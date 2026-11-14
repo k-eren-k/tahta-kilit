@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import { readFileSync } from 'node:fs';
 import { ApiError, errorBody, parseJson, readBody, sendJson } from './http.js';
 import { openDatabase } from './db/index.js';
 import { ensureSeed } from './seed.js';
@@ -62,6 +63,22 @@ function applyCors(request, response, state) {
   response.setHeader('access-control-max-age', '86400');
 }
 
+function serveLandingPage(response) {
+  for (const rel of ['../public/index.html', './public/index.html']) {
+    try {
+      const html = readFileSync(new URL(rel, import.meta.url));
+      response.writeHead(200, {
+        'content-type': 'text/html; charset=utf-8',
+        'content-length': html.length,
+        'cache-control': 'no-cache',
+      });
+      response.end(html);
+      return true;
+    } catch {}
+  }
+  return false;
+}
+
 async function handleRequest(request, response, state) {
   const url = new URL(request.url, 'http://localhost');
   url.pathname = url.pathname.replace(PLATFORM_PREFIX, '');
@@ -69,6 +86,9 @@ async function handleRequest(request, response, state) {
   if (request.method === 'OPTIONS') {
     response.writeHead(204);
     return response.end();
+  }
+  if (request.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
+    if (serveLandingPage(response)) return;
   }
   if (!url.pathname.startsWith('/v1/')) throw new ApiError(404, 'not_found');
   return handleApi(request, response, url, state);
@@ -79,6 +99,7 @@ function failure(response, error, statsRef) {
   const known = error instanceof ApiError;
   if (!known) console.error(error);
   const apiError = known ? error : new ApiError(500, 'server_error');
+  if (response.writableEnded || response.destroyed) return;
   if (response.headersSent) return response.end();
   return sendJson(response, apiError.status, errorBody(apiError));
 }
@@ -92,8 +113,18 @@ export async function createApp(options = {}) {
   for (const module of ROUTE_MODULES) module.register(router);
   const stats = { requests: 0, errors: 0, lastErrorAt: null };
   const state = { db, now, router, school: seed.school, corsOrigins: config.corsOrigins, stats };
-  const handler = (request, response) => handleRequest(request, response, state).catch((error) => failure(response, error, state.stats));
+  const handler = (request, response) => {
+    request.on?.('error', () => {});
+    response.on?.('error', () => {});
+    return handleRequest(request, response, state).catch((error) => failure(response, error, state.stats));
+  };
   const server = createServer(handler);
+  server.keepAliveTimeout = 65_000;
+  server.headersTimeout = 66_000;
+  server.on('clientError', (_error, socket) => {
+    if (socket.writable && !socket.destroyed) socket.end('HTTP/1.1 400 Bad Request\r\n\r\n');
+  });
+  server.on('error', (error) => console.error(error));
   return {
     server,
     handler,

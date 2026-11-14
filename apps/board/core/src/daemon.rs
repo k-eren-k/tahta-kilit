@@ -45,7 +45,7 @@ impl DaemonOptions {
             usb_provider: default_provider(),
             read_key_file: Box::new(|mountpoint| default_read_key_file(mountpoint)),
             on_uninstall: Box::new(crate::uninstall::schedule),
-            long_poll_ms: std::env::var("TAHTA_LONG_POLL_MS").ok().and_then(|value| value.parse().ok()).unwrap_or(3500),
+            long_poll_ms: std::env::var("TAHTA_LONG_POLL_MS").ok().and_then(|value| value.parse().ok()).unwrap_or(0),
         }
     }
 }
@@ -170,7 +170,7 @@ impl Daemon {
     fn delay(&self) -> u64 {
         let rt = self.core.runtime();
         let config = rt.identity.as_ref().and_then(|identity| identity.config.clone());
-        next_delay_ms(rt.state, rt.failures, config.as_ref(), self.core.clock.now(), self.core.api.wait_ms() > 0)
+        next_delay_ms(rt.state, rt.failures, config.as_ref(), self.core.clock.now(), self.core.api.wait_ms() > 0 && rt.state == State::Locked)
     }
 }
 
@@ -191,15 +191,20 @@ impl Daemon {
         let mut handles = self.handles.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         handles.push(thread::spawn(move || {
             while local.running.load(Ordering::SeqCst) {
-                local.local_step();
+                let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    local.local_step();
+                }));
                 sleep_while_running(&local.running, LOCAL_TICK_MS);
             }
         }));
         handles.push(thread::spawn(move || {
             while network.running.load(Ordering::SeqCst) {
-                let before = network.state();
-                network.network_step();
-                let delay = if network.state() == before { network.delay() } else { 0 };
+                let mut delay = 1000;
+                let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    let before = network.state();
+                    network.network_step();
+                    delay = if network.state() == before { network.delay() } else { 0 };
+                }));
                 sleep_while_running(&network.running, delay);
             }
         }));

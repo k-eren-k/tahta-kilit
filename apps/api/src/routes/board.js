@@ -5,8 +5,8 @@ import { boardConfig } from './pairing.js';
 import { text } from '../validate.js';
 
 const MAX_EVENTS = 100;
-const MAX_WAIT_MS = 8000;
-const CHECK_EVERY_MS = 200;
+const MAX_WAIT_MS = 15_000;
+const CHECK_EVERY_MS = 600;
 const MAX_UNLOCK_REPORT_MS = 24 * 60 * 60 * 1000;
 
 async function revokedList(ctx) {

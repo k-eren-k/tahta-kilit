@@ -51,7 +51,7 @@ export function createDaemon({
   const rt = createRuntime({ apiUrl, dataDir, fetchImpl, systemNow, hostname, usbProvider, readKeyFile, waitMs });
   const usbStep = createUsbStep();
   let running = false;
-  let timers = [];
+  const timers = new Set();
 
   async function networkStep() {
     if (rt.state === 'boot') return bootStep(rt);
@@ -83,8 +83,11 @@ export function createDaemon({
       await safeNetworkStep();
       const delay = rt.state === stateBefore ? nextDelayMs(rt) : 0;
       await new Promise((resolve) => {
-        const timer = setTimeout(resolve, delay);
-        timers.push(timer);
+        const timer = setTimeout(() => {
+          timers.delete(timer);
+          resolve();
+        }, delay);
+        timers.add(timer);
       });
     }
   }
@@ -98,7 +101,7 @@ export function createDaemon({
     start() {
       running = true;
       bootStep(rt);
-      timers.push(setInterval(localStep, LOCAL_TICK_MS));
+      timers.add(setInterval(localStep, LOCAL_TICK_MS));
       networkLoop();
     },
     stop() {
@@ -107,7 +110,7 @@ export function createDaemon({
         clearTimeout(timer);
         clearInterval(timer);
       });
-      timers = [];
+      timers.clear();
     },
   };
 }

@@ -15,7 +15,7 @@ export default async function handler(request, response) {
     appPromise ||= createApp({ ...configFromEnv(), indexes: false });
     try {
       const app = await appPromise;
-      return app.handler(request, response);
+      return await app.handler(request, response);
     } catch (error) {
       appPromise = null;
       if (attempt === 1) {

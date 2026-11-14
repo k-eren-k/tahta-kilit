@@ -1,6 +1,7 @@
 use crate::api::ApiError;
 use crate::command::handle_command;
 use crate::machine::{Event, State};
+use crate::pacing::long_poll_allowed;
 use crate::runtime::Core;
 use serde_json::Value;
 use std::collections::HashSet;
@@ -61,7 +62,8 @@ pub fn poll_step(core: &Core) -> Result<(), String> {
     };
     let identity = identity.ok_or("kimlik yok")?;
     let label = if state == State::Unlocked { "unlocked" } else { "locked" };
-    match core.api.poll(&identity, label, until) {
+    let wait_ms = if long_poll_allowed(state, identity.config.as_ref(), core.clock.now()) { core.api.wait_ms() } else { 0 };
+    match core.api.poll(&identity, label, until, wait_ms) {
         Ok(response) => {
             absorb(core, &response);
             if response["command"].is_object() {

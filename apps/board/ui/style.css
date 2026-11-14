@@ -65,6 +65,13 @@ body {
   max-width: 62vmin;
 }
 
+.pairing-school {
+  font-size: 2.3vmin;
+  font-weight: 650;
+  color: #2563eb;
+  letter-spacing: 0.04vmin;
+}
+
 .pairing-title {
   font-size: 4vmin;
   font-weight: 700;
@@ -130,6 +137,20 @@ body {
   50% {
     transform: scale(1.07);
   }
+}
+
+.school-name {
+  margin-top: 0.4vmin;
+  padding: 0.8vmin 2.8vmin;
+  border-radius: 99vmin;
+  background: rgba(255, 255, 255, 0.58);
+  border: 0.15vmin solid rgba(255, 255, 255, 0.85);
+  color: #3a3a3c;
+  font-size: 2.5vmin;
+  font-weight: 650;
+  letter-spacing: 0.02vmin;
+  text-align: center;
+  box-shadow: 0 0.4vmin 1.4vmin rgba(0, 0, 0, 0.04);
 }
 
 .clock-big {

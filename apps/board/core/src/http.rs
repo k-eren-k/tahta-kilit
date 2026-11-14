@@ -1,7 +1,7 @@
 use std::time::Duration;
 
-const CONNECT_TIMEOUT: Duration = Duration::from_secs(4);
-const TIMEOUT: Duration = Duration::from_secs(10);
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(6);
+const TIMEOUT: Duration = Duration::from_secs(28);
 
 pub struct Request {
     pub method: String,

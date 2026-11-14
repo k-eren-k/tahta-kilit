@@ -24,11 +24,20 @@ pub fn write_json<T: Serialize + ?Sized>(path: &Path, value: &T) -> std::io::Res
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }
+    let bytes = serde_json::to_vec(value)?;
     let temporary = path.with_extension("tmp");
-    let mut file = open_private(&temporary)?;
-    file.write_all(&serde_json::to_vec(value)?)?;
-    file.sync_all()?;
-    fs::rename(&temporary, path)
+    if let Ok(mut file) = open_private(&temporary) {
+        if file.write_all(&bytes).is_ok() && file.sync_all().is_ok() {
+            drop(file);
+            if fs::rename(&temporary, path).is_ok() {
+                return Ok(());
+            }
+        }
+        remove_file(&temporary);
+    }
+    let mut direct = open_private(path)?;
+    direct.write_all(&bytes)?;
+    direct.sync_all()
 }
 
 pub fn remove_file(path: &Path) {

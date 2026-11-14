@@ -48470,6 +48470,7 @@ var require_lib3 = __commonJS({
 
 // src/app.js
 import { createServer } from "node:http";
+import { readFileSync as readFileSync2 } from "node:fs";
 
 // src/i18n/tr.js
 var errors = {
@@ -48510,10 +48511,15 @@ var ApiError = class extends Error {
 async function readBody(request, limit = 1e5) {
   const chunks = [];
   let size = 0;
-  for await (const chunk of request) {
-    size += chunk.length;
-    if (size > limit) throw new ApiError(413, "too_long");
-    chunks.push(chunk);
+  try {
+    for await (const chunk of request) {
+      size += chunk.length;
+      if (size > limit) throw new ApiError(413, "too_long");
+      chunks.push(chunk);
+    }
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    throw new ApiError(400, "validation");
   }
   return Buffer.concat(chunks);
 }
@@ -48528,13 +48534,20 @@ function parseJson(raw) {
   }
 }
 function sendJson(response, status2, body) {
+  if (response.writableEnded || response.destroyed) return;
   const text2 = JSON.stringify(body);
-  response.writeHead(status2, {
-    "content-type": "application/json; charset=utf-8",
-    "content-length": Buffer.byteLength(text2),
-    "cache-control": "no-store"
-  });
-  response.end(text2);
+  try {
+    if (!response.headersSent) {
+      response.writeHead(status2, {
+        "content-type": "application/json; charset=utf-8",
+        "content-length": Buffer.byteLength(text2),
+        "cache-control": "no-store"
+      });
+    }
+    response.end(text2);
+  } catch {
+    return;
+  }
 }
 function errorBody(error) {
   return { error: { code: error.code, message: error.message, ...error.extra } };
@@ -48599,13 +48612,27 @@ var DuplicateKeyError = class extends Error {
 var SAVE_DELAY_MS = 200;
 function loadSnapshot(file) {
   if (!file || !existsSync(file)) return {};
-  return JSON.parse(readFileSync(file, "utf8"));
+  try {
+    const parsed = JSON.parse(readFileSync(file, "utf8"));
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
 }
 function writeSnapshot(file, tables) {
-  mkdirSync(dirname(file), { recursive: true });
-  const temporary = `${file}.tmp`;
-  writeFileSync(temporary, JSON.stringify(Object.fromEntries(tables)), { mode: 384 });
-  renameSync(temporary, file);
+  try {
+    mkdirSync(dirname(file), { recursive: true });
+    const data = JSON.stringify(Object.fromEntries(tables));
+    const temporary = `${file}.${process.pid}.tmp`;
+    writeFileSync(temporary, data, { mode: 384 });
+    try {
+      renameSync(temporary, file);
+    } catch {
+      writeFileSync(file, data, { mode: 384 });
+    }
+  } catch {
+    return;
+  }
 }
 function matches(filter, rows) {
   return new import_mingo.Query(filter || {}).find(rows);
@@ -48723,29 +48750,53 @@ function applyOptions(cursor, options) {
   if (options.limit) next = next.limit(options.limit);
   return next;
 }
+function isTransientMongoError(error) {
+  if (!error || error instanceof DuplicateKeyError || error.code === DUPLICATE_CODE) return false;
+  const name = String(error.name || "");
+  const message = String(error.message || "");
+  return name.includes("Network") || name.includes("ServerSelection") || name.includes("Topology") || name.includes("NotConnected") || name.includes("PoolCleared") || name.includes("ExpiredSession") || /ECONNRESET|ETIMEDOUT|EPIPE|closed|topology|reconnect/i.test(message);
+}
 async function createMongoEngine({ uri, dbName }) {
   const client = new import_mongodb.MongoClient(uri, {
-    maxPoolSize: 10,
-    minPoolSize: 1,
+    maxPoolSize: 5,
+    minPoolSize: 0,
+    maxIdleTimeMS: 45e3,
+    heartbeatFrequencyMS: 1e4,
     serverSelectionTimeoutMS: 1e4,
     connectTimeoutMS: 1e4,
     socketTimeoutMS: 25e3,
     retryReads: true,
     retryWrites: true
   });
+  client.on("error", () => {
+  });
   await client.connect();
   const database = client.db(dbName);
+  async function withRetry(operation) {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        return await operation();
+      } catch (error) {
+        if (error && error.code === DUPLICATE_CODE) throw new DuplicateKeyError();
+        if (attempt === 0 && isTransientMongoError(error)) {
+          await client.connect().catch(() => null);
+          continue;
+        }
+        throw error;
+      }
+    }
+  }
   function collection(name) {
     const target = database.collection(name);
     return {
-      find: (filter = {}, options = {}) => applyOptions(target.find(filter, { projection: PROJECTION }), options).toArray(),
-      findOne: (filter = {}, options = {}) => target.findOne(filter, { projection: PROJECTION, sort: options.sort }),
-      insert: (document) => target.insertOne({ ...document }).then(() => void 0, translate),
-      update: (filter, update2) => target.updateOne(filter, update2).then((result) => ({ matched: result.matchedCount })),
-      updateMany: (filter, update2) => target.updateMany(filter, update2).then((result) => ({ matched: result.matchedCount })),
-      findOneAndUpdate: (filter, update2, options = {}) => target.findOneAndUpdate(filter, update2, { returnDocument: "after", sort: options.sort }).then(withoutId),
-      delete: (filter = {}) => target.deleteMany(filter).then((result) => ({ deleted: result.deletedCount })),
-      count: (filter = {}) => target.countDocuments(filter)
+      find: (filter = {}, options = {}) => withRetry(() => applyOptions(target.find(filter, { projection: PROJECTION }), options).toArray()),
+      findOne: (filter = {}, options = {}) => withRetry(() => target.findOne(filter, { projection: PROJECTION, sort: options.sort })),
+      insert: (document) => withRetry(() => target.insertOne({ ...document }).then(() => void 0, translate)),
+      update: (filter, update2) => withRetry(() => target.updateOne(filter, update2).then((result) => ({ matched: result.matchedCount }))),
+      updateMany: (filter, update2) => withRetry(() => target.updateMany(filter, update2).then((result) => ({ matched: result.matchedCount }))),
+      findOneAndUpdate: (filter, update2, options = {}) => withRetry(() => target.findOneAndUpdate(filter, update2, { returnDocument: "after", sort: options.sort }).then(withoutId)),
+      delete: (filter = {}) => withRetry(() => target.deleteMany(filter).then((result) => ({ deleted: result.deletedCount }))),
+      count: (filter = {}) => withRetry(() => target.countDocuments(filter))
     };
   }
   return {
@@ -49263,8 +49314,8 @@ async function writeAudit(db, nowMs, { actor, action, boardId = null, method = n
 
 // src/routes/board.js
 var MAX_EVENTS = 100;
-var MAX_WAIT_MS = 8e3;
-var CHECK_EVERY_MS = 200;
+var MAX_WAIT_MS = 15e3;
+var CHECK_EVERY_MS = 600;
 var MAX_UNLOCK_REPORT_MS = 24 * 60 * 60 * 1e3;
 async function revokedList(ctx) {
   const keys = await ctx.db.usbKeys.find({ revokedAt: { $ne: null }, validUntil: { $gt: ctx.now() } });
@@ -49521,7 +49572,7 @@ async function issue(ctx, type) {
 }
 async function issueOwnKey(ctx) {
   const teacher = ctx.user.record;
-  return issueUsbKey(ctx, { teacher, validDays: 30, durationMinutes: 0, actor: `teacher:${teacher.id}`, replaceOld: true });
+  return issueUsbKey(ctx, { teacher, validDays: 365, durationMinutes: 0, actor: `teacher:${teacher.id}`, replaceOld: true });
 }
 function register4(router) {
   router.add("POST", "/v1/teacher/usb-keys/issue", issueOwnKey, { auth: "teacher" });
@@ -49866,7 +49917,7 @@ async function findActiveTeacher(ctx) {
 }
 async function issue2(ctx) {
   const teacher = await findActiveTeacher(ctx);
-  const validDays = integer(ctx.body.validDays, { min: 1, max: 365, fallback: 30 });
+  const validDays = integer(ctx.body.validDays, { min: 1, max: 365, fallback: 365 });
   const durationMinutes = 0;
   return issueUsbKey(ctx, { teacher, validDays, durationMinutes, actor: `admin:${ctx.user.id}` });
 }
@@ -49938,20 +49989,98 @@ var health_exports = {};
 __export(health_exports, {
   register: () => register12
 });
+var STARTED_AT = Date.now();
+var SUMMARY_TTL_MS = 2e3;
+var KEEPALIVE_INTERVAL_MS = 6 * 60 * 60 * 1e3;
+var summaryCache = /* @__PURE__ */ new WeakMap();
+var keepaliveCache = /* @__PURE__ */ new WeakMap();
+async function touchKeepalive(ctx, nowMs) {
+  const lastAt = keepaliveCache.get(ctx.db) || 0;
+  if (nowMs - lastAt < KEEPALIVE_INTERVAL_MS) return;
+  keepaliveCache.set(ctx.db, nowMs);
+  await ctx.db.rateLimits.delete({ key: "system:keepalive" }).catch(() => null);
+  await ctx.db.rateLimits.insert({
+    key: "system:keepalive",
+    count: 1,
+    resetAt: nowMs + 864e5,
+    expireAt: new Date(nowMs + 864e5)
+  }).catch(() => null);
+}
+async function collectOverview(ctx) {
+  const nowMs = ctx.now();
+  await touchKeepalive(ctx, nowMs);
+  const cached = summaryCache.get(ctx.db);
+  if (cached && nowMs - cached.at < SUMMARY_TTL_MS) {
+    return cached.value;
+  }
+  const dbStart = Date.now();
+  try {
+    const [boards, teachers, activeKeys, pendingPairings, audits] = await Promise.all([
+      ctx.db.boards.find({}),
+      ctx.db.teachers.count({ disabled: { $ne: true } }),
+      ctx.db.usbKeys.count({ revokedAt: null, validUntil: { $gt: nowMs } }),
+      ctx.db.pairings.count({ status: "pending", expiresAt: { $gt: nowMs } }),
+      ctx.db.audits.count({})
+    ]);
+    const dbLatencyMs = Math.max(1, Date.now() - dbStart);
+    const counts = { total: boards.length, unlocked: 0, locked: 0, offline: 0 };
+    for (const board of boards) {
+      const state = boardStatus(board, nowMs);
+      counts[state] = (counts[state] || 0) + 1;
+    }
+    const value = {
+      dbLatencyMs,
+      boards: counts,
+      teachers,
+      activeKeys,
+      pendingPairings,
+      audits
+    };
+    summaryCache.set(ctx.db, { at: nowMs, value });
+    return value;
+  } catch {
+    return null;
+  }
+}
 function register12(router) {
-  router.add("GET", "/v1/health", (ctx) => {
+  router.add("GET", "/v1/health", async (ctx) => {
     const mem = process.memoryUsage();
+    const overview2 = await collectOverview(ctx);
+    const uptimeSeconds = Math.floor(process.uptime());
+    const requests = ctx.stats ? ctx.stats.requests : 0;
+    const errors2 = ctx.stats ? ctx.stats.errors : 0;
+    const successRate = requests > 0 ? Math.max(0, Math.min(100, Number(((requests - errors2) / requests * 100).toFixed(1)))) : 100;
     return {
       ok: true,
       storage: ctx.db.kind,
       serverTime: ctx.now(),
+      startedAt: STARTED_AT,
       version: process.env.npm_package_version || "0.3.0",
       node: process.version.replace(/^v/, ""),
       platform: process.platform,
+      arch: process.arch,
       region: process.env.VERCEL_REGION || null,
-      uptimeSeconds: Math.floor(process.uptime()),
-      memory: { rssMb: Math.round(mem.rss / 1048576), heapMb: Math.round(mem.heapUsed / 1048576) },
-      stats: ctx.stats ? { requests: ctx.stats.requests, errors: ctx.stats.errors, lastErrorAt: ctx.stats.lastErrorAt } : null
+      uptimeSeconds,
+      dbLatencyMs: overview2 ? overview2.dbLatencyMs : null,
+      memory: {
+        rssMb: Math.round(mem.rss / 1048576),
+        heapMb: Math.round(mem.heapUsed / 1048576),
+        heapTotalMb: Math.round(mem.heapTotal / 1048576),
+        externalMb: Math.round((mem.external || 0) / 1048576)
+      },
+      stats: ctx.stats ? {
+        requests,
+        errors: errors2,
+        lastErrorAt: ctx.stats.lastErrorAt,
+        successRate
+      } : null,
+      overview: overview2 ? {
+        boards: overview2.boards,
+        teachers: overview2.teachers,
+        activeKeys: overview2.activeKeys,
+        pendingPairings: overview2.pendingPairings,
+        audits: overview2.audits
+      } : null
     };
   }, { auth: "public" });
 }
@@ -49997,6 +50126,22 @@ function applyCors(request, response, state) {
   response.setHeader("access-control-allow-methods", "GET, POST, PATCH, DELETE, OPTIONS");
   response.setHeader("access-control-max-age", "86400");
 }
+function serveLandingPage(response) {
+  for (const rel of ["../public/index.html", "./public/index.html"]) {
+    try {
+      const html = readFileSync2(new URL(rel, import.meta.url));
+      response.writeHead(200, {
+        "content-type": "text/html; charset=utf-8",
+        "content-length": html.length,
+        "cache-control": "no-cache"
+      });
+      response.end(html);
+      return true;
+    } catch {
+    }
+  }
+  return false;
+}
 async function handleRequest(request, response, state) {
   const url = new URL(request.url, "http://localhost");
   url.pathname = url.pathname.replace(PLATFORM_PREFIX, "");
@@ -50004,6 +50149,9 @@ async function handleRequest(request, response, state) {
   if (request.method === "OPTIONS") {
     response.writeHead(204);
     return response.end();
+  }
+  if (request.method === "GET" && (url.pathname === "/" || url.pathname === "/index.html")) {
+    if (serveLandingPage(response)) return;
   }
   if (!url.pathname.startsWith("/v1/")) throw new ApiError(404, "not_found");
   return handleApi(request, response, url, state);
@@ -50016,6 +50164,7 @@ function failure(response, error, statsRef) {
   const known = error instanceof ApiError;
   if (!known) console.error(error);
   const apiError = known ? error : new ApiError(500, "server_error");
+  if (response.writableEnded || response.destroyed) return;
   if (response.headersSent) return response.end();
   return sendJson(response, apiError.status, errorBody(apiError));
 }
@@ -50028,8 +50177,20 @@ async function createApp(options = {}) {
   for (const module of ROUTE_MODULES) module.register(router);
   const stats = { requests: 0, errors: 0, lastErrorAt: null };
   const state = { db, now, router, school: seed.school, corsOrigins: config.corsOrigins, stats };
-  const handler2 = (request, response) => handleRequest(request, response, state).catch((error) => failure(response, error, state.stats));
+  const handler2 = (request, response) => {
+    request.on?.("error", () => {
+    });
+    response.on?.("error", () => {
+    });
+    return handleRequest(request, response, state).catch((error) => failure(response, error, state.stats));
+  };
   const server = createServer(handler2);
+  server.keepAliveTimeout = 65e3;
+  server.headersTimeout = 66e3;
+  server.on("clientError", (_error, socket) => {
+    if (socket.writable && !socket.destroyed) socket.end("HTTP/1.1 400 Bad Request\r\n\r\n");
+  });
+  server.on("error", (error) => console.error(error));
   return {
     server,
     handler: handler2,
@@ -50053,7 +50214,7 @@ async function handler(request, response) {
     appPromise ||= createApp({ ...configFromEnv(), indexes: false });
     try {
       const app = await appPromise;
-      return app.handler(request, response);
+      return await app.handler(request, response);
     } catch (error) {
       appPromise = null;
       if (attempt === 1) {

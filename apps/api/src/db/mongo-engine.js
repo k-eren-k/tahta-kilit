@@ -24,31 +24,64 @@ function applyOptions(cursor, options) {
   return next;
 }
 
+function isTransientMongoError(error) {
+  if (!error || error instanceof DuplicateKeyError || error.code === DUPLICATE_CODE) return false;
+  const name = String(error.name || '');
+  const message = String(error.message || '');
+  return (
+    name.includes('Network') ||
+    name.includes('ServerSelection') ||
+    name.includes('Topology') ||
+    name.includes('NotConnected') ||
+    name.includes('PoolCleared') ||
+    name.includes('ExpiredSession') ||
+    /ECONNRESET|ETIMEDOUT|EPIPE|closed|topology|reconnect/i.test(message)
+  );
+}
+
 export async function createMongoEngine({ uri, dbName }) {
   const client = new MongoClient(uri, {
-    maxPoolSize: 10,
-    minPoolSize: 1,
+    maxPoolSize: 5,
+    minPoolSize: 0,
+    maxIdleTimeMS: 45_000,
+    heartbeatFrequencyMS: 10_000,
     serverSelectionTimeoutMS: 10_000,
     connectTimeoutMS: 10_000,
     socketTimeoutMS: 25_000,
     retryReads: true,
     retryWrites: true,
   });
+  client.on('error', () => {});
   await client.connect();
   const database = client.db(dbName);
+
+  async function withRetry(operation) {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        return await operation();
+      } catch (error) {
+        if (error && error.code === DUPLICATE_CODE) throw new DuplicateKeyError();
+        if (attempt === 0 && isTransientMongoError(error)) {
+          await client.connect().catch(() => null);
+          continue;
+        }
+        throw error;
+      }
+    }
+  }
 
   function collection(name) {
     const target = database.collection(name);
     return {
-      find: (filter = {}, options = {}) => applyOptions(target.find(filter, { projection: PROJECTION }), options).toArray(),
-      findOne: (filter = {}, options = {}) => target.findOne(filter, { projection: PROJECTION, sort: options.sort }),
-      insert: (document) => target.insertOne({ ...document }).then(() => undefined, translate),
-      update: (filter, update) => target.updateOne(filter, update).then((result) => ({ matched: result.matchedCount })),
-      updateMany: (filter, update) => target.updateMany(filter, update).then((result) => ({ matched: result.matchedCount })),
+      find: (filter = {}, options = {}) => withRetry(() => applyOptions(target.find(filter, { projection: PROJECTION }), options).toArray()),
+      findOne: (filter = {}, options = {}) => withRetry(() => target.findOne(filter, { projection: PROJECTION, sort: options.sort })),
+      insert: (document) => withRetry(() => target.insertOne({ ...document }).then(() => undefined, translate)),
+      update: (filter, update) => withRetry(() => target.updateOne(filter, update).then((result) => ({ matched: result.matchedCount }))),
+      updateMany: (filter, update) => withRetry(() => target.updateMany(filter, update).then((result) => ({ matched: result.matchedCount }))),
       findOneAndUpdate: (filter, update, options = {}) =>
-        target.findOneAndUpdate(filter, update, { returnDocument: 'after', sort: options.sort }).then(withoutId),
-      delete: (filter = {}) => target.deleteMany(filter).then((result) => ({ deleted: result.deletedCount })),
-      count: (filter = {}) => target.countDocuments(filter),
+        withRetry(() => target.findOneAndUpdate(filter, update, { returnDocument: 'after', sort: options.sort }).then(withoutId)),
+      delete: (filter = {}) => withRetry(() => target.deleteMany(filter).then((result) => ({ deleted: result.deletedCount }))),
+      count: (filter = {}) => withRetry(() => target.countDocuments(filter)),
     };
   }
 

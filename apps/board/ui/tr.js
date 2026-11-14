@@ -1,4 +1,5 @@
 export const tr = {
+  schoolName: 'Şehit Mustafa Karasakal Çok Programlı Anadolu Lisesi',
   pairingTitle: 'Bu tahta henüz sisteme eklenmedi',
   pairingSteps: [
     'Yönetici uygulamasını açın.',
