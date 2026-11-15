@@ -115,10 +115,13 @@ jobs:
       - run: cargo build --release -p tahta-kilit-daemon
       - working-directory: apps/board/ui
         run: npx tauri build --bundles deb
+      - run: chmod +x apps/board/packaging/kur.sh
       - uses: actions/upload-artifact@v4
         with:
           name: pardus-deb
-          path: target/release/bundle/deb/*.deb
+          path: |
+            target/release/bundle/deb/*.deb
+            apps/board/packaging/kur.sh
 
   windows-exe:
     needs: test
