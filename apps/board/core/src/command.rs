@@ -6,7 +6,7 @@ use tahta_common::{evaluate, Context, Verdict};
 pub(crate) fn decide(core: &Core, command: &Value) -> (bool, String) {
     let kind = command["type"].as_str().unwrap_or_default();
     let token = command["token"].as_str().unwrap_or_default();
-    if kind != "unlock" && kind != "lock" && kind != "uninstall" {
+    if kind != "unlock" && kind != "lock" && kind != "uninstall" && kind != "update" {
         return (false, "bad_type".into());
     }
     let mut rt = core.runtime();
@@ -51,5 +51,10 @@ pub fn handle_command(core: &Core, command: &Value) {
     }
     if accepted && command["type"].as_str() == Some("uninstall") {
         (core.on_uninstall)();
+    }
+    if accepted && command["type"].as_str() == Some("update") {
+        if let Some(manifest) = crate::update::manifest_from_command(command) {
+            crate::update::schedule(manifest);
+        }
     }
 }

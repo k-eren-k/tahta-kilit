@@ -17,6 +17,7 @@ pub mod runtime;
 pub mod schedule;
 pub mod store;
 pub mod uninstall;
+pub mod update;
 pub mod usb;
 pub mod usb_drives;
 

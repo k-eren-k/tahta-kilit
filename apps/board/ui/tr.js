@@ -24,4 +24,5 @@ export const tr = {
   qrAlt: 'Eşleşme QR kodu',
   qrPrefix: 'tahtakilit:',
   unnamedClass: 'Tahta',
+  touchHint: 'Günün şifresi ekranını açmak için kilit simgesine veya ekranın herhangi bir yerine çift dokunabilirsiniz.',
 };

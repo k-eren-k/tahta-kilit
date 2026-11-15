@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Smartboard Lock",
+  "productName": "Tahta Kilit",
   "version": "0.3.0",
   "identifier": "com.tahtakilit.board",
   "build": {
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Smartboard Lock",
+        "title": "Tahta Kilit",
         "fullscreen": true,
         "alwaysOnTop": true,
         "decorations": false,
@@ -36,7 +36,7 @@
     "windows": {
       "nsis": { "installMode": "perMachine", "installerHooks": "./installer-hooks.nsh" }
     },
-    "shortDescription": "Akıllı Smartboard Lock ekranı",
+    "shortDescription": "Akıllı Tahta Kilit ekranı",
     "linux": {
       "deb": {
         "depends": ["libwebkit2gtk-4.1-0", "libgtk-3-0"],

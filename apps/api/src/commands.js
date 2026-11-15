@@ -62,7 +62,7 @@ export function signCommand({ school }, { board, type, subject, nowMs }) {
   return encodeToken(buildPayload({ type, board, subject, key, nowMs }), key.privateKey);
 }
 
-export async function queueCommand(ctx, { board, type, subject, createdBy }) {
+export async function queueCommand(ctx, { board, type, subject, createdBy, meta = null }) {
   const { db, now } = ctx;
   const nowMs = now();
   const token = signCommand(ctx, { board, type, subject, nowMs });
@@ -72,6 +72,7 @@ export async function queueCommand(ctx, { board, type, subject, createdBy }) {
     boardId: board.id,
     type,
     token,
+    meta,
     createdBy,
     createdAt: nowMs,
     deliveredAt: null,

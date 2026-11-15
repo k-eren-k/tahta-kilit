@@ -21,7 +21,17 @@ fn normalize(value: &str) -> String {
     format!("https://{trimmed}")
 }
 
+fn read_github_repo() -> String {
+    let from_env = std::env::var("TAHTA_GITHUB_REPO")
+        .or_else(|_| std::env::var("GITHUB_REPOSITORY"))
+        .unwrap_or_default();
+    from_env.trim().to_string()
+}
+
 fn main() {
     println!("cargo:rerun-if-env-changed=TAHTA_API_URL");
+    println!("cargo:rerun-if-env-changed=TAHTA_GITHUB_REPO");
+    println!("cargo:rerun-if-env-changed=GITHUB_REPOSITORY");
     println!("cargo:rustc-env=TAHTA_DEFAULT_API_URL={}", normalize(&read_default()));
+    println!("cargo:rustc-env=TAHTA_GITHUB_REPO={}", read_github_repo());
 }

@@ -26,13 +26,16 @@ pub fn should_auto_lock(config: Option<&BoardConfig>, unlocked_at_ms: i64, now_m
     let Some(config) = config else {
         return false;
     };
-    if config.auto_lock_at.is_empty() {
+    let Some(auto_lock_at) = config.auto_lock_at.as_deref() else {
+        return false;
+    };
+    if auto_lock_at.is_empty() {
         return false;
     }
     let Some(start) = local(unlocked_at_ms) else {
         return false;
     };
-    let minutes = minutes_of(&config.auto_lock_at);
+    let minutes = minutes_of(auto_lock_at);
     let limit = start
         .with_hour(minutes / 60)
         .and_then(|date| date.with_minute(minutes % 60))

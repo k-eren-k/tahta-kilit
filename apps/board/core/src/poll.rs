@@ -28,14 +28,23 @@ fn absorb(core: &Core, response: &Value) {
         .as_array()
         .map(|list| list.iter().filter_map(|item| item.as_str().map(str::to_string)).collect())
         .unwrap_or_default();
+    let mut pending_update = None;
     let mut rt = core.runtime();
     if let (Some(identity), Some(config)) = (rt.identity.as_mut(), config) {
+        pending_update = config.update.clone();
         if identity.config.as_ref() != Some(&config) {
             identity.class_name = config.class_name.clone();
             identity.config = Some(config);
             core.identity_store.save(identity);
         }
     }
+    drop(rt);
+    if let Some(manifest) = pending_update {
+        crate::update::schedule(manifest);
+    } else {
+        crate::update::check_github_release();
+    }
+    let mut rt = core.runtime();
     if rt.revoked != revoked {
         core.identity_store.save_revoked(&revoked);
         rt.revoked = revoked;

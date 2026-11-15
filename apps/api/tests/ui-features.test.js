@@ -302,4 +302,27 @@ describe('ayarlar, öğretmen izinleri ve çevrimdışı kontroller', () => {
     assert.equal(boards.find((entry) => entry.id === onlineBoard.id).status, 'locked');
     assert.equal(boards.find((entry) => entry.id === offlineBoard.id).status, 'offline');
   });
+
+  it('uzaktan güncelleme yayınlar ve çevrimiçi tahtaya komut gönderir', async () => {
+    const daemon = createTestDaemon({ url: server.url, clock, directory: temporaryDirectory() });
+    const board = await pairDaemon({ daemon, admin, className: '12-B' });
+    await daemon.networkStep();
+
+    const pushed = await admin.post('/v1/admin/boards/update-all', {
+      version: '0.3.1',
+      windowsUrl: 'https://example.com/tahta-kilit-0.3.1.exe',
+      linuxUrl: 'https://example.com/tahta-kilit-0.3.1.deb',
+    });
+    assert.equal(pushed.status, 200);
+    assert.equal(pushed.json.count >= 1, true);
+    assert.equal(pushed.json.update.version, '0.3.1');
+
+    const settings = await admin.get('/v1/admin/settings');
+    assert.equal(settings.json.settings.boardUpdate.version, '0.3.1');
+
+    const single = await admin.post(`/v1/admin/boards/${board.id}/update`, { version: '0.3.2' });
+    assert.equal(single.status, 200);
+    assert.equal(single.json.update.version, '0.3.2');
+    assert.equal(single.json.update.windowsUrl, 'https://example.com/tahta-kilit-0.3.1.exe');
+  });
 });

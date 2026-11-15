@@ -1,4 +1,6 @@
 mod guard;
+#[cfg(target_os = "linux")]
+mod linuxlock;
 mod source;
 #[cfg(windows)]
 mod winlock;
@@ -12,7 +14,7 @@ pub struct Shared {
 }
 
 pub fn locked_offline() -> Value {
-    json!({ "screen": "locked", "code": null, "className": "", "online": false, "notice": null, "unlockedUntil": null })
+    json!({ "screen": "locked", "code": null, "className": "", "online": false, "notice": null, "unlockedUntil": null, "showTouchHint": false })
 }
 
 #[tauri::command]
@@ -34,8 +36,11 @@ pub fn publish(app: &AppHandle, view: Value) {
 
 pub fn run() {
     #[cfg(windows)]
-    if !winlock::single_instance() {
-        return;
+    {
+        if !winlock::single_instance() {
+            return;
+        }
+        winlock::protect_process();
     }
     tauri::Builder::default()
         .manage(Shared { view: Mutex::new(locked_offline()) })

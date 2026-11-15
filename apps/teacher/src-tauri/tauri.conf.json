@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Smartboard Lock",
+  "productName": "Tahta Kilit Öğretmen",
   "version": "0.3.0",
   "identifier": "com.tahtakilit.teacher",
   "build": {
@@ -10,7 +10,7 @@
     "beforeBuildCommand": "npm run build"
   },
   "app": {
-    "windows": [{ "title": "Smartboard Lock", "width": 420, "height": 820, "resizable": true }],
+    "windows": [{ "title": "Tahta Kilit Öğretmen", "width": 420, "height": 820, "resizable": true }],
     "security": {
       "csp": "default-src 'self'; connect-src 'self' https: http: ipc: http://ipc.localhost; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; media-src 'self' blob:"
     }

@@ -31,17 +31,35 @@
   pointer-events: none;
 }
 
+.keypad-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+  background: rgba(235, 238, 245, 0.28);
+  -webkit-backdrop-filter: blur(1.4vmin);
+  backdrop-filter: blur(1.4vmin);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+
+.keypad-backdrop-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
 .keypad {
   position: absolute;
   right: 3vmin;
   bottom: 3vmin;
+  z-index: 10;
   width: 40vmin;
   padding: 3vmin;
   border-radius: 4vmin;
   border: 0.2vmin solid rgba(255, 255, 255, 0.72);
-  background: rgba(255, 255, 255, 0.78);
-  -webkit-backdrop-filter: saturate(180%) blur(3vmin);
-  backdrop-filter: saturate(180%) blur(3vmin);
+  background: rgba(255, 255, 255, 0.68);
+  -webkit-backdrop-filter: saturate(180%) blur(3.5vmin);
+  backdrop-filter: saturate(180%) blur(3.5vmin);
   box-shadow: 0 0.6vmin 2vmin rgba(26, 54, 93, 0.08), 0 3vmin 8vmin rgba(26, 54, 93, 0.16);
   opacity: 0;
   transform: translateY(3vmin) scale(0.96);
@@ -50,10 +68,29 @@
   transition: opacity 0.2s, transform 0.2s;
 }
 
+.keypad-centered {
+  left: 50%;
+  top: 50%;
+  right: auto;
+  bottom: auto;
+  transform: translate(-50%, -50%) scale(0.96);
+  transform-origin: center;
+}
+
+.keypad-floating {
+  transform: translate(-50%, -50%) scale(0.96);
+  transform-origin: center;
+}
+
 .keypad-open {
   opacity: 1;
   transform: none;
   pointer-events: auto;
+}
+
+.keypad-centered.keypad-open,
+.keypad-floating.keypad-open {
+  transform: translate(-50%, -50%) scale(1);
 }
 
 .keypad-title {

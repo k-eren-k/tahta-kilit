@@ -22,6 +22,21 @@ use std::time::{Duration, Instant, SystemTime};
 const LOCAL_TICK_MS: u64 = 150;
 const SLICE_MS: u64 = 50;
 const SLEEP_GAP_SECS: u64 = 4;
+const TOUCH_HINT_DURATION_MS: i64 = 14 * 24 * 60 * 60 * 1000;
+
+fn load_or_record_installed_at(data_dir: &std::path::Path, now_ms: i64) -> i64 {
+    let path = data_dir.join("installed_at.txt");
+    if let Ok(text) = std::fs::read_to_string(&path) {
+        if let Ok(value) = text.trim().parse::<i64>() {
+            if value > 0 {
+                return value;
+            }
+        }
+    }
+    let _ = std::fs::create_dir_all(data_dir);
+    let _ = std::fs::write(path, now_ms.to_string());
+    now_ms
+}
 
 pub struct DaemonOptions {
     pub api_url: String,
@@ -69,10 +84,12 @@ pub struct View {
     pub online: bool,
     pub notice: Option<String>,
     pub unlocked_until: Option<i64>,
+    pub show_touch_hint: bool,
 }
 
 pub struct Daemon {
     core: Arc<Core>,
+    installed_at: i64,
     running: Arc<AtomicBool>,
     nudge: Arc<AtomicBool>,
     power_event: AtomicBool,
@@ -82,6 +99,7 @@ pub struct Daemon {
 impl Daemon {
     pub fn new(options: DaemonOptions) -> Self {
         let clock = Clock::new(options.data_dir.join("clock.json"), options.system_now);
+        let installed_at = load_or_record_installed_at(&options.data_dir, clock.now());
         let identity_store = IdentityStore::new(&options.data_dir);
         let revoked = identity_store.load_revoked();
         let core = Core {
@@ -97,6 +115,7 @@ impl Daemon {
         };
         Self {
             core: Arc::new(core),
+            installed_at,
             running: Arc::new(AtomicBool::new(false)),
             nudge: Arc::new(AtomicBool::new(false)),
             power_event: AtomicBool::new(false),
@@ -137,6 +156,7 @@ impl Daemon {
     }
 
     pub fn view(&self) -> View {
+        let now = self.core.clock.now();
         let rt = self.core.runtime();
         let screen = match rt.state {
             State::Unlocked => "unlocked",
@@ -150,6 +170,7 @@ impl Daemon {
             online: rt.online,
             notice: rt.notice.as_ref().map(|notice| notice.kind.to_string()),
             unlocked_until: (rt.state == State::Unlocked && rt.unlocked_until < crate::lock::NEVER_MS).then_some(rt.unlocked_until),
+            show_touch_hint: now < self.installed_at.saturating_add(TOUCH_HINT_DURATION_MS),
         }
     }
 

@@ -1,1 +1,1 @@
-export const ICON_URL = new URL('./icon.svg', import.meta.url).href;
+export const ICON_URL = new URL('./icon.png', import.meta.url).href;

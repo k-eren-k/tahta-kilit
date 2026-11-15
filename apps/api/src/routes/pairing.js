@@ -17,6 +17,7 @@ export async function boardConfig(ctx, board) {
     schoolHours: settings.schoolHours,
     autoLockAt: settings.autoLockAt,
     signingKeys: publicSigningKeys(ctx.school),
+    update: settings.boardUpdate || null,
   };
 }
 

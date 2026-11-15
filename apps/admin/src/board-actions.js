@@ -22,6 +22,8 @@ export function createBoardActions({ client, onSessionEnd }) {
     rename: (id, className) => attempt(() => client.patch(`${BOARDS_PATH}/${id}`, { className })),
     pair: (code, className) => client.post(`${BOARDS_PATH}/pair`, { code, className }),
     uninstall: (id, code) => client.post(`${BOARDS_PATH}/${id}/uninstall`, { code }),
+    update: (id, payload) => client.post(`${BOARDS_PATH}/${id}/update`, payload),
+    updateAll: (payload) => client.post(`${BOARDS_PATH}/update-all`, payload),
     remove: (board) => confirmed({ title: A.deleteBoardTitle, message: `${board.className}. ${A.deleteBoardText}`, confirmLabel: T.delete, danger: true }, () => client.remove(`${BOARDS_PATH}/${board.id}`), A.boardDeleted),
   };
 }

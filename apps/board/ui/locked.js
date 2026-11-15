@@ -4,14 +4,47 @@ import { tr } from './tr.js';
 
 const DRIFT_STEPS = [[0, 0], [1.6, -1.2], [-1.4, 1.5], [1.2, 1.8], [-1.8, -1.4]];
 
-function lockIcon() {
-  const svg = svgElement('svg', { viewBox: '0 0 48 56', class: 'lock-icon', 'aria-hidden': 'true' });
+function lockIcon(onOpen) {
+  const svg = svgElement('svg', { viewBox: '0 0 48 56', class: 'lock-icon', role: 'button', tabindex: '0', 'aria-label': tr.codeOpen });
   svg.append(
     svgElement('rect', { x: 6, y: 22, width: 36, height: 30, rx: 7, fill: 'currentColor' }),
     svgElement('path', { class: 'shackle', d: 'M14 22v-6a10 10 0 0 1 20 0v6', fill: 'none', stroke: 'currentColor', 'stroke-width': 5, 'stroke-linecap': 'round' }),
     svgElement('circle', { cx: 24, cy: 37, r: 4, fill: '#f5f5f7' }),
   );
+  svg.addEventListener('click', (event) => {
+    event.stopPropagation();
+    onOpen();
+  });
+  svg.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      onOpen();
+    }
+  });
   return svg;
+}
+
+function bindDoubleTap(root) {
+  if (root._doubleTapBound) return;
+  root._doubleTapBound = true;
+  let lastTap = { at: 0, x: 0, y: 0 };
+  const insideControl = (target) => Boolean(target && target.closest('.keypad, .keypad-toggle, .lock-icon'));
+  root.addEventListener('dblclick', (event) => {
+    if (!root.classList.contains('screen-locked') || insideControl(event.target)) return;
+    lastTap.at = 0;
+    root._onDoubleTapOpen?.(event.clientX, event.clientY);
+  });
+  root.addEventListener('pointerup', (event) => {
+    if (event.pointerType === 'mouse' || !root.classList.contains('screen-locked') || insideControl(event.target)) return;
+    const now = Date.now();
+    const dist = Math.hypot(event.clientX - lastTap.x, event.clientY - lastTap.y);
+    if (lastTap.at && now - lastTap.at <= 360 && dist <= 48) {
+      lastTap.at = 0;
+      root._onDoubleTapOpen?.(event.clientX, event.clientY);
+    } else {
+      lastTap = { at: now, x: event.clientX, y: event.clientY };
+    }
+  });
 }
 
 function noticeFor(kind) {
@@ -49,15 +82,22 @@ export function buildSchoolCorner() {
   return corner;
 }
 
+function buildTouchHint(show) {
+  return show ? element('div', 'footer-hint', tr.touchHint) : null;
+}
+
 export function renderLocked(root, view, { onCode }) {
   root.className = 'screen screen-locked';
   const clock = element('div', 'clock-big');
   const date = element('div', 'date');
   const stage = element('div', 'stage');
   const className = element('div', 'class-name', view.className || tr.unnamedClass);
-  stage.append(lockIcon(), clock, date, className);
   const daily = createKeypad({ name: 'daily', length: 4, title: tr.codeTitle, label: tr.codeOpen, onSubmit: onCode });
-  root.replaceChildren(buildSchoolCorner(), buildStatus(view), buildNotice(view.notice), stage, ...daily.nodes);
+  bindDoubleTap(root);
+  root._onDoubleTapOpen = (x, y) => daily.openAt(x, y);
+  stage.append(lockIcon(() => daily.openAt()), clock, date, className);
+  const hint = buildTouchHint(view.showTouchHint);
+  root.replaceChildren(...[buildSchoolCorner(), buildStatus(view), buildNotice(view.notice), stage, hint, ...daily.nodes].filter(Boolean));
 
   function tick() {
     const now = new Date();

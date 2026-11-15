@@ -3214,11 +3214,13 @@ dependencies = [
 name = "tahta-kilit-board"
 version = "0.3.0"
 dependencies = [
+ "raw-window-handle",
  "serde_json",
  "tahta-board-core",
  "tauri",
  "tauri-build",
  "windows-sys 0.59.0",
+ "x11-dl",
 ]
 
 [[package]]

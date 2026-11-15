@@ -48929,7 +48929,8 @@ function pairingCode() {
 // src/settings-store.js
 var FIXED = {
   schoolHours: { start: "07:00", end: "17:00", days: [0, 1, 2, 3, 4, 5, 6] },
-  autoLockAt: "17:00"
+  autoLockAt: "17:00",
+  boardUpdate: null
 };
 var defaultSettings = () => ({ ...FIXED, schoolHours: { ...FIXED.schoolHours, days: [...FIXED.schoolHours.days] } });
 async function loadSettings(db, schoolId) {
@@ -48937,13 +48938,21 @@ async function loadSettings(db, schoolId) {
   const stored = db?.settings ? await db.settings.findOne(schoolId ? { schoolId } : {}) : null;
   if (!stored) return fallback;
   const hours = stored.schoolHours && typeof stored.schoolHours === "object" ? stored.schoolHours : {};
+  const boardUpdate = stored.boardUpdate && typeof stored.boardUpdate === "object" && typeof stored.boardUpdate.version === "string" ? {
+    version: stored.boardUpdate.version,
+    windowsUrl: typeof stored.boardUpdate.windowsUrl === "string" ? stored.boardUpdate.windowsUrl : null,
+    linuxUrl: typeof stored.boardUpdate.linuxUrl === "string" ? stored.boardUpdate.linuxUrl : null,
+    sha256Windows: typeof stored.boardUpdate.sha256Windows === "string" ? stored.boardUpdate.sha256Windows : null,
+    sha256Linux: typeof stored.boardUpdate.sha256Linux === "string" ? stored.boardUpdate.sha256Linux : null
+  } : null;
   return {
     schoolHours: {
       start: typeof hours.start === "string" ? hours.start : fallback.schoolHours.start,
       end: typeof hours.end === "string" ? hours.end : fallback.schoolHours.end,
       days: Array.isArray(hours.days) ? [...hours.days] : fallback.schoolHours.days
     },
-    autoLockAt: stored.autoLockAt === null || typeof stored.autoLockAt === "string" ? stored.autoLockAt : fallback.autoLockAt
+    autoLockAt: stored.autoLockAt === null || typeof stored.autoLockAt === "string" ? stored.autoLockAt : fallback.autoLockAt,
+    boardUpdate
   };
 }
 
@@ -49174,7 +49183,8 @@ async function boardConfig(ctx, board) {
     className: board.className,
     schoolHours: settings.schoolHours,
     autoLockAt: settings.autoLockAt,
-    signingKeys: publicSigningKeys(ctx.school)
+    signingKeys: publicSigningKeys(ctx.school),
+    update: settings.boardUpdate || null
   };
 }
 async function freshCode(db, nowMs) {
@@ -49282,7 +49292,7 @@ function signCommand({ school }, { board, type, subject, nowMs }) {
   const key = activeSigningKey(school);
   return encodeToken(buildPayload({ type, board, subject, key, nowMs }), key.privateKey);
 }
-async function queueCommand(ctx, { board, type, subject, createdBy }) {
+async function queueCommand(ctx, { board, type, subject, createdBy, meta = null }) {
   const { db, now } = ctx;
   const nowMs = now();
   const token = signCommand(ctx, { board, type, subject, nowMs });
@@ -49292,6 +49302,7 @@ async function queueCommand(ctx, { board, type, subject, createdBy }) {
     boardId: board.id,
     type,
     token,
+    meta,
     createdBy,
     createdAt: nowMs,
     deliveredAt: null,
@@ -49907,15 +49918,109 @@ async function lockAll(ctx) {
   ])));
   return { count: boards.length };
 }
+function cleanOptionalUrl(value) {
+  if (value === void 0 || value === null || value === "") return null;
+  const str = text(String(value), { max: 500 });
+  if (!/^https?:\/\//i.test(str)) throw new ApiError(400, "validation");
+  return str;
+}
+function cleanOptionalSha(value) {
+  if (value === void 0 || value === null || value === "") return null;
+  const str = text(String(value), { min: 64, max: 64 }).toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(str)) throw new ApiError(400, "validation");
+  return str;
+}
+function parseUpdateManifest(body, fallback) {
+  const src = body && typeof body === "object" ? body : {};
+  const version = typeof src.version === "string" && src.version.trim() ? text(src.version, { max: 32 }) : fallback?.version;
+  if (!version) throw new ApiError(400, "validation");
+  const windowsUrl = src.windowsUrl !== void 0 ? cleanOptionalUrl(src.windowsUrl) : fallback?.windowsUrl || null;
+  const linuxUrl = src.linuxUrl !== void 0 ? cleanOptionalUrl(src.linuxUrl) : fallback?.linuxUrl || null;
+  if (!windowsUrl && !linuxUrl) throw new ApiError(400, "validation");
+  return {
+    version,
+    windowsUrl,
+    linuxUrl,
+    sha256Windows: src.sha256Windows !== void 0 ? cleanOptionalSha(src.sha256Windows) : fallback?.sha256Windows || null,
+    sha256Linux: src.sha256Linux !== void 0 ? cleanOptionalSha(src.sha256Linux) : fallback?.sha256Linux || null
+  };
+}
+async function saveBoardUpdate(ctx, boardUpdate) {
+  const schoolId = ctx.school?.id || ctx.user?.schoolId || "default";
+  const existing = await ctx.db.settings.findOne({ schoolId });
+  if (existing) {
+    await ctx.db.settings.update({ schoolId }, { $set: { boardUpdate } });
+  } else {
+    const current = await loadSettings(ctx.db, schoolId);
+    await ctx.db.settings.insert({ schoolId, ...current, boardUpdate });
+  }
+}
+function defaultGithubRepo() {
+  const explicit = process.env.TAHTA_GITHUB_REPO || process.env.GITHUB_REPO || "";
+  if (explicit.trim()) return explicit.trim();
+  const owner = process.env.VERCEL_GIT_REPO_OWNER || "";
+  const slug = process.env.VERCEL_GIT_REPO_SLUG || "";
+  return owner && slug ? `${owner}/${slug}` : "";
+}
+async function fetchGithubRelease(versionHint) {
+  const repo = defaultGithubRepo();
+  if (!repo) return null;
+  const tag = versionHint ? `tags/v${String(versionHint).replace(/^v/, "")}` : "latest";
+  const response = await fetch(`https://api.github.com/repos/${repo}/releases/${tag}`, {
+    headers: { accept: "application/vnd.github+json", "user-agent": "SmartboardLock-API" }
+  }).catch(() => null);
+  if (!response || !response.ok) return null;
+  const release = await response.json().catch(() => null);
+  if (!release || typeof release.tag_name !== "string") return null;
+  const assets = Array.isArray(release.assets) ? release.assets : [];
+  const assetUrl = (suffix) => assets.find((item) => typeof item.name === "string" && item.name.toLowerCase().endsWith(suffix))?.browser_download_url || null;
+  return {
+    version: release.tag_name.trim().replace(/^v/, ""),
+    windowsUrl: assetUrl(".exe"),
+    linuxUrl: assetUrl(".deb"),
+    sha256Windows: null,
+    sha256Linux: null
+  };
+}
+async function resolveUpdateManifest(body, fallback) {
+  const src = body && typeof body === "object" ? body : {};
+  if (src.windowsUrl || src.linuxUrl) return parseUpdateManifest(src, fallback);
+  const fromGithub = await fetchGithubRelease(src.version);
+  if (fromGithub && (fromGithub.windowsUrl || fromGithub.linuxUrl)) return fromGithub;
+  return parseUpdateManifest(src, fallback);
+}
+async function updateBoard(ctx) {
+  const board = await findBoard2(ctx);
+  if (describeBoard(board, ctx.now()).status === "offline") throw new ApiError(409, "board_offline");
+  const settings = await loadSettings(ctx.db, ctx.school?.id);
+  const manifest = await resolveUpdateManifest(ctx.body, settings.boardUpdate);
+  await queueCommand(ctx, { board, type: "update", subject: ctx.user.id, createdBy: `admin:${ctx.user.id}`, meta: manifest });
+  await audit2(ctx, "update_requested", board, { version: manifest.version });
+  return { ok: true, update: manifest };
+}
+async function updateAll(ctx) {
+  const settings = await loadSettings(ctx.db, ctx.school?.id);
+  const manifest = await resolveUpdateManifest(ctx.body, settings.boardUpdate);
+  await saveBoardUpdate(ctx, manifest);
+  const nowMs = ctx.now();
+  const boards = (await ctx.db.boards.find({})).filter((board) => describeBoard(board, nowMs).status !== "offline");
+  await Promise.all(boards.map((board) => Promise.all([
+    queueCommand(ctx, { board, type: "update", subject: ctx.user.id, createdBy: `admin:${ctx.user.id}`, meta: manifest }),
+    audit2(ctx, "update_requested", board, { bulk: true, version: manifest.version })
+  ])));
+  return { count: boards.length, update: manifest };
+}
 function register8(router) {
   const admin = { auth: "admin" };
   router.add("GET", "/v1/admin/boards", list3, admin);
   router.add("POST", "/v1/admin/boards/pair", pair, admin);
   router.add("POST", "/v1/admin/boards/lock-all", lockAll, admin);
+  router.add("POST", "/v1/admin/boards/update-all", updateAll, admin);
   router.add("PATCH", "/v1/admin/boards/:id", rename, admin);
   router.add("DELETE", "/v1/admin/boards/:id", remove2, admin);
   router.add("POST", "/v1/admin/boards/:id/unlock", unlock, admin);
   router.add("POST", "/v1/admin/boards/:id/lock", lock, admin);
+  router.add("POST", "/v1/admin/boards/:id/update", updateBoard, admin);
 }
 
 // src/routes/admin-usb-keys.js

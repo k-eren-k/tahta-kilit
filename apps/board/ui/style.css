@@ -120,7 +120,13 @@ body {
   width: 7vmin;
   height: 8.2vmin;
   color: #6e6e73;
+  cursor: pointer;
+  pointer-events: auto;
   animation: lock-breathe 5s ease-in-out infinite;
+}
+
+.lock-icon:active {
+  transform: scale(0.94);
 }
 
 @keyframes lock-breathe {
@@ -277,9 +283,24 @@ body {
 
 .screen-opening .status,
 .screen-opening .notice,
-.screen-opening .school-corner {
+.screen-opening .school-corner,
+.screen-opening .footer-hint {
   opacity: 0;
   transition: opacity 0.25s;
+}
+
+.footer-hint {
+  position: absolute;
+  bottom: 2.6vmin;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  font-size: 1.45vmin;
+  font-weight: 500;
+  color: #6e6e73;
+  text-align: center;
+  max-width: calc(100vw - 26vmin);
+  pointer-events: none;
 }
 
 .screen-opening::after {

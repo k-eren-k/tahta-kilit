@@ -1,7 +1,8 @@
 import { createBoardScreen } from '@tahta/web-kit/board-screen.js';
 import { h } from '@tahta/web-kit/dom.js';
-import { actionSheet } from '@tahta/web-kit/sheets.js';
-import { toast } from '@tahta/web-kit/toast.js';
+import { icon } from '@tahta/web-kit/icons.js';
+import { actionSheet, confirmSheet } from '@tahta/web-kit/sheets.js';
+import { showError, toast } from '@tahta/web-kit/toast.js';
 import { A } from '@tahta/web-kit/tr-admin.js';
 import { T } from '@tahta/web-kit/tr.js';
 import { emptyState } from '@tahta/web-kit/widgets.js';
@@ -14,7 +15,26 @@ export function renderBoards(screen, { client, context, onSessionEnd }) {
   const actions = createBoardActions({ client, onSessionEnd });
   let controller = null;
 
-  const heading = h('h3', { class: 'section-label' }, A.tabBoards);
+  const heading = h('div', { class: 'row-between' },
+    h('h3', { class: 'section-label' }, A.tabBoards),
+    h('button', {
+      type: 'button',
+      class: 'btn btn-tonal',
+      onClick: async () => {
+        if (!(await confirmSheet({ title: A.updateAll, message: A.updateConfirmText, confirmLabel: A.updateBoard }))) return;
+        try {
+          const done = await actions.updateAll({});
+          if (done) {
+            toast(A.updateAllDone);
+            controller.refresh();
+          }
+        } catch (error) {
+          if (error.status === 401) onSessionEnd();
+          else showError(error);
+        }
+      },
+    }, icon('download'), A.updateAll),
+  );
 
   function openPair() {
     openPairSheet({
@@ -42,10 +62,24 @@ export function renderBoards(screen, { client, context, onSessionEnd }) {
       }
       return done;
     };
+    const updateOne = async () => {
+      if (!(await confirmSheet({ title: A.updateBoard, message: `${view.className}. ${A.updateConfirmText}`, confirmLabel: A.updateBoard }))) return;
+      try {
+        const done = await actions.update(view.id, {});
+        if (done) {
+          toast(A.updateSent);
+          controller.refresh();
+        }
+      } catch (error) {
+        if (error.status === 401) onSessionEnd();
+        else showError(error);
+      }
+    };
     actionSheet({
       title: view.className,
       actions: [
         { label: A.rename, icon: 'edit', run: () => openRenameSheet({ board: view, onRename: rename }) },
+        { label: A.updateBoard, icon: 'download', run: updateOne },
         { label: A.uninstallBoard, icon: 'power', run: () => openUninstallSheet({ board: view, onUninstall: uninstall, onSessionEnd }) },
         { label: T.delete, icon: 'trash', danger: true, run: async () => { if (await actions.remove(view)) controller.refresh(); } },
       ],

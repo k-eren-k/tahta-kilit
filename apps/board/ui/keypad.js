@@ -33,6 +33,7 @@ export function createKeypad({ name, length, title: heading, label, danger = fal
   toggle.type = 'button';
   toggle.setAttribute('aria-label', label);
   toggle.append(lockGlyph(danger));
+  const backdrop = element('div', 'keypad-backdrop');
   const panel = element('div', `keypad${tone}`);
   const title = element('div', 'keypad-title', heading);
   const dots = element('div', `keypad-dots keypad-dots-${length}`);
@@ -46,9 +47,19 @@ export function createKeypad({ name, length, title: heading, label, danger = fal
     state.timer = state.open ? setTimeout(() => setOpen(false), IDLE_MS) : null;
   }
 
+  function clearPosition() {
+    panel.classList.remove('keypad-centered', 'keypad-floating');
+    panel.style.left = '';
+    panel.style.top = '';
+    panel.style.right = '';
+    panel.style.bottom = '';
+  }
+
   function paint() {
     panel.classList.toggle('keypad-open', state.open);
+    backdrop.classList.toggle('keypad-backdrop-open', state.open);
     toggle.classList.toggle('keypad-hidden', state.open);
+    if (!state.open) clearPosition();
     dots.replaceChildren(...Array.from({ length }, (_, index) => element('span', index < state.digits.length ? 'dot-fill' : 'dot-empty')));
   }
 
@@ -57,6 +68,25 @@ export function createKeypad({ name, length, title: heading, label, danger = fal
     state.digits = '';
     idle();
     paint();
+  }
+
+  function openAt(x, y) {
+    clearPosition();
+    if (typeof x === 'number' && typeof y === 'number') {
+      const halfW = (panel.offsetWidth || 320) / 2;
+      const halfH = (panel.offsetHeight || 400) / 2;
+      const pad = 16;
+      const clampedX = Math.max(halfW + pad, Math.min(window.innerWidth - halfW - pad, x));
+      const clampedY = Math.max(halfH + pad, Math.min(window.innerHeight - halfH - pad, y));
+      panel.style.left = `${Math.round(clampedX)}px`;
+      panel.style.top = `${Math.round(clampedY)}px`;
+      panel.style.right = 'auto';
+      panel.style.bottom = 'auto';
+      panel.classList.add('keypad-floating');
+    } else {
+      panel.classList.add('keypad-centered');
+    }
+    setOpen(true);
   }
 
   function press(key) {
@@ -81,7 +111,9 @@ export function createKeypad({ name, length, title: heading, label, danger = fal
   }
   state.press = press;
   state.setOpen = setOpen;
-  toggle.addEventListener('click', () => setOpen(true));
+  state.openAt = openAt;
+  toggle.addEventListener('click', () => openAt());
+  backdrop.addEventListener('click', () => setOpen(false));
   close.addEventListener('click', () => setOpen(false));
   if (!state.boundKey) {
     state.boundKey = true;
@@ -93,5 +125,5 @@ export function createKeypad({ name, length, title: heading, label, danger = fal
     });
   }
   paint();
-  return { nodes: [panel, toggle] };
+  return { nodes: [backdrop, panel, toggle], openAt };
 }

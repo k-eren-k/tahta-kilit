@@ -3,13 +3,15 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use tauri::{AppHandle, Manager, Window, WindowEvent};
 
+#[cfg(target_os = "linux")]
+use crate::linuxlock;
 #[cfg(windows)]
 use crate::winlock;
 
 static HIDE_PENDING: AtomicBool = AtomicBool::new(false);
 static ENFORCING: AtomicBool = AtomicBool::new(true);
 const UNLOCK_ANIMATION: Duration = Duration::from_millis(80);
-const ENFORCE_EVERY: Duration = Duration::from_millis(300);
+const ENFORCE_EVERY: Duration = Duration::from_millis(100);
 
 fn cover_monitor(window: &tauri::WebviewWindow) {
     if let Ok(Some(monitor)) = window.current_monitor().or_else(|_| window.primary_monitor()) {
@@ -17,6 +19,38 @@ fn cover_monitor(window: &tauri::WebviewWindow) {
         let _ = window.set_size(*monitor.size());
     }
 }
+
+#[cfg(windows)]
+fn enforce_os_lock(window: &tauri::WebviewWindow) {
+    let hwnd = window.hwnd().ok().map(|handle| handle.0 as _).unwrap_or(std::ptr::null_mut());
+    winlock::enforce_policies(hwnd);
+}
+
+#[cfg(target_os = "linux")]
+fn enforce_os_lock(window: &tauri::WebviewWindow) {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    if let Ok(handle) = window.window_handle() {
+        if let RawWindowHandle::Xlib(xlib) = handle.as_raw() {
+            linuxlock::grab_keyboard(xlib.window);
+        }
+    }
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
+fn enforce_os_lock(_window: &tauri::WebviewWindow) {}
+
+#[cfg(windows)]
+fn release_os_lock() {
+    winlock::release_policies();
+}
+
+#[cfg(target_os = "linux")]
+fn release_os_lock() {
+    linuxlock::ungrab_keyboard();
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
+fn release_os_lock() {}
 
 fn show_locked(window: &tauri::WebviewWindow) {
     let _ = window.set_ignore_cursor_events(false);
@@ -26,6 +60,7 @@ fn show_locked(window: &tauri::WebviewWindow) {
     let _ = window.set_fullscreen(true);
     let _ = window.set_always_on_top(true);
     let _ = window.set_focus();
+    enforce_os_lock(window);
 }
 
 fn enforce_loop(window: tauri::WebviewWindow) {
@@ -38,7 +73,8 @@ fn enforce_loop(window: tauri::WebviewWindow) {
             let visible = window.is_visible().unwrap_or(false);
             let fullscreen = window.is_fullscreen().unwrap_or(false);
             let minimized = window.is_minimized().unwrap_or(false);
-            if !visible || !fullscreen || minimized {
+            let focused = window.is_focused().unwrap_or(false);
+            if !visible || !fullscreen || minimized || !focused {
                 let _ = window.unminimize();
                 show_locked(&window);
             }
@@ -53,20 +89,16 @@ pub fn prepare(app: &AppHandle) {
         let _ = window.set_closable(false);
         let _ = window.set_minimizable(false);
         let _ = window.set_resizable(false);
-        show_locked(&window);
         #[cfg(windows)]
-        {
-            winlock::remove_legacy_autostart();
-            winlock::release_policies();
-        }
+        winlock::remove_legacy_autostart();
+        show_locked(&window);
         enforce_loop(window);
     }
 }
 
 fn on_unlocked(window: tauri::WebviewWindow) {
     ENFORCING.store(false, Ordering::SeqCst);
-    #[cfg(windows)]
-    winlock::release_policies();
+    release_os_lock();
     let _ = window.set_ignore_cursor_events(true);
     let _ = window.set_always_on_top(false);
     if !HIDE_PENDING.swap(true, Ordering::SeqCst) {
@@ -104,10 +136,20 @@ pub fn apply(app: &AppHandle, view: &Value) {
     }
 }
 
-pub fn on_event(_window: &Window, event: &WindowEvent) {
+pub fn on_event(window: &Window, event: &WindowEvent) {
     match event {
         WindowEvent::CloseRequested { api, .. } => api.prevent_close(),
-        WindowEvent::Destroyed => crate::source::lock_board(),
+        WindowEvent::Focused(false) | WindowEvent::Moved(_) | WindowEvent::Resized(_) => {
+            if ENFORCING.load(Ordering::SeqCst) {
+                if let Some(webview) = window.app_handle().get_webview_window(window.label()) {
+                    show_locked(&webview);
+                }
+            }
+        }
+        WindowEvent::Destroyed => {
+            release_os_lock();
+            crate::source::lock_board();
+        }
         _ => {}
     }
 }
