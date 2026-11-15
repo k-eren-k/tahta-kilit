@@ -189,3 +189,33 @@ fn removal_code_typed_on_the_board_runs_the_hook() {
     assert!(world.rig.daemon.submit_code(&code));
     assert!(world.rig.uninstalled.load(Ordering::SeqCst));
 }
+
+#[test]
+fn reboot_or_power_event_locks_unlocked_board_and_syncs_server() {
+    let world = pair_board();
+    teacher_command(&world, "unlock", json!({}));
+    world.rig.daemon.network_step();
+    assert_eq!(world.rig.daemon.state(), State::Unlocked);
+
+    world.rig.daemon.notify_power_event();
+    world.rig.daemon.local_step();
+    assert_eq!(world.rig.daemon.state(), State::Locked);
+    world.rig.daemon.network_step();
+    let after_power = world.admin.get("/v1/admin/boards").1;
+    assert_eq!(after_power["boards"][0]["status"], "locked");
+
+    teacher_command(&world, "unlock", json!({}));
+    assert_eq!(world.rig.daemon.state(), State::Unlocked);
+    world.rig.daemon.boot_step();
+    assert_eq!(world.rig.daemon.state(), State::Locked);
+    world.rig.daemon.network_step();
+    let after_boot = world.admin.get("/v1/admin/boards").1;
+    assert_eq!(after_boot["boards"][0]["status"], "locked");
+
+    teacher_command(&world, "unlock", json!({}));
+    assert_eq!(world.rig.daemon.state(), State::Unlocked);
+    world.rig.daemon.lock();
+    assert_eq!(world.rig.daemon.state(), State::Locked);
+    let after_lock = world.admin.get("/v1/admin/boards").1;
+    assert_eq!(after_lock["boards"][0]["status"], "locked");
+}

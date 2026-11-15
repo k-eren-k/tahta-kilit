@@ -15,6 +15,12 @@ pub fn submit_code(code: &str) {
     }
 }
 
+pub fn lock_board() {
+    if let Some(daemon) = DAEMON.get() {
+        daemon.lock();
+    }
+}
+
 fn api_url() -> String {
     match std::env::var("API_URL") {
         Ok(value) if !value.trim().is_empty() => value,

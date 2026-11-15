@@ -178,6 +178,22 @@ describe('özet ve kalan süre', () => {
     const listed = (await admin.get('/v1/admin/boards')).json.boards.find((entry) => entry.id === board.id);
     assert.equal(listed.unlockedUntil, null);
   });
+
+  it('açık tahta yeniden başlatıldığında otomatik kilitlenir ve sunucuya bildirilir', async () => {
+    const daemon = createTestDaemon({ url: server.url, clock, directory: temporaryDirectory() });
+    const board = await pairDaemon({ daemon, admin, className: '11-A' });
+    await daemon.networkStep();
+    await teacher.post(`/v1/teacher/boards/${board.id}/unlock`, {});
+    await daemon.networkStep();
+    await daemon.networkStep();
+    assert.equal(daemon.view().screen, 'unlocked');
+    daemon.bootStep();
+    assert.equal(daemon.view().screen, 'locked');
+    await daemon.networkStep();
+    const listed = (await admin.get('/v1/admin/boards')).json.boards.find((entry) => entry.id === board.id);
+    assert.equal(listed.status, 'locked');
+    assert.equal(listed.unlockedUntil, null);
+  });
 });
 
 describe('API genel davranışı', () => {

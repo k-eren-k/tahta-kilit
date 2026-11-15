@@ -21,7 +21,7 @@ export function waitForWake(boardId, ms) {
   });
 }
 
-function wake(boardId) {
+export function wake(boardId) {
   for (const finish of [...(sleepers.get(boardId) || [])]) finish();
 }
 

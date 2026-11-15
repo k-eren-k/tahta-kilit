@@ -6,7 +6,7 @@ const HELD_MS: u64 = 150;
 const PAIRING_MS: u64 = 2000;
 const LOCKED_SCHOOL_MS: u64 = 2500;
 const LOCKED_IDLE_MS: u64 = 3500;
-const UNLOCKED_MS: u64 = 3000;
+const UNLOCKED_MS: u64 = 1000;
 const BACKOFF_BASE_MS: u64 = 1000;
 const BACKOFF_MAX_MS: u64 = 12_000;
 

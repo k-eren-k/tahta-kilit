@@ -32,3 +32,14 @@ pub fn submit_code(code: &str) {
 
 #[cfg(all(not(unix), not(feature = "embedded")))]
 pub fn submit_code(_code: &str) {}
+
+#[cfg(feature = "embedded")]
+pub fn lock_board() {
+    embedded::lock_board();
+}
+
+#[cfg(all(unix, not(feature = "embedded")))]
+pub fn lock_board() {}
+
+#[cfg(all(not(unix), not(feature = "embedded")))]
+pub fn lock_board() {}

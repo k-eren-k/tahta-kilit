@@ -6,6 +6,7 @@ use crate::machine::{transition, Event, State};
 use crate::usb_drives::UsbProvider;
 use std::collections::HashSet;
 use std::sync::{Mutex, MutexGuard};
+use std::time::{Instant, SystemTime};
 
 pub type UninstallHook = Box<dyn Fn() + Send + Sync>;
 pub type KeyReader = Box<dyn Fn(&str) -> Option<String> + Send + Sync>;
@@ -39,6 +40,8 @@ pub struct Runtime {
     pub revoked: HashSet<String>,
     pub seen_jtis: HashSet<String>,
     pub usb: UsbState,
+    pub last_tick_mono: Option<Instant>,
+    pub last_tick_wall: Option<SystemTime>,
 }
 
 impl Runtime {
@@ -78,5 +81,7 @@ pub fn fresh_runtime(revoked: HashSet<String>) -> Runtime {
         revoked,
         seen_jtis: HashSet::new(),
         usb: UsbState::default(),
+        last_tick_mono: None,
+        last_tick_wall: None,
     }
 }

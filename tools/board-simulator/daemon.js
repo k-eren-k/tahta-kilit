@@ -12,6 +12,9 @@ import { nextDelayMs } from './pacing.js';
 const LOCAL_TICK_MS = 1000;
 
 function bootStep(rt) {
+  rt.state = 'boot';
+  rt.unlockedAt = 0;
+  rt.unlockedUntil = 0;
   rt.identity = rt.identityStore.load();
   rt.dispatch(rt.identity && rt.identity.boardId ? 'identity_present' : 'identity_missing');
 }
@@ -98,6 +101,8 @@ export function createDaemon({
     networkStep: safeNetworkStep,
     submitCode: (code) => submitCode(rt, code),
     localStep,
+    bootStep: () => bootStep(rt),
+    lock: () => lockNow(rt),
     start() {
       running = true;
       bootStep(rt);

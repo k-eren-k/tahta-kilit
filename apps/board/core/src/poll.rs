@@ -55,14 +55,13 @@ fn forget_identity(core: &Core) {
     rt.dispatch(Event::IdentityRemoved);
 }
 
-pub fn poll_step(core: &Core) -> Result<(), String> {
+fn poll_with_wait(core: &Core, wait_ms: u64) -> Result<(), String> {
     let (identity, state, until) = {
         let rt = core.runtime();
         (rt.identity.clone(), rt.state, rt.unlocked_until)
     };
     let identity = identity.ok_or("kimlik yok")?;
     let label = if state == State::Unlocked { "unlocked" } else { "locked" };
-    let wait_ms = if long_poll_allowed(state, identity.config.as_ref(), core.clock.now()) { core.api.wait_ms() } else { 0 };
     match core.api.poll(&identity, label, until, wait_ms) {
         Ok(response) => {
             absorb(core, &response);
@@ -78,4 +77,18 @@ pub fn poll_step(core: &Core) -> Result<(), String> {
         }
         Err(error) => Err(format!("{error:?}")),
     }
+}
+
+pub fn sync_state_now(core: &Core) {
+    let _ = poll_with_wait(core, 0);
+}
+
+pub fn poll_step(core: &Core) -> Result<(), String> {
+    let (identity, state) = {
+        let rt = core.runtime();
+        (rt.identity.clone(), rt.state)
+    };
+    let identity = identity.ok_or("kimlik yok")?;
+    let wait_ms = if long_poll_allowed(state, identity.config.as_ref(), core.clock.now()) { core.api.wait_ms() } else { 0 };
+    poll_with_wait(core, wait_ms)
 }

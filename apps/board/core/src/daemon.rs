@@ -7,20 +7,21 @@ use crate::lock::lock_now;
 use crate::machine::{Event, State};
 use crate::pacing::next_delay_ms;
 use crate::pairing::pairing_step;
-use crate::poll::poll_step;
+use crate::poll::{poll_step, sync_state_now};
 use crate::runtime::{fresh_runtime, Core, KeyReader, UninstallHook};
 use crate::schedule::should_auto_lock;
 use crate::usb::{default_read_key_file, usb_step};
-use crate::usb_drives::{default_provider, UsbProvider};
+use crate::usb_drives::{default_provider, start_event_watcher, take_power_event, UsbProvider};
 use serde::Serialize;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
-use std::time::Duration;
+use std::time::{Duration, Instant, SystemTime};
 
 const LOCAL_TICK_MS: u64 = 150;
 const SLICE_MS: u64 = 50;
+const SLEEP_GAP_SECS: u64 = 4;
 
 pub struct DaemonOptions {
     pub api_url: String,
@@ -74,6 +75,7 @@ pub struct Daemon {
     core: Arc<Core>,
     running: Arc<AtomicBool>,
     nudge: Arc<AtomicBool>,
+    power_event: AtomicBool,
     handles: Mutex<Vec<JoinHandle<()>>>,
 }
 
@@ -97,8 +99,13 @@ impl Daemon {
             core: Arc::new(core),
             running: Arc::new(AtomicBool::new(false)),
             nudge: Arc::new(AtomicBool::new(false)),
+            power_event: AtomicBool::new(false),
             handles: Mutex::new(Vec::new()),
         }
+    }
+
+    pub fn notify_power_event(&self) {
+        self.power_event.store(true, Ordering::SeqCst);
     }
 
     pub fn submit_code(&self, code: &str) -> bool {
@@ -107,6 +114,22 @@ impl Daemon {
             self.nudge.store(true, Ordering::SeqCst);
         }
         accepted
+    }
+
+    pub fn lock(&self) {
+        let changed = {
+            let mut rt = self.core.runtime();
+            if rt.state == State::Unlocked {
+                lock_now(&mut rt);
+                true
+            } else {
+                false
+            }
+        };
+        if changed {
+            self.nudge.store(true, Ordering::SeqCst);
+            sync_state_now(&self.core);
+        }
     }
 
     pub fn state(&self) -> State {
@@ -132,6 +155,11 @@ impl Daemon {
 
     pub fn boot_step(&self) {
         let mut rt = self.core.runtime();
+        rt.state = State::Boot;
+        rt.unlocked_at = 0;
+        rt.unlocked_until = 0;
+        rt.last_tick_mono = None;
+        rt.last_tick_wall = None;
         rt.identity = self.core.identity_store.load();
         let paired = rt.identity.as_ref().is_some_and(|identity| identity.is_paired());
         rt.dispatch(if paired { Event::IdentityPresent } else { Event::IdentityMissing });
@@ -168,17 +196,29 @@ impl Daemon {
         core.clock.touch();
         let now = core.clock.now();
         let trusted = core.clock.trusted();
+        let power_event = take_power_event() || self.power_event.swap(false, Ordering::SeqCst);
+        let running = self.running.load(Ordering::SeqCst);
+        let mono_now = Instant::now();
+        let wall_now = SystemTime::now();
         let mut rt = core.runtime();
         if rt.notice.as_ref().is_some_and(|notice| now >= notice.until) {
             rt.notice = None;
         }
         if rt.state != State::Unlocked {
+            rt.last_tick_mono = None;
+            rt.last_tick_wall = None;
             return;
         }
+        let gap = Duration::from_secs(SLEEP_GAP_SECS);
+        let mono_slept = running && rt.last_tick_mono.is_some_and(|prev| mono_now.saturating_duration_since(prev) >= gap);
+        let wall_slept = running && rt.last_tick_wall.is_some_and(|prev| wall_now.duration_since(prev).is_ok_and(|elapsed| elapsed >= gap));
         let config = rt.identity.as_ref().and_then(|identity| identity.config.clone());
-        if now >= rt.unlocked_until || !trusted || should_auto_lock(config.as_ref(), rt.unlocked_at, now) {
+        if power_event || mono_slept || wall_slept || now >= rt.unlocked_until || !trusted || should_auto_lock(config.as_ref(), rt.unlocked_at, now) {
             lock_now(&mut rt);
+            return;
         }
+        rt.last_tick_mono = Some(mono_now);
+        rt.last_tick_wall = Some(wall_now);
     }
 
     fn delay(&self) -> u64 {
@@ -202,6 +242,7 @@ fn sleep_while_running(running: &AtomicBool, nudge: Option<&AtomicBool>, total_m
 impl Daemon {
     pub fn start(self: &Arc<Self>) {
         self.running.store(true, Ordering::SeqCst);
+        start_event_watcher();
         self.boot_step();
         let local = Arc::clone(self);
         let network = Arc::clone(self);

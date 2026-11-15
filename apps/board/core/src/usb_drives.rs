@@ -1,6 +1,22 @@
 use serde_json::Value;
 use std::path::Path;
 use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+static POWER_EVENT_PENDING: AtomicBool = AtomicBool::new(false);
+
+pub fn trigger_power_event() {
+    POWER_EVENT_PENDING.store(true, Ordering::SeqCst);
+}
+
+pub fn take_power_event() -> bool {
+    POWER_EVENT_PENDING.swap(false, Ordering::SeqCst)
+}
+
+pub fn start_event_watcher() {
+    #[cfg(target_os = "windows")]
+    windows_device_events::ensure_watcher();
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UsbDrive {
@@ -255,11 +271,18 @@ mod windows_device_events {
         CreateWindowExW, DefWindowProcW, DispatchMessageW, GetMessageW, RegisterClassW,
         RegisterDeviceNotificationW, TranslateMessage, DBT_DEVICEARRIVAL, DBT_DEVICEREMOVECOMPLETE,
         DBT_DEVTYP_DEVICEINTERFACE, DEVICE_NOTIFY_WINDOW_HANDLE, DEV_BROADCAST_DEVICEINTERFACE_W,
-        HWND_MESSAGE, MSG, WM_DEVICECHANGE, WNDCLASSW,
+        MSG, WM_DEVICECHANGE, WNDCLASSW,
     };
 
     const VOLUME_INTERFACE: GUID = GUID::from_u128(0x53f5630d_b6bf_11d0_94f2_00a0c91efb8b);
     const RESCAN_DELAY: Duration = Duration::from_millis(80);
+    const WM_QUERYENDSESSION: u32 = 0x0011;
+    const WM_ENDSESSION: u32 = 0x0016;
+    const WM_POWERBROADCAST: u32 = 0x0218;
+    const PBT_APMSUSPEND: usize = 0x0004;
+    const PBT_APMRESUMECRITICAL: usize = 0x0006;
+    const PBT_APMRESUMESUSPEND: usize = 0x0007;
+    const PBT_APMRESUMEAUTOMATIC: usize = 0x0012;
 
     static LAST_DEVICE_CHANGE: Mutex<Option<Instant>> = Mutex::new(None);
     static CACHED_DRIVES: Mutex<Vec<UsbDrive>> = Mutex::new(Vec::new());
@@ -288,6 +311,20 @@ mod windows_device_events {
                 .lock()
                 .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(Instant::now());
             return 1;
+        }
+        if message == WM_POWERBROADCAST {
+            let event = wparam as usize;
+            if event == PBT_APMSUSPEND
+                || event == PBT_APMRESUMECRITICAL
+                || event == PBT_APMRESUMESUSPEND
+                || event == PBT_APMRESUMEAUTOMATIC
+            {
+                super::trigger_power_event();
+            }
+            return 1;
+        }
+        if message == WM_QUERYENDSESSION || message == WM_ENDSESSION {
+            super::trigger_power_event();
         }
         DefWindowProcW(window, message, wparam, lparam)
     }
@@ -332,7 +369,7 @@ mod windows_device_events {
                 0,
                 0,
                 0,
-                HWND_MESSAGE,
+                null_mut(),
                 null_mut(),
                 instance,
                 null(),
@@ -388,7 +425,7 @@ mod windows_device_events {
         }
     }
 
-    fn ensure_watcher() {
+    pub(super) fn ensure_watcher() {
         WATCHER_STARTED.get_or_init(|| {
             let (ready_sender, ready_receiver) = sync_channel(0);
             if let Err(error) = thread::Builder::new()

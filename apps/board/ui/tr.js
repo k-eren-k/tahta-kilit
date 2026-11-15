@@ -23,6 +23,5 @@ export const tr = {
   offline: 'Çevrimdışı',
   qrAlt: 'Eşleşme QR kodu',
   qrPrefix: 'tahtakilit:',
-  lockedHint: 'Açmak için öğretmen uygulamasını, flash anahtarınızı ya da sağ alttaki kilit ile günün şifresini kullanın',
   unnamedClass: 'Tahta',
 };

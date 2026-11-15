@@ -1,5 +1,5 @@
 import { ApiError } from '../http.js';
-import { takeNextCommand, waitForWake } from '../commands.js';
+import { takeNextCommand, waitForWake, wake } from '../commands.js';
 import { writeAudit } from '../audit.js';
 import { boardConfig } from './pairing.js';
 import { text } from '../validate.js';
@@ -37,6 +37,10 @@ async function waitForCommand(ctx, waitMs) {
 async function poll(ctx) {
   const reported = ctx.body.state === 'unlocked' ? 'unlocked' : 'locked';
   const unlockedUntil = reported === 'unlocked' ? reportedExpiry(ctx) : null;
+  if (ctx.board.state === 'unlocked' && reported === 'locked') {
+    await ctx.db.commands.delete({ boardId: ctx.board.id, type: 'unlock', deliveredAt: null });
+    wake(ctx.board.id);
+  }
   await ctx.db.boards.update({ id: ctx.board.id }, { $set: { lastSeenAt: ctx.now(), state: reported, unlockedUntil } });
   const command = await waitForCommand(ctx, requestedWait(ctx));
   if (command) {

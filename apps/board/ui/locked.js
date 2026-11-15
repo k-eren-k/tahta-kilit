@@ -55,11 +55,9 @@ export function renderLocked(root, view, { onCode }) {
   const date = element('div', 'date');
   const stage = element('div', 'stage');
   const className = element('div', 'class-name', view.className || tr.unnamedClass);
-  const footer = element('div', 'footer');
-  footer.append(buildStatus(view), element('div', 'hint', tr.lockedHint));
   stage.append(lockIcon(), clock, date, className);
   const daily = createKeypad({ name: 'daily', length: 4, title: tr.codeTitle, label: tr.codeOpen, onSubmit: onCode });
-  root.replaceChildren(buildSchoolCorner(), buildNotice(view.notice), stage, footer, ...daily.nodes);
+  root.replaceChildren(buildSchoolCorner(), buildStatus(view), buildNotice(view.notice), stage, ...daily.nodes);
 
   function tick() {
     const now = new Date();
