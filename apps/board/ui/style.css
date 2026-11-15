@@ -28,6 +28,7 @@ body {
 }
 
 .screen-pairing {
+  position: relative;
   background: #f5f5f7;
   color: #1d1d1f;
 }
@@ -63,13 +64,6 @@ body {
   flex-direction: column;
   gap: 2vmin;
   max-width: 62vmin;
-}
-
-.pairing-school {
-  font-size: 2.3vmin;
-  font-weight: 650;
-  color: #2563eb;
-  letter-spacing: 0.04vmin;
 }
 
 .pairing-title {
@@ -139,18 +133,36 @@ body {
   }
 }
 
-.school-name {
-  margin-top: 0.4vmin;
-  padding: 0.8vmin 2.8vmin;
+.school-corner {
+  position: absolute;
+  top: 3vmin;
+  left: 3.5vmin;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 1.2vmin;
+  padding: 1vmin 2.2vmin;
   border-radius: 99vmin;
-  background: rgba(255, 255, 255, 0.58);
-  border: 0.15vmin solid rgba(255, 255, 255, 0.85);
-  color: #3a3a3c;
-  font-size: 2.5vmin;
+  background: rgba(255, 255, 255, 0.78);
+  border: 0.15vmin solid rgba(255, 255, 255, 0.92);
+  -webkit-backdrop-filter: saturate(180%) blur(2vmin);
+  backdrop-filter: saturate(180%) blur(2vmin);
+  box-shadow: 0 0.4vmin 1.6vmin rgba(0, 0, 0, 0.06);
+  font-size: 2vmin;
   font-weight: 650;
-  letter-spacing: 0.02vmin;
-  text-align: center;
-  box-shadow: 0 0.4vmin 1.4vmin rgba(0, 0, 0, 0.04);
+  color: #1d1d1f;
+  max-width: calc(100vw - 7vmin);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.school-dot {
+  width: 1.2vmin;
+  height: 1.2vmin;
+  border-radius: 50%;
+  background: #2563eb;
+  flex-shrink: 0;
 }
 
 .clock-big {
@@ -273,7 +285,8 @@ body {
 }
 
 .screen-opening .footer,
-.screen-opening .notice {
+.screen-opening .notice,
+.screen-opening .school-corner {
   opacity: 0;
   transition: opacity 0.25s;
 }

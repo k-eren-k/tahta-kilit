@@ -38,7 +38,6 @@ export function warmServer() {
   const ping = () => {
     const url = getServerUrl();
     if (!url) return Promise.resolve(null);
-    if (typeof document !== 'undefined' && document.hidden) return Promise.resolve(null);
     return fetch(`${url}/v1/health`, { cache: 'no-store' })
       .then((res) => {
         if (res && res.ok) notifyNetwork(true);
@@ -56,7 +55,7 @@ export function warmServer() {
       if (!document.hidden) ping();
     });
   }
-  return setInterval(ping, 90_000);
+  return setInterval(ping, 30_000);
 }
 
 export function createClient(storageKey) {

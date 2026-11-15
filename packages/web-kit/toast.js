@@ -18,10 +18,11 @@ function dismiss(node) {
 }
 
 export function toast(message, kind = 'info') {
+  const tone = kind === 'success' ? 'good' : kind;
   clearTimeout(hideTimer);
   clearTimeout(removeTimer);
   if (current) current.remove();
-  const node = h('div', { class: `toast toast-${kind}`, role: kind === 'error' ? 'alert' : 'status' }, message);
+  const node = h('div', { class: `toast toast-${tone}`, role: kind === 'error' ? 'alert' : 'status' }, message);
   document.body.append(node);
   current = node;
   requestAnimationFrame(() => requestAnimationFrame(() => node.classList.add('is-open')));

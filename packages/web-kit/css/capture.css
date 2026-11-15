@@ -33,10 +33,30 @@
   box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.35);
 }
 
+.video-wrap {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-control);
+  background: #000000;
+}
+
 .video {
+  display: block;
   width: 100%;
   aspect-ratio: 4 / 3;
   border-radius: var(--radius-control);
   background: #000000;
   object-fit: cover;
+}
+
+.video-guide {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: min(58%, 220px);
+  aspect-ratio: 1;
+  border: 2.5px solid rgba(255, 255, 255, 0.9);
+  border-radius: 18px;
+  box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.28);
+  pointer-events: none;
 }

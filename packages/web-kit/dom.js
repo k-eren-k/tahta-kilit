@@ -4,7 +4,9 @@ export function h(tag, props = {}, ...children) {
   const node = document.createElement(tag);
   for (const [name, value] of Object.entries(props || {})) {
     if (name === 'class') node.className = value;
-    else if (name.startsWith('on')) node.addEventListener(name.slice(2).toLowerCase(), value);
+    else if (name.startsWith('on')) {
+      if (typeof value === 'function') node.addEventListener(name.slice(2).toLowerCase(), value);
+    }
     else if (PROPERTY_NAMES.has(name)) node[name] = value;
     else if (value !== false && value !== null && value !== undefined) node.setAttribute(name, value === true ? '' : value);
   }

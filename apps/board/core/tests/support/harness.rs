@@ -1,3 +1,4 @@
+use chrono::{Local, TimeZone};
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering};
@@ -49,9 +50,11 @@ pub fn build_rig(api_url: &str, directory: &Path) -> Rig {
     let skew = Arc::clone(&skew_ms);
     let uninstalled = Arc::new(AtomicBool::new(false));
     let flag = Arc::clone(&uninstalled);
-    let real: NowFn = tahta_board_core::clock::wall_clock();
+    let wall: NowFn = tahta_board_core::clock::wall_clock();
+    let boot = wall();
+    let start = Local.with_ymd_and_hms(2026, 10, 26, 10, 0, 0).single().expect("test saati").timestamp_millis();
     let mut options = DaemonOptions::new(api_url, directory.to_path_buf());
-    options.system_now = Arc::new(move || real() + skew.load(Ordering::SeqCst));
+    options.system_now = Arc::new(move || start + (wall() - boot) + skew.load(Ordering::SeqCst));
     options.hostname = "test-tahta".into();
     options.long_poll_ms = 0;
     options.on_uninstall = Box::new(move || flag.store(true, Ordering::SeqCst));

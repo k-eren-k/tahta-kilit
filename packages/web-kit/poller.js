@@ -1,5 +1,5 @@
-const DEFAULT_BOOST_MS = 8000;
-const DEFAULT_FAST_MS = 700;
+const DEFAULT_BOOST_MS = 15_000;
+const DEFAULT_FAST_MS = 600;
 
 export function startPolling(task, intervalMs) {
   let stopped = false;

@@ -46,7 +46,9 @@ pub fn handle_command(core: &Core, command: &Value) {
         return;
     };
     let id = command["id"].as_str().unwrap_or_default();
-    let _ = core.api.acknowledge(&identity, id, accepted, &reason);
+    if core.api.acknowledge(&identity, id, accepted, &reason).is_err() {
+        let _ = core.api.acknowledge(&identity, id, accepted, &reason);
+    }
     if accepted && command["type"].as_str() == Some("uninstall") {
         (core.on_uninstall)();
     }

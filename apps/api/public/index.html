@@ -617,8 +617,8 @@ body {
     </div>
     <div class="controls">
       <select id="intervalSelect" class="select" aria-label="Yenileme sıklığı">
-        <option value="10000">10 sn</option>
-        <option value="30000" selected>30 sn</option>
+        <option value="10000" selected>10 sn</option>
+        <option value="30000">30 sn</option>
         <option value="60000">60 sn</option>
         <option value="0">Duraklat</option>
       </select>
@@ -706,7 +706,7 @@ body {
     <section class="panel">
       <div class="panel-head">
         <h2 class="panel-title">Sistem ve Ortam Bilgileri</h2>
-        <span id="countdownText" class="panel-note">30 sn</span>
+        <span id="countdownText" class="panel-note">10 sn</span>
       </div>
       <div class="kv-list">
         <div class="kv-row"><span class="kv-key">Sunucu Saati</span><span id="serverTime" class="kv-val">—</span></div>
@@ -734,10 +734,10 @@ body {
 (() => {
   const $ = (id) => document.getElementById(id);
   const samples = [];
-  let intervalMs = 30000;
+  let intervalMs = 10000;
   let pollTimer = null;
   let tickTimer = null;
-  let remainingSec = 30;
+  let remainingSec = 10;
   let latestJson = null;
 
   $('serverOrigin').textContent = location.origin;

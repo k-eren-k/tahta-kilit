@@ -2,7 +2,7 @@ import { boardStatus } from '../commands.js';
 
 const STARTED_AT = Date.now();
 const SUMMARY_TTL_MS = 2000;
-const KEEPALIVE_INTERVAL_MS = 6 * 60 * 60 * 1000;
+const KEEPALIVE_INTERVAL_MS = 15 * 60 * 1000;
 const summaryCache = new WeakMap();
 const keepaliveCache = new WeakMap();
 

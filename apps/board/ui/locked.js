@@ -43,18 +43,23 @@ function buildStatus(view) {
   return status;
 }
 
+export function buildSchoolCorner() {
+  const corner = element('div', 'school-corner');
+  corner.append(element('span', 'school-dot'), element('span', '', tr.schoolName));
+  return corner;
+}
+
 export function renderLocked(root, view, { onCode }) {
   root.className = 'screen screen-locked';
-  const school = element('div', 'school-name', tr.schoolName);
   const clock = element('div', 'clock-big');
   const date = element('div', 'date');
   const stage = element('div', 'stage');
   const className = element('div', 'class-name', view.className || tr.unnamedClass);
   const footer = element('div', 'footer');
   footer.append(buildStatus(view), element('div', 'hint', tr.lockedHint));
-  stage.append(lockIcon(), school, clock, date, className);
+  stage.append(lockIcon(), clock, date, className);
   const daily = createKeypad({ name: 'daily', length: 4, title: tr.codeTitle, label: tr.codeOpen, onSubmit: onCode });
-  root.replaceChildren(buildNotice(view.notice), stage, footer, ...daily.nodes);
+  root.replaceChildren(buildSchoolCorner(), buildNotice(view.notice), stage, footer, ...daily.nodes);
 
   function tick() {
     const now = new Date();

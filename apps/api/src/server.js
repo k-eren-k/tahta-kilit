@@ -14,6 +14,8 @@ process.on('unhandledRejection', (reason) => {
 });
 
 const app = await createApp(config);
+app.server.keepAliveTimeout = 65_000;
+app.server.headersTimeout = 66_000;
 
 if (app.seed.generatedPassword) {
   console.log(`Yönetici kullanıcı adı: ${config.adminUser}`);
@@ -38,7 +40,14 @@ setInterval(() => {
   if (shuttingDown) return;
   if (!app.server.listening) listenNow();
   app.db.schools.count({}).catch(() => null);
-}, 30_000);
+}, 30_000).unref();
+
+setInterval(() => {
+  if (shuttingDown || !app.server.listening) return;
+  const address = app.server.address();
+  const activePort = address && typeof address === 'object' ? address.port : port;
+  fetch(`http://127.0.0.1:${activePort}/v1/health`).catch(() => null);
+}, 240_000).unref();
 
 listenNow();
 

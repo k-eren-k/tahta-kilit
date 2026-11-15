@@ -3,6 +3,7 @@ import { appFooter } from '@tahta/web-kit/account-panel.js';
 import { h } from '@tahta/web-kit/dom.js';
 import { iconBadge, listOf, row } from '@tahta/web-kit/rows.js';
 import { confirmSheet, infoSheet } from '@tahta/web-kit/sheets.js';
+import { showError } from '@tahta/web-kit/toast.js';
 import { A } from '@tahta/web-kit/tr-admin.js';
 import { T } from '@tahta/web-kit/tr.js';
 
@@ -12,6 +13,7 @@ async function openRemovalCodeSheet(client, onSessionEnd) {
     infoSheet({ title: A.removalRow, body: h('div', { class: 'stack' }, h('div', { class: 'secret-box secret-danger' }, code), h('p', { class: 'muted' }, A.removalInfo)) });
   } catch (error) {
     if (error.status === 401) onSessionEnd();
+    else showError(error);
   }
 }
 

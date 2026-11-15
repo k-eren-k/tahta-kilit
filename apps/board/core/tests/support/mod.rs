@@ -23,8 +23,10 @@ fn free_port() -> u16 {
 impl ApiServer {
     pub fn start() -> Self {
         let port = free_port();
+        let script = "const base = new Date(2026, 9, 26, 10, 0, 0).getTime() - Date.now(); const real = Date.now; Date.now = () => real() + base; await import('./apps/api/src/server.js');";
         let child = Command::new("node")
-            .arg(repo_root().join("apps/api/src/server.js"))
+            .current_dir(repo_root())
+            .args(["--input-type=module", "-e", script])
             .env("PORT", port.to_string())
             .env("ADMIN_PASS", ADMIN_PASSWORD)
             .env_remove("MONGODB_URI")

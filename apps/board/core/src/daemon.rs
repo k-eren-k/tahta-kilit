@@ -73,6 +73,7 @@ pub struct View {
 pub struct Daemon {
     core: Arc<Core>,
     running: Arc<AtomicBool>,
+    nudge: Arc<AtomicBool>,
     handles: Mutex<Vec<JoinHandle<()>>>,
 }
 
@@ -92,11 +93,20 @@ impl Daemon {
             read_key: options.read_key_file,
             on_uninstall: options.on_uninstall,
         };
-        Self { core: Arc::new(core), running: Arc::new(AtomicBool::new(false)), handles: Mutex::new(Vec::new()) }
+        Self {
+            core: Arc::new(core),
+            running: Arc::new(AtomicBool::new(false)),
+            nudge: Arc::new(AtomicBool::new(false)),
+            handles: Mutex::new(Vec::new()),
+        }
     }
 
     pub fn submit_code(&self, code: &str) -> bool {
-        crate::code_entry::submit_code(&self.core, code)
+        let accepted = crate::code_entry::submit_code(&self.core, code);
+        if accepted {
+            self.nudge.store(true, Ordering::SeqCst);
+        }
+        accepted
     }
 
     pub fn state(&self) -> State {
@@ -145,8 +155,12 @@ impl Daemon {
     }
 
     pub fn local_step(&self) {
+        let before = self.state();
         usb_step(&self.core);
         self.expiry_step();
+        if self.state() != before {
+            self.nudge.store(true, Ordering::SeqCst);
+        }
     }
 
     fn expiry_step(&self) {
@@ -174,9 +188,12 @@ impl Daemon {
     }
 }
 
-fn sleep_while_running(running: &AtomicBool, total_ms: u64) {
+fn sleep_while_running(running: &AtomicBool, nudge: Option<&AtomicBool>, total_ms: u64) {
     let mut waited = 0;
     while waited < total_ms && running.load(Ordering::SeqCst) {
+        if nudge.is_some_and(|flag| flag.swap(false, Ordering::SeqCst)) {
+            break;
+        }
         thread::sleep(Duration::from_millis(SLICE_MS));
         waited += SLICE_MS;
     }
@@ -194,18 +211,19 @@ impl Daemon {
                 let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                     local.local_step();
                 }));
-                sleep_while_running(&local.running, LOCAL_TICK_MS);
+                sleep_while_running(&local.running, None, LOCAL_TICK_MS);
             }
         }));
         handles.push(thread::spawn(move || {
             while network.running.load(Ordering::SeqCst) {
                 let mut delay = 1000;
                 let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    network.nudge.store(false, Ordering::SeqCst);
                     let before = network.state();
                     network.network_step();
                     delay = if network.state() == before { network.delay() } else { 0 };
                 }));
-                sleep_while_running(&network.running, delay);
+                sleep_while_running(&network.running, Some(&network.nudge), delay);
             }
         }));
     }

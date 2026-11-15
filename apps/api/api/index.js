@@ -49341,8 +49341,11 @@ async function waitForCommand(ctx, waitMs) {
 async function poll(ctx) {
   const reported = ctx.body.state === "unlocked" ? "unlocked" : "locked";
   const unlockedUntil = reported === "unlocked" ? reportedExpiry(ctx) : null;
-  const touched = ctx.db.boards.update({ id: ctx.board.id }, { $set: { lastSeenAt: ctx.now(), state: reported, unlockedUntil } });
-  const [command] = await Promise.all([waitForCommand(ctx, requestedWait(ctx)), touched]);
+  await ctx.db.boards.update({ id: ctx.board.id }, { $set: { lastSeenAt: ctx.now(), state: reported, unlockedUntil } });
+  const command = await waitForCommand(ctx, requestedWait(ctx));
+  if (command) {
+    await ctx.db.boards.update({ id: ctx.board.id }, { $set: { lastSeenAt: ctx.now() } });
+  }
   const [revokedJtis, config] = await Promise.all([revokedList(ctx), boardConfig(ctx, ctx.board)]);
   return { serverTime: ctx.now(), command, revokedJtis, config };
 }
@@ -49991,7 +49994,7 @@ __export(health_exports, {
 });
 var STARTED_AT = Date.now();
 var SUMMARY_TTL_MS = 2e3;
-var KEEPALIVE_INTERVAL_MS = 6 * 60 * 60 * 1e3;
+var KEEPALIVE_INTERVAL_MS = 15 * 60 * 1e3;
 var summaryCache = /* @__PURE__ */ new WeakMap();
 var keepaliveCache = /* @__PURE__ */ new WeakMap();
 async function touchKeepalive(ctx, nowMs) {

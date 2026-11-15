@@ -123,7 +123,8 @@
   background: var(--bad);
 }
 
-.toast-good {
+.toast-good,
+.toast-success {
   background: var(--good);
 }
 

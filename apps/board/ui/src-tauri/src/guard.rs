@@ -19,6 +19,8 @@ fn cover_monitor(window: &tauri::WebviewWindow) {
 }
 
 fn show_locked(window: &tauri::WebviewWindow) {
+    let _ = window.set_ignore_cursor_events(false);
+    let _ = window.unminimize();
     let _ = window.show();
     cover_monitor(window);
     let _ = window.set_fullscreen(true);
@@ -65,12 +67,14 @@ fn on_unlocked(window: tauri::WebviewWindow) {
     ENFORCING.store(false, Ordering::SeqCst);
     #[cfg(windows)]
     winlock::release_policies();
+    let _ = window.set_ignore_cursor_events(true);
     let _ = window.set_always_on_top(false);
     if !HIDE_PENDING.swap(true, Ordering::SeqCst) {
         std::thread::spawn(move || {
             std::thread::sleep(UNLOCK_ANIMATION);
             if HIDE_PENDING.swap(false, Ordering::SeqCst) {
                 let _ = window.set_always_on_top(false);
+                let _ = window.set_fullscreen(false);
                 let _ = window.hide();
             }
         });

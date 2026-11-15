@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import { encodeQr, qrToSvg } from '../../board/ui/qr.js';
+import { decodeQrImage, decodeQrMatrix } from '../../admin/src/qr-decode.js';
+import { extractCode } from '../../admin/src/scanner.js';
 import { clockTime, createServerClock, dayLabel, matchesQuery, relativeTime, remainingText } from '@tahta/web-kit/format.js';
 import { adminClient, createClock, createTeacher, createTestDaemon, pairDaemon, startApp, temporaryDirectory } from './helpers.js';
 
@@ -28,6 +30,48 @@ describe('QR kodu', () => {
     const svg = qrToSvg(encodeQr('abc'));
     assert.match(svg, /^<svg[^>]+viewBox="0 0 29 29"/);
     assert.match(svg, /<path d="M/);
+  });
+
+  it('üretilen QR matrisini ve döndürülmüş matrisleri çözer', () => {
+    const rotate = (matrix) => matrix.map((_, y) => matrix.map((__, x) => matrix[matrix.length - 1 - x][y]));
+    for (const sample of ['tahtakilit:123456', 'x'.repeat(30), 'x'.repeat(70), 'x'.repeat(78)]) {
+      let current = encodeQr(sample);
+      for (let step = 0; step < 4; step += 1) {
+        assert.equal(decodeQrMatrix(current), sample);
+        current = rotate(current);
+      }
+    }
+  });
+
+  it('görüntü piksellerinden QR kodunu ve eşleşme kodunu çıkarır', () => {
+    const matrix = encodeQr('tahtakilit:654321');
+    const quiet = 4;
+    const scale = 6;
+    const size = (matrix.length + quiet * 2) * scale;
+    const data = new Uint8ClampedArray(size * size * 4);
+    data.fill(255);
+    for (let my = 0; my < matrix.length; my += 1) {
+      for (let mx = 0; mx < matrix.length; mx += 1) {
+        if (!matrix[my][mx]) continue;
+        for (let py = 0; py < scale; py += 1) {
+          for (let px = 0; px < scale; px += 1) {
+            const x = (mx + quiet) * scale + px;
+            const y = (my + quiet) * scale + py;
+            const offset = (y * size + x) * 4;
+            data[offset] = 10;
+            data[offset + 1] = 10;
+            data[offset + 2] = 10;
+            data[offset + 3] = 255;
+          }
+        }
+      }
+    }
+    const decoded = decodeQrImage({ data, width: size, height: size });
+    assert.equal(decoded, 'tahtakilit:654321');
+    assert.equal(extractCode(decoded), '654321');
+    assert.equal(extractCode('TAHTAKILIT: 987654'), '987654');
+    assert.equal(extractCode(' 112233 '), '112233');
+    assert.equal(extractCode('gecersiz-kod'), null);
   });
 });
 
