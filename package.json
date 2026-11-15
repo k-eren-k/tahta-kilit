@@ -18,7 +18,7 @@
     "start": "npm start -w @tahta/api",
     "check": "node tools/no-comments-check.js",
     "test": "node tools/no-comments-check.js && npm test -w @tahta/api",
-    "build:web": "npm run build -w @tahta/admin -w @tahta/teacher -w @tahta/board-ui",
+    "build:web": "npm run build -w @tahta/admin -w @tahta/teacher -w @tahta/board-ui && node tools/sync-web-public.js",
     "writer": "node apps/usb-writer/writer.js",
     "demo": "node tools/demo/index.js"
   },

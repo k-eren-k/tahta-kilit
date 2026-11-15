@@ -11,6 +11,7 @@ if errorlevel 1 (
 )
 
 call npm install
+set "TAHTA_VERCEL_PROJECT=smkcpanadolu"
 node tools\kur\index.js
 if errorlevel 1 (
   echo.

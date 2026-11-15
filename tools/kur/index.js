@@ -12,6 +12,7 @@ const STATE_FILE = homeStateFile();
 const LEGACY_STATE_FILE = resolve(ROOT, '.kurulum.json');
 const UPDATE_MODE = process.argv.includes('--guncelle');
 const URL_FILE = resolve(ROOT, 'api-url.txt');
+const CONFIGURED_PROJECT = (process.env.TAHTA_VERCEL_PROJECT || '').trim().toLowerCase().replace(/[^a-z0-9-]/g, '');
 
 function fail(message, output = '') {
   console.error(`\nHATA: ${message}`);
@@ -68,6 +69,8 @@ function firstSetup(vercel, directory, state) {
 }
 
 async function deploy(state) {
+  if (!run('npm', ['run', 'build:web'], { cwd: ROOT, inherit: true }).ok) fail('Web arayüzü derlenemedi.');
+  if (!run('npm', ['run', 'bundle', '-w', '@tahta/api'], { cwd: ROOT, inherit: true }).ok) fail('API paketi derlenemedi.');
   const directory = prepareDeployDir(ROOT);
   const vercel = createVercel(run, directory);
   loginIfNeeded(vercel);
@@ -82,6 +85,11 @@ async function deploy(state) {
 async function main() {
   const state = loadState(STATE_FILE) || loadState(LEGACY_STATE_FILE) || (UPDATE_MODE ? null : createState());
   if (!state || (UPDATE_MODE && !(state.deployed && state.vercelLink))) fail('Önce kur.bat ile ilk kurulumu bir kez tamamlayın; güncelleme ondan sonra çalışır.');
+  if (!UPDATE_MODE && CONFIGURED_PROJECT && state.projectName !== CONFIGURED_PROJECT) {
+    state.projectName = CONFIGURED_PROJECT;
+    state.vercelLink = null;
+    state.deployed = false;
+  }
   if (!state.mongoUri) await askMongoUri(state);
   saveState(STATE_FILE, state);
   if (!existsSync(resolve(ROOT, 'node_modules'))) run('npm', ['install'], { cwd: ROOT, inherit: true });

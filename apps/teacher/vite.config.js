@@ -5,6 +5,7 @@ import { readApiUrl } from '@tahta/web-kit/api-url.js';
 const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
 
 export default defineConfig({
+  base: './',
   clearScreen: false,
   define: { __BUILT_IN_SERVER__: JSON.stringify(readApiUrl()), __APP_VERSION__: JSON.stringify(version) },
   server: {

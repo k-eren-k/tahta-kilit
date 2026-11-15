@@ -6,5 +6,9 @@
   "outputDirectory": "public",
   "regions": ["fra1"],
   "functions": { "api/index.js": { "maxDuration": 30 } },
+  "redirects": [
+    { "source": "/ogretmen", "destination": "/ogretmen/", "permanent": false },
+    { "source": "/idare", "destination": "/idare/", "permanent": false }
+  ],
   "rewrites": [{ "source": "/v1/(.*)", "destination": "/api/index.js" }]
 }
