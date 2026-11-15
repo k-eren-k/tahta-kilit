@@ -15,8 +15,8 @@ import { createLoader } from './requests.js';
 
 const BOARDS_PATH = '/v1/admin/boards';
 const OVERVIEW_PATH = '/v1/admin/overview';
-const REFRESH_MS = 6000;
-const DETAIL_REFRESH_MS = 20_000;
+const REFRESH_MS = 10_000;
+const DETAIL_REFRESH_MS = 30_000;
 
 export function renderOverview(screen, { client, context, onSessionEnd }) {
   const clock = createServerClock();

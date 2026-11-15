@@ -3,7 +3,7 @@ import { ApiError } from '../http.js';
 import { DuplicateKeyError } from '../db/errors.js';
 import { describeBoard, queueCommand } from '../commands.js';
 import { writeAudit } from '../audit.js';
-import { loadSettings } from '../settings-store.js';
+import { invalidateSettingsCache, loadSettings } from '../settings-store.js';
 import { text } from '../validate.js';
 
 async function findBoard(ctx) {
@@ -143,6 +143,7 @@ async function saveBoardUpdate(ctx, boardUpdate) {
     const current = await loadSettings(ctx.db, schoolId);
     await ctx.db.settings.insert({ schoolId, ...current, boardUpdate });
   }
+  invalidateSettingsCache(ctx.db);
 }
 
 function defaultGithubRepo() {

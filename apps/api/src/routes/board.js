@@ -8,10 +8,21 @@ const MAX_EVENTS = 100;
 const MAX_WAIT_MS = 15_000;
 const CHECK_EVERY_MS = 600;
 const MAX_UNLOCK_REPORT_MS = 24 * 60 * 60 * 1000;
+const REVOKED_TTL_MS = 10_000;
+const revokedCache = new WeakMap();
+
+export function invalidateRevokedCache(db) {
+  if (db) revokedCache.delete(db);
+}
 
 async function revokedList(ctx) {
-  const keys = await ctx.db.usbKeys.find({ revokedAt: { $ne: null }, validUntil: { $gt: ctx.now() } });
-  return keys.map((key) => key.jti);
+  const nowMs = ctx.now();
+  const cached = ctx.db ? revokedCache.get(ctx.db) : null;
+  if (cached && nowMs >= cached.at && nowMs - cached.at < REVOKED_TTL_MS) return cached.value;
+  const keys = await ctx.db.usbKeys.find({ revokedAt: { $ne: null }, validUntil: { $gt: nowMs } });
+  const value = keys.map((key) => key.jti);
+  if (ctx.db) revokedCache.set(ctx.db, { at: nowMs, value });
+  return value;
 }
 
 function reportedExpiry(ctx) {

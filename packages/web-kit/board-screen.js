@@ -14,7 +14,7 @@ import { showError, toast } from './toast.js';
 import { T } from './tr.js';
 import { skeletons } from './widgets.js';
 
-const REFRESH_MS = 4000;
+const REFRESH_MS = 8000;
 
 export function createBoardScreen(screen, options) {
   const { client, onSessionEnd, listPath, commandPath, preferenceKey, fetchData = () => client.get(listPath), peekData = () => client.peek(listPath) } = options;

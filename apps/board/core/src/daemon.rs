@@ -245,7 +245,8 @@ impl Daemon {
     fn delay(&self) -> u64 {
         let rt = self.core.runtime();
         let config = rt.identity.as_ref().and_then(|identity| identity.config.clone());
-        next_delay_ms(rt.state, rt.failures, config.as_ref(), self.core.clock.now(), self.core.api.wait_ms() > 0 && rt.state == State::Locked)
+        let recently_locked = rt.locked_since.is_some_and(|at| at.elapsed() < Duration::from_secs(120));
+        next_delay_ms(rt.state, rt.failures, config.as_ref(), self.core.clock.now(), self.core.api.wait_ms() > 0 && rt.state == State::Locked, recently_locked)
     }
 }
 

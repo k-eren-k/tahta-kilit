@@ -1,5 +1,6 @@
 import { ApiError } from '../http.js';
 import { issueUsbKey } from '../usb-key-issue.js';
+import { invalidateRevokedCache } from './board.js';
 import { writeAudit } from '../audit.js';
 import { integer } from '../validate.js';
 
@@ -42,6 +43,7 @@ async function revoke(ctx) {
   const key = await ctx.db.usbKeys.findOne({ jti: ctx.params.jti });
   if (!key) throw new ApiError(404, 'not_found');
   await ctx.db.usbKeys.update({ jti: key.jti, revokedAt: null }, { $set: { revokedAt: ctx.now() } });
+  invalidateRevokedCache(ctx.db);
   await writeAudit(ctx.db, ctx.now(), { actor: `admin:${ctx.user.id}`, action: 'usb_key_revoked', method: 'usb', meta: { jti: key.jti } });
   return { ok: true };
 }

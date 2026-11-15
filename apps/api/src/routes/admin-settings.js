@@ -1,6 +1,6 @@
 import { ApiError } from '../http.js';
 import { writeAudit } from '../audit.js';
-import { loadSettings } from '../settings-store.js';
+import { invalidateSettingsCache, loadSettings } from '../settings-store.js';
 import { clock, integer } from '../validate.js';
 
 async function logs(ctx) {
@@ -52,6 +52,7 @@ async function updateSettings(ctx) {
   } else {
     await ctx.db.settings.insert({ schoolId, ...settings });
   }
+  invalidateSettingsCache(ctx.db);
   await writeAudit(ctx.db, ctx.now(), { actor: `admin:${ctx.user.id}`, action: 'settings_updated', method: 'phone', meta: settings });
   return { settings };
 }

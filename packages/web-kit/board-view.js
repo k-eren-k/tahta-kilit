@@ -1,7 +1,7 @@
 import { matchesQuery } from './format.js';
 import { T } from './tr.js';
 
-export const PENDING_MS = 25_000;
+export const PENDING_MS = 40_000;
 
 export function pendingOutcome(board, pending, nowMs) {
   if (!pending) return 'none';

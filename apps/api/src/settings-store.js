@@ -4,12 +4,25 @@ const FIXED = {
   boardUpdate: null,
 };
 
+const CACHE_TTL_MS = 10_000;
+const settingsCache = new WeakMap();
+
 export const defaultSettings = () => ({ ...FIXED, schoolHours: { ...FIXED.schoolHours, days: [...FIXED.schoolHours.days] } });
 
+export function invalidateSettingsCache(db) {
+  if (db) settingsCache.delete(db);
+}
+
 export async function loadSettings(db, schoolId) {
+  const now = Date.now();
+  const cached = db ? settingsCache.get(db) : null;
+  if (cached && cached.schoolId === schoolId && now < cached.expiresAt) return cached.value;
   const fallback = defaultSettings();
   const stored = db?.settings ? await db.settings.findOne(schoolId ? { schoolId } : {}) : null;
-  if (!stored) return fallback;
+  if (!stored) {
+    if (db) settingsCache.set(db, { schoolId, expiresAt: now + CACHE_TTL_MS, value: fallback });
+    return fallback;
+  }
   const hours = stored.schoolHours && typeof stored.schoolHours === 'object' ? stored.schoolHours : {};
   const boardUpdate = stored.boardUpdate && typeof stored.boardUpdate === 'object' && typeof stored.boardUpdate.version === 'string'
     ? {
@@ -20,7 +33,7 @@ export async function loadSettings(db, schoolId) {
         sha256Linux: typeof stored.boardUpdate.sha256Linux === 'string' ? stored.boardUpdate.sha256Linux : null,
       }
     : null;
-  return {
+  const result = {
     schoolHours: {
       start: typeof hours.start === 'string' ? hours.start : fallback.schoolHours.start,
       end: typeof hours.end === 'string' ? hours.end : fallback.schoolHours.end,
@@ -29,4 +42,6 @@ export async function loadSettings(db, schoolId) {
     autoLockAt: stored.autoLockAt === null || typeof stored.autoLockAt === 'string' ? stored.autoLockAt : fallback.autoLockAt,
     boardUpdate,
   };
+  if (db) settingsCache.set(db, { schoolId, expiresAt: now + CACHE_TTL_MS, value: result });
+  return result;
 }

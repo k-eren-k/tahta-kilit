@@ -42,11 +42,16 @@ pub struct Runtime {
     pub usb: UsbState,
     pub last_tick_mono: Option<Instant>,
     pub last_tick_wall: Option<SystemTime>,
+    pub locked_since: Option<Instant>,
 }
 
 impl Runtime {
     pub fn dispatch(&mut self, event: Event) {
-        self.state = transition(self.state, event);
+        let next = transition(self.state, event);
+        if next == State::Locked && self.state != State::Locked {
+            self.locked_since = Some(Instant::now());
+        }
+        self.state = next;
     }
 }
 
@@ -83,5 +88,6 @@ pub fn fresh_runtime(revoked: HashSet<String>) -> Runtime {
         usb: UsbState::default(),
         last_tick_mono: None,
         last_tick_wall: None,
+        locked_since: Some(Instant::now()),
     }
 }

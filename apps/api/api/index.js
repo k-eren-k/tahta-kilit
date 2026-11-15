@@ -48932,11 +48932,22 @@ var FIXED = {
   autoLockAt: "17:00",
   boardUpdate: null
 };
+var CACHE_TTL_MS = 1e4;
+var settingsCache = /* @__PURE__ */ new WeakMap();
 var defaultSettings = () => ({ ...FIXED, schoolHours: { ...FIXED.schoolHours, days: [...FIXED.schoolHours.days] } });
+function invalidateSettingsCache(db) {
+  if (db) settingsCache.delete(db);
+}
 async function loadSettings(db, schoolId) {
+  const now = Date.now();
+  const cached = db ? settingsCache.get(db) : null;
+  if (cached && cached.schoolId === schoolId && now < cached.expiresAt) return cached.value;
   const fallback = defaultSettings();
   const stored = db?.settings ? await db.settings.findOne(schoolId ? { schoolId } : {}) : null;
-  if (!stored) return fallback;
+  if (!stored) {
+    if (db) settingsCache.set(db, { schoolId, expiresAt: now + CACHE_TTL_MS, value: fallback });
+    return fallback;
+  }
   const hours = stored.schoolHours && typeof stored.schoolHours === "object" ? stored.schoolHours : {};
   const boardUpdate = stored.boardUpdate && typeof stored.boardUpdate === "object" && typeof stored.boardUpdate.version === "string" ? {
     version: stored.boardUpdate.version,
@@ -48945,7 +48956,7 @@ async function loadSettings(db, schoolId) {
     sha256Windows: typeof stored.boardUpdate.sha256Windows === "string" ? stored.boardUpdate.sha256Windows : null,
     sha256Linux: typeof stored.boardUpdate.sha256Linux === "string" ? stored.boardUpdate.sha256Linux : null
   } : null;
-  return {
+  const result = {
     schoolHours: {
       start: typeof hours.start === "string" ? hours.start : fallback.schoolHours.start,
       end: typeof hours.end === "string" ? hours.end : fallback.schoolHours.end,
@@ -48954,6 +48965,8 @@ async function loadSettings(db, schoolId) {
     autoLockAt: stored.autoLockAt === null || typeof stored.autoLockAt === "string" ? stored.autoLockAt : fallback.autoLockAt,
     boardUpdate
   };
+  if (db) settingsCache.set(db, { schoolId, expiresAt: now + CACHE_TTL_MS, value: result });
+  return result;
 }
 
 // src/seed.js
@@ -49235,6 +49248,7 @@ function register(router) {
 // src/routes/board.js
 var board_exports = {};
 __export(board_exports, {
+  invalidateRevokedCache: () => invalidateRevokedCache,
   register: () => register2
 });
 
@@ -49343,9 +49357,19 @@ var MAX_EVENTS = 100;
 var MAX_WAIT_MS = 15e3;
 var CHECK_EVERY_MS = 600;
 var MAX_UNLOCK_REPORT_MS = 24 * 60 * 60 * 1e3;
+var REVOKED_TTL_MS = 1e4;
+var revokedCache = /* @__PURE__ */ new WeakMap();
+function invalidateRevokedCache(db) {
+  if (db) revokedCache.delete(db);
+}
 async function revokedList(ctx) {
-  const keys = await ctx.db.usbKeys.find({ revokedAt: { $ne: null }, validUntil: { $gt: ctx.now() } });
-  return keys.map((key) => key.jti);
+  const nowMs = ctx.now();
+  const cached = ctx.db ? revokedCache.get(ctx.db) : null;
+  if (cached && nowMs >= cached.at && nowMs - cached.at < REVOKED_TTL_MS) return cached.value;
+  const keys = await ctx.db.usbKeys.find({ revokedAt: { $ne: null }, validUntil: { $gt: nowMs } });
+  const value = keys.map((key) => key.jti);
+  if (ctx.db) revokedCache.set(ctx.db, { at: nowMs, value });
+  return value;
 }
 function reportedExpiry(ctx) {
   const value = Number(ctx.body.unlockedUntil);
@@ -49564,7 +49588,10 @@ async function issueUsbKey(ctx, { teacher, validDays, durationMinutes, actor, re
   const nowMs = ctx.now();
   const payload = buildPayload2({ teacher, signingKey, nowMs, validDays, durationMinutes });
   const token = encodeToken(payload, signingKey.privateKey);
-  if (replaceOld) await ctx.db.usbKeys.updateMany({ teacherId: teacher.id, revokedAt: null }, { $set: { revokedAt: nowMs } });
+  if (replaceOld) {
+    await ctx.db.usbKeys.updateMany({ teacherId: teacher.id, revokedAt: null }, { $set: { revokedAt: nowMs } });
+    invalidateRevokedCache(ctx.db);
+  }
   await ctx.db.usbKeys.insert({ jti: payload.jti, teacherId: teacher.id, validFrom: nowMs, validUntil: nowMs + validDays * DAY_MS, revokedAt: null });
   await writeAudit(ctx.db, nowMs, { actor, action: "usb_key_issued", method: "usb", meta: { jti: payload.jti, teacher: teacher.username } });
   return { jti: payload.jti, token, fileName: "anahtar.tkk" };
@@ -49954,6 +49981,7 @@ async function saveBoardUpdate(ctx, boardUpdate) {
     const current = await loadSettings(ctx.db, schoolId);
     await ctx.db.settings.insert({ schoolId, ...current, boardUpdate });
   }
+  invalidateSettingsCache(ctx.db);
 }
 function defaultGithubRepo() {
   const explicit = process.env.TAHTA_GITHUB_REPO || process.env.GITHUB_REPO || "";
@@ -50062,6 +50090,7 @@ async function revoke(ctx) {
   const key = await ctx.db.usbKeys.findOne({ jti: ctx.params.jti });
   if (!key) throw new ApiError(404, "not_found");
   await ctx.db.usbKeys.update({ jti: key.jti, revokedAt: null }, { $set: { revokedAt: ctx.now() } });
+  invalidateRevokedCache(ctx.db);
   await writeAudit(ctx.db, ctx.now(), { actor: `admin:${ctx.user.id}`, action: "usb_key_revoked", method: "usb", meta: { jti: key.jti } });
   return { ok: true };
 }
@@ -50120,6 +50149,7 @@ async function updateSettings(ctx) {
   } else {
     await ctx.db.settings.insert({ schoolId, ...settings });
   }
+  invalidateSettingsCache(ctx.db);
   await writeAudit(ctx.db, ctx.now(), { actor: `admin:${ctx.user.id}`, action: "settings_updated", method: "phone", meta: settings });
   return { settings };
 }

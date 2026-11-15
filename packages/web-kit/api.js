@@ -36,6 +36,7 @@ function isTokenExpired(token) {
 
 export function warmServer() {
   const ping = () => {
+    if (typeof document !== 'undefined' && document.hidden) return Promise.resolve(null);
     const url = getServerUrl();
     if (!url) return Promise.resolve(null);
     return fetch(`${url}/v1/health`, { cache: 'no-store' })
@@ -55,7 +56,7 @@ export function warmServer() {
       if (!document.hidden) ping();
     });
   }
-  return setInterval(ping, 30_000);
+  return setInterval(ping, 60_000);
 }
 
 export function createClient(storageKey) {
