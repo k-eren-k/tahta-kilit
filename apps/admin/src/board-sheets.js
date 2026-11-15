@@ -8,12 +8,13 @@ import { T } from '@tahta/web-kit/tr.js';
 import { scanPairingCode, scanSupported } from './scanner.js';
 
 const CODE_LENGTH = 6;
+const REMOVAL_CODE_LENGTH = 8;
 
-function codeInput() {
-  const input = textInput({ inputmode: 'numeric', maxlength: CODE_LENGTH, name: 'code' });
+function digitsInput(length) {
+  const input = textInput({ inputmode: 'numeric', maxlength: length, name: 'code' });
   input.classList.add('input-code');
   input.addEventListener('input', () => {
-    input.value = input.value.replace(/\D/g, '').slice(0, CODE_LENGTH);
+    input.value = input.value.replace(/\D/g, '').slice(0, length);
   });
   return input;
 }
@@ -39,7 +40,7 @@ function scanButton(onDetected) {
 }
 
 export function openPairSheet({ onPair, onSessionEnd }) {
-  const code = codeInput();
+  const code = digitsInput(CODE_LENGTH);
   const className = textInput({ maxlength: 60, autocapitalize: 'sentences', name: 'className' });
   const codeField = field(A.pairingCode, code);
   const nameField = field(A.className, className, { hint: A.classNameHint });
@@ -91,6 +92,35 @@ export function openRenameSheet({ board, onRename }) {
     onSubmit: async () => {
       nameField.setError(input.value.trim() ? '' : T.required);
       return input.value.trim() ? onRename(input.value.trim()) : false;
+    },
+  });
+}
+
+export function openUninstallSheet({ board, onUninstall, onSessionEnd }) {
+  const code = digitsInput(REMOVAL_CODE_LENGTH);
+  const codeField = field(A.uninstallCodeLabel, code, { hint: A.uninstallBoardHint });
+
+  function explain(error) {
+    if (error.status === 401) return onSessionEnd();
+    if (error.code === 'code_wrong' || error.code === 'code_blocked') return codeField.setError(error.message);
+    showError(error);
+  }
+
+  return formSheet({
+    title: A.uninstallBoard,
+    subtitle: board.className,
+    body: codeField,
+    submitLabel: A.uninstallBoard,
+    danger: true,
+    onSubmit: async () => {
+      codeField.setError(code.value.length === REMOVAL_CODE_LENGTH ? '' : A.uninstallCodeInvalid);
+      if (code.value.length !== REMOVAL_CODE_LENGTH) return false;
+      try {
+        return await onUninstall(code.value);
+      } catch (error) {
+        explain(error);
+        return false;
+      }
     },
   });
 }

@@ -39,7 +39,9 @@ pub fn lock_board() {
 }
 
 #[cfg(all(unix, not(feature = "embedded")))]
-pub fn lock_board() {}
+pub fn lock_board() {
+    socket::lock_board();
+}
 
 #[cfg(all(not(unix), not(feature = "embedded")))]
 pub fn lock_board() {}

@@ -21,11 +21,6 @@ impl FakeUsb {
             self.files.lock().unwrap().insert(mountpoint.into(), text.into());
         }
     }
-
-    pub fn eject_all(&self) {
-        self.drives.lock().unwrap().clear();
-        self.files.lock().unwrap().clear();
-    }
 }
 
 struct Provider(FakeUsb);

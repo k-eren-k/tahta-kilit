@@ -38,6 +38,9 @@ fn read_requests(daemon: Arc<Daemon>, stream: UnixStream) {
         if let Some(code) = value["code"].as_str() {
             daemon.submit_code(code);
         }
+        if value["lock"].as_bool() == Some(true) {
+            daemon.lock();
+        }
     }
 }
 

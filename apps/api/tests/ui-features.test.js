@@ -211,6 +211,8 @@ describe('API genel davranışı', () => {
     const body = await response.json();
     assert.equal(body.ok, true);
     assert.ok(['memory', 'mongodb'].includes(body.storage));
+    assert.equal(typeof body.dbLatencyMs, 'number');
+    assert.equal(typeof body.overview?.audits, 'number');
   });
 
   it('Tauri kaynaklarına CORS izni verir, bilinmeyen kaynağa vermez', async () => {
@@ -226,5 +228,78 @@ describe('API genel davranışı', () => {
   it('platform önekini (/api) tanır ve bilinmeyen yolları 404 yapar', async () => {
     assert.equal((await fetch(`${server.url}/api/v1/health`)).status, 200);
     assert.equal((await fetch(`${server.url}/yok`)).status, 404);
+  });
+});
+
+describe('ayarlar, öğretmen izinleri ve çevrimdışı kontroller', () => {
+  const clock = createClock();
+  let server;
+  let admin;
+
+  before(async () => {
+    server = await startApp(clock);
+    admin = await adminClient(server.url);
+  });
+
+  after(() => server.close());
+
+  it('ayarları kalıcı olarak günceller ve öğretmen tahta kısıtını yönetir', async () => {
+    const initial = await admin.get('/v1/admin/settings');
+    assert.equal(initial.status, 200);
+    assert.equal(initial.json.settings.autoLockAt, '17:00');
+
+    const updated = await admin.patch('/v1/admin/settings', {
+      schoolHours: { start: '08:00', end: '16:30', days: [1, 2, 3, 4, 5] },
+      autoLockAt: '16:45',
+    });
+    assert.equal(updated.status, 200);
+    assert.deepEqual(updated.json.settings.schoolHours.days, [1, 2, 3, 4, 5]);
+    assert.equal(updated.json.settings.autoLockAt, '16:45');
+
+    const fetched = await admin.get('/v1/admin/settings');
+    assert.equal(fetched.json.settings.schoolHours.start, '08:00');
+    assert.equal(fetched.json.settings.autoLockAt, '16:45');
+
+    const overview = await admin.get('/v1/admin/overview');
+    assert.equal(overview.json.schoolHours.end, '16:30');
+    assert.equal(overview.json.autoLockAt, '16:45');
+
+    const invalid = await admin.patch('/v1/admin/settings', { schoolHours: { days: [] } });
+    assert.equal(invalid.status, 400);
+
+    const daemonA = createTestDaemon({ url: server.url, clock, directory: temporaryDirectory() });
+    const daemonB = createTestDaemon({ url: server.url, clock, directory: temporaryDirectory() });
+    const boardA = await pairDaemon({ daemon: daemonA, admin, className: '7-A' });
+    const boardB = await pairDaemon({ daemon: daemonB, admin, className: '7-B' });
+
+    const { teacher, record } = await createTeacher(admin, server.url, 'kisitli');
+    assert.deepEqual(record.allowedBoardIds, []);
+
+    const patchedTeacher = await admin.patch(`/v1/admin/teachers/${record.id}`, { allowedBoardIds: [boardA.id] });
+    assert.equal(patchedTeacher.status, 200);
+    assert.deepEqual(patchedTeacher.json.teacher.allowedBoardIds, [boardA.id]);
+
+    const teacherBoards = await teacher.get('/v1/teacher/boards');
+    assert.deepEqual(teacherBoards.json.boards.map((entry) => entry.id), [boardA.id]);
+    assert.notEqual(boardB.id, boardA.id);
+  });
+
+  it('çevrimdışı tahtada kilitle ve aç isteklerini reddeder, toplu kilitlemede atlar', async () => {
+    const onlineDaemon = createTestDaemon({ url: server.url, clock, directory: temporaryDirectory() });
+    const offlineDaemon = createTestDaemon({ url: server.url, clock, directory: temporaryDirectory() });
+    const onlineBoard = await pairDaemon({ daemon: onlineDaemon, admin, className: '11-B' });
+    const offlineBoard = await pairDaemon({ daemon: offlineDaemon, admin, className: '11-C' });
+
+    await onlineDaemon.networkStep();
+    assert.equal((await admin.post(`/v1/admin/boards/${offlineBoard.id}/lock`, {})).status, 409);
+    assert.equal((await admin.post(`/v1/admin/boards/${offlineBoard.id}/unlock`, {})).status, 409);
+
+    const bulk = await admin.post('/v1/admin/boards/lock-all', {});
+    assert.equal(bulk.status, 200);
+    assert.equal(bulk.json.count, 1);
+
+    const boards = (await admin.get('/v1/admin/boards')).json.boards;
+    assert.equal(boards.find((entry) => entry.id === onlineBoard.id).status, 'locked');
+    assert.equal(boards.find((entry) => entry.id === offlineBoard.id).status, 'offline');
   });
 });

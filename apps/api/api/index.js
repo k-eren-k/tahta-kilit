@@ -48932,8 +48932,19 @@ var FIXED = {
   autoLockAt: "17:00"
 };
 var defaultSettings = () => ({ ...FIXED, schoolHours: { ...FIXED.schoolHours, days: [...FIXED.schoolHours.days] } });
-async function loadSettings() {
-  return defaultSettings();
+async function loadSettings(db, schoolId) {
+  const fallback = defaultSettings();
+  const stored = db?.settings ? await db.settings.findOne(schoolId ? { schoolId } : {}) : null;
+  if (!stored) return fallback;
+  const hours = stored.schoolHours && typeof stored.schoolHours === "object" ? stored.schoolHours : {};
+  return {
+    schoolHours: {
+      start: typeof hours.start === "string" ? hours.start : fallback.schoolHours.start,
+      end: typeof hours.end === "string" ? hours.end : fallback.schoolHours.end,
+      days: Array.isArray(hours.days) ? [...hours.days] : fallback.schoolHours.days
+    },
+    autoLockAt: stored.autoLockAt === null || typeof stored.autoLockAt === "string" ? stored.autoLockAt : fallback.autoLockAt
+  };
 }
 
 // src/seed.js
@@ -49137,6 +49148,10 @@ function text(value, { min = 1, max = 200 } = {}) {
 function integer(value, { min, max, fallback }) {
   if (value === void 0 && fallback !== void 0) return fallback;
   if (!Number.isInteger(value) || value < min || value > max) throw new ApiError(400, "validation");
+  return value;
+}
+function clock(value) {
+  if (typeof value !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) throw new ApiError(400, "validation");
   return value;
 }
 function username(value) {
@@ -49718,13 +49733,18 @@ __export(admin_teachers_exports, {
   register: () => register7
 });
 import { randomUUID as randomUUID9 } from "node:crypto";
+function boardIds(value) {
+  if (!Array.isArray(value)) throw new ApiError(400, "validation");
+  return [...new Set(value.map((id) => text(id, { max: 100 })))];
+}
 function describeTeacher(teacher) {
   return {
     id: teacher.id,
     fullName: teacher.fullName,
     username: teacher.username,
     disabled: teacher.disabled,
-    mustChangePassword: teacher.mustChangePassword
+    mustChangePassword: teacher.mustChangePassword,
+    allowedBoardIds: Array.isArray(teacher.allowedBoardIds) ? teacher.allowedBoardIds : []
   };
 }
 async function findTeacher(ctx) {
@@ -49748,7 +49768,8 @@ async function create(ctx) {
     username: username(ctx.body.username),
     passwordHash: hashPassword(plain),
     disabled: false,
-    mustChangePassword: true
+    mustChangePassword: true,
+    allowedBoardIds: ctx.body.allowedBoardIds !== void 0 ? boardIds(ctx.body.allowedBoardIds) : []
   };
   try {
     await ctx.db.teachers.insert(teacher);
@@ -49764,6 +49785,7 @@ async function update(ctx) {
   const changes = {};
   if (ctx.body.fullName !== void 0) changes.fullName = text(ctx.body.fullName, { max: 100 });
   if (ctx.body.disabled !== void 0) changes.disabled = Boolean(ctx.body.disabled);
+  if (ctx.body.allowedBoardIds !== void 0) changes.allowedBoardIds = boardIds(ctx.body.allowedBoardIds);
   const updated = { ...teacher, ...changes };
   if (Object.keys(changes).length) await ctx.db.teachers.update({ id: teacher.id }, { $set: changes });
   if (updated.disabled) await ctx.db.refreshTokens.delete({ userId: teacher.id });
@@ -49864,18 +49886,21 @@ async function remove2(ctx) {
 }
 async function unlock(ctx) {
   const board = await findBoard2(ctx);
+  if (describeBoard(board, ctx.now()).status === "offline") throw new ApiError(409, "board_offline");
   await queueCommand(ctx, { board, type: "unlock", subject: ctx.user.id, createdBy: `admin:${ctx.user.id}` });
   await audit2(ctx, "unlock_requested", board, {});
   return { ok: true };
 }
 async function lock(ctx) {
   const board = await findBoard2(ctx);
+  if (describeBoard(board, ctx.now()).status === "offline") throw new ApiError(409, "board_offline");
   await queueCommand(ctx, { board, type: "lock", subject: ctx.user.id, createdBy: `admin:${ctx.user.id}` });
   await audit2(ctx, "lock_requested", board);
   return { ok: true };
 }
 async function lockAll(ctx) {
-  const boards = await ctx.db.boards.find({});
+  const nowMs = ctx.now();
+  const boards = (await ctx.db.boards.find({})).filter((board) => describeBoard(board, nowMs).status !== "offline");
   await Promise.all(boards.map((board) => Promise.all([
     queueCommand(ctx, { board, type: "lock", subject: ctx.user.id, createdBy: `admin:${ctx.user.id}` }),
     audit2(ctx, "lock_requested", board, { bulk: true })
@@ -49955,9 +49980,49 @@ async function logs(ctx) {
   const names = new Map(boards.map((board) => [board.id, board.className]));
   return { logs: entries.map(({ expireAt, ...entry }) => ({ ...entry, className: names.get(entry.boardId) || null })) };
 }
+function schoolIdOf(ctx) {
+  return ctx.school?.id || ctx.user?.schoolId || "default";
+}
+async function getSettings(ctx) {
+  return { settings: await loadSettings(ctx.db, schoolIdOf(ctx)) };
+}
+async function updateSettings(ctx) {
+  const schoolId = schoolIdOf(ctx);
+  const current = await loadSettings(ctx.db, schoolId);
+  const body = ctx.body && typeof ctx.body === "object" && !Array.isArray(ctx.body) ? ctx.body : {};
+  const schoolHours = { ...current.schoolHours, days: [...current.schoolHours.days] };
+  if ("schoolHours" in body) {
+    if (!body.schoolHours || typeof body.schoolHours !== "object" || Array.isArray(body.schoolHours)) {
+      throw new ApiError(400, "validation");
+    }
+    if ("start" in body.schoolHours) schoolHours.start = clock(body.schoolHours.start);
+    if ("end" in body.schoolHours) schoolHours.end = clock(body.schoolHours.end);
+    if ("days" in body.schoolHours) {
+      if (!Array.isArray(body.schoolHours.days)) throw new ApiError(400, "validation");
+      const days = [...new Set(body.schoolHours.days.map((day) => integer(day, { min: 0, max: 6 })))];
+      if (!days.length) throw new ApiError(400, "validation");
+      schoolHours.days = days;
+    }
+  }
+  let autoLockAt = current.autoLockAt;
+  if ("autoLockAt" in body) {
+    autoLockAt = body.autoLockAt === null ? null : clock(body.autoLockAt);
+  }
+  const settings = { schoolHours, autoLockAt };
+  const existing = await ctx.db.settings.findOne({ schoolId });
+  if (existing) {
+    await ctx.db.settings.update({ schoolId }, { $set: settings });
+  } else {
+    await ctx.db.settings.insert({ schoolId, ...settings });
+  }
+  await writeAudit(ctx.db, ctx.now(), { actor: `admin:${ctx.user.id}`, action: "settings_updated", method: "phone", meta: settings });
+  return { settings };
+}
 function register10(router) {
   const admin = { auth: "admin" };
   router.add("GET", "/v1/admin/logs", logs, admin);
+  router.add("GET", "/v1/admin/settings", getSettings, admin);
+  router.add("PATCH", "/v1/admin/settings", updateSettings, admin);
 }
 
 // src/routes/admin-overview.js
@@ -50027,7 +50092,7 @@ async function collectOverview(ctx) {
       ctx.db.teachers.count({ disabled: { $ne: true } }),
       ctx.db.usbKeys.count({ revokedAt: null, validUntil: { $gt: nowMs } }),
       ctx.db.pairings.count({ status: "pending", expiresAt: { $gt: nowMs } }),
-      ctx.db.audits.count({})
+      ctx.db.audit.count({})
     ]);
     const dbLatencyMs = Math.max(1, Date.now() - dbStart);
     const counts = { total: boards.length, unlocked: 0, locked: 0, offline: 0 };

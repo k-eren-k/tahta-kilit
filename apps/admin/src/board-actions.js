@@ -21,6 +21,7 @@ export function createBoardActions({ client, onSessionEnd }) {
     lockAll: () => confirmed({ title: A.lockAllAsk, confirmLabel: T.lock, danger: true }, () => client.post(`${BOARDS_PATH}/lock-all`, {}), A.lockAllDone),
     rename: (id, className) => attempt(() => client.patch(`${BOARDS_PATH}/${id}`, { className })),
     pair: (code, className) => client.post(`${BOARDS_PATH}/pair`, { code, className }),
+    uninstall: (id, code) => client.post(`${BOARDS_PATH}/${id}/uninstall`, { code }),
     remove: (board) => confirmed({ title: A.deleteBoardTitle, message: `${board.className}. ${A.deleteBoardText}`, confirmLabel: T.delete, danger: true }, () => client.remove(`${BOARDS_PATH}/${board.id}`), A.boardDeleted),
   };
 }

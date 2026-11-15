@@ -77,6 +77,7 @@ async function remove(ctx) {
 
 async function unlock(ctx) {
   const board = await findBoard(ctx);
+  if (describeBoard(board, ctx.now()).status === 'offline') throw new ApiError(409, 'board_offline');
   await queueCommand(ctx, { board, type: 'unlock', subject: ctx.user.id, createdBy: `admin:${ctx.user.id}` });
   await audit(ctx, 'unlock_requested', board, {});
   return { ok: true };
@@ -84,13 +85,15 @@ async function unlock(ctx) {
 
 async function lock(ctx) {
   const board = await findBoard(ctx);
+  if (describeBoard(board, ctx.now()).status === 'offline') throw new ApiError(409, 'board_offline');
   await queueCommand(ctx, { board, type: 'lock', subject: ctx.user.id, createdBy: `admin:${ctx.user.id}` });
   await audit(ctx, 'lock_requested', board);
   return { ok: true };
 }
 
 async function lockAll(ctx) {
-  const boards = await ctx.db.boards.find({});
+  const nowMs = ctx.now();
+  const boards = (await ctx.db.boards.find({})).filter((board) => describeBoard(board, nowMs).status !== 'offline');
   await Promise.all(boards.map((board) => Promise.all([
     queueCommand(ctx, { board, type: 'lock', subject: ctx.user.id, createdBy: `admin:${ctx.user.id}` }),
     audit(ctx, 'lock_requested', board, { bulk: true }),

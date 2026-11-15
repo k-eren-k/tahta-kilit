@@ -69,6 +69,8 @@ jobs:
       - name: USB köprüsünü ekle
         if: matrix.app == 'teacher'
         run: sh tools/android-usb-bridge.sh apps/teacher
+      - name: Android bağımlılıklarını indir
+        run: cargo fetch --manifest-path apps/${{ matrix.app }}/src-tauri/Cargo.toml --target aarch64-linux-android
       - name: Android durum çubuğu ve dosya kaydetme
         run: sh tools/android-key-file-bridge.sh apps/${{ matrix.app }}
       - name: APK derle

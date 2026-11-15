@@ -5,6 +5,11 @@ import { hashPassword, temporaryPassword } from '../security.js';
 import { writeAudit } from '../audit.js';
 import { text, username } from '../validate.js';
 
+function boardIds(value) {
+  if (!Array.isArray(value)) throw new ApiError(400, 'validation');
+  return [...new Set(value.map((id) => text(id, { max: 100 })))];
+}
+
 function describeTeacher(teacher) {
   return {
     id: teacher.id,
@@ -12,6 +17,7 @@ function describeTeacher(teacher) {
     username: teacher.username,
     disabled: teacher.disabled,
     mustChangePassword: teacher.mustChangePassword,
+    allowedBoardIds: Array.isArray(teacher.allowedBoardIds) ? teacher.allowedBoardIds : [],
   };
 }
 
@@ -40,6 +46,7 @@ async function create(ctx) {
     passwordHash: hashPassword(plain),
     disabled: false,
     mustChangePassword: true,
+    allowedBoardIds: ctx.body.allowedBoardIds !== undefined ? boardIds(ctx.body.allowedBoardIds) : [],
   };
   try {
     await ctx.db.teachers.insert(teacher);
@@ -56,6 +63,7 @@ async function update(ctx) {
   const changes = {};
   if (ctx.body.fullName !== undefined) changes.fullName = text(ctx.body.fullName, { max: 100 });
   if (ctx.body.disabled !== undefined) changes.disabled = Boolean(ctx.body.disabled);
+  if (ctx.body.allowedBoardIds !== undefined) changes.allowedBoardIds = boardIds(ctx.body.allowedBoardIds);
   const updated = { ...teacher, ...changes };
   if (Object.keys(changes).length) await ctx.db.teachers.update({ id: teacher.id }, { $set: changes });
   if (updated.disabled) await ctx.db.refreshTokens.delete({ userId: teacher.id });

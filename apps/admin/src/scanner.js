@@ -187,7 +187,7 @@ async function scanNative() {
       }, A.closeCamera);
       overlay = h('div', { class: 'scan-overlay' }, h('p', {}, A.scanning), h('div', { class: 'scan-frame' }), cancel);
       document.body.append(overlay);
-      const result = await plugin.scan({ windowed: true });
+      const result = await plugin.scan({ windowed: true, formats: [plugin.Format?.QRCode || 'QR_CODE'] });
       if (!cancelled) {
         const code = extractCode(result && result.content);
         if (!code) {
@@ -276,18 +276,20 @@ async function scanBrowser() {
       async function look() {
         if (!active) return;
         if (video && video.readyState >= 2 && video.videoWidth > 0) {
-          let code = null;
-          if (detector) {
-            const found = await detector.detect(video).catch(() => []);
-            code = found.map((item) => extractCode(item.rawValue)).find(Boolean) || null;
-          }
-          if (!code) {
-            code = extractCode(decodeCanvas(canvas, ctx, video, video.videoWidth, video.videoHeight));
-          }
-          if (code) {
-            vibrate(20);
-            return finish(code);
-          }
+          try {
+            let code = null;
+            if (detector) {
+              const found = await detector.detect(video).catch(() => []);
+              code = found.map((item) => extractCode(item.rawValue)).find(Boolean) || null;
+            }
+            if (!code) {
+              code = extractCode(decodeCanvas(canvas, ctx, video, video.videoWidth, video.videoHeight));
+            }
+            if (code) {
+              vibrate(20);
+              return finish(code);
+            }
+          } catch {}
         }
         if (active) timer = setTimeout(look, SCAN_INTERVAL_MS);
       }

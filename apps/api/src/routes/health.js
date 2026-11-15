@@ -35,7 +35,7 @@ async function collectOverview(ctx) {
       ctx.db.teachers.count({ disabled: { $ne: true } }),
       ctx.db.usbKeys.count({ revokedAt: null, validUntil: { $gt: nowMs } }),
       ctx.db.pairings.count({ status: 'pending', expiresAt: { $gt: nowMs } }),
-      ctx.db.audits.count({}),
+      ctx.db.audit.count({}),
     ]);
     const dbLatencyMs = Math.max(1, Date.now() - dbStart);
     const counts = { total: boards.length, unlocked: 0, locked: 0, offline: 0 };

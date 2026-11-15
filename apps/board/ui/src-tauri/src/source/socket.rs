@@ -19,6 +19,14 @@ pub fn submit_code(code: &str) {
     }
 }
 
+pub fn lock_board() {
+    let mut writer = WRITER.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    if let Some(stream) = writer.as_mut() {
+        let line = format!("{}\n", serde_json::json!({ "lock": true }));
+        let _ = stream.write_all(line.as_bytes());
+    }
+}
+
 
 fn socket_path() -> String {
     match std::env::var("SOCKET_PATH") {
