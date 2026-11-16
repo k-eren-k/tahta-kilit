@@ -1,6 +1,4 @@
 mod guard;
-#[cfg(target_os = "linux")]
-mod linuxlock;
 mod source;
 #[cfg(windows)]
 mod winlock;
@@ -35,12 +33,42 @@ pub fn publish(app: &AppHandle, view: Value) {
 }
 
 pub fn run() {
+    #[cfg(target_os = "linux")]
+    let _linux_lock = {
+        if std::env::var_os("TAHTA_DROPPED_ROOT").is_none() {
+            if let Ok(sudo_user) = std::env::var("SUDO_USER") {
+                let target = sudo_user.trim();
+                if !target.is_empty() && target != "root" {
+                    if let Ok(exe) = std::env::current_exe() {
+                        let _ = std::process::Command::new("sudo")
+                            .args(["-E", "-u", target, "env", "TAHTA_DROPPED_ROOT=1"])
+                            .arg(exe)
+                            .spawn();
+                        return;
+                    }
+                }
+            }
+        }
+        for (key, value) in [
+            ("WEBKIT_DISABLE_DMABUF_RENDERER", "1"),
+            ("WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS", "1"),
+            ("GDK_BACKEND", "x11"),
+            ("NO_AT_BRIDGE", "1"),
+        ] {
+            if std::env::var_os(key).is_none() {
+                std::env::set_var(key, value);
+            }
+        }
+        let Ok(listener) = std::net::TcpListener::bind("127.0.0.1:47391") else {
+            return;
+        };
+        listener
+    };
     #[cfg(windows)]
     {
         if !winlock::single_instance() {
             return;
         }
-        winlock::protect_process();
     }
     tauri::Builder::default()
         .manage(Shared { view: Mutex::new(locked_offline()) })

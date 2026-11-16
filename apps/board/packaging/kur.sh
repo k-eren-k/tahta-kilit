@@ -19,5 +19,12 @@ else
   apt-get update && apt-get install -y "$DEB"
 fi
 echo "Kurulum tamamlandi."
+if [ -n "${DISPLAY:-}" ] && [ -x /usr/bin/tahta-kilit-board ]; then
+  if [ "$(id -u)" -eq 0 ] && [ -n "${SUDO_USER:-}" ]; then
+    sudo -E -u "$SUDO_USER" /usr/bin/tahta-kilit-board >/dev/null 2>&1 &
+  elif [ "$(id -u)" -ne 0 ]; then
+    /usr/bin/tahta-kilit-board >/dev/null 2>&1 &
+  fi
+fi
 printf "Kapatmak icin Enter'a basin..."
 read -r _ || true

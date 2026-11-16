@@ -5,764 +5,562 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="referrer" content="no-referrer" />
 <meta name="robots" content="noindex,nofollow" />
-<meta name="theme-color" content="#090b10" />
-<title>Tahta Kilit API · Sistem Durumu</title>
+<meta name="theme-color" content="#060a0d" />
+<meta name="color-scheme" content="dark" />
+<title>Tahta Kilit API · Canlı Telemetri</title>
 <link rel="icon" href="../icon.png" type="image/png" />
 <style>
-:root {
-  --bg: #090b10;
-  --surface: #11151f;
-  --surface-2: #161b28;
-  --border: rgba(255, 255, 255, 0.08);
-  --border-hi: rgba(255, 255, 255, 0.15);
-  --text: #f3f4f6;
-  --muted: #9ca3af;
-  --dim: #6b7280;
-  --accent: #3b82f6;
-  --ok: #10b981;
-  --ok-bg: rgba(16, 185, 129, 0.12);
-  --warn: #f59e0b;
-  --warn-bg: rgba(245, 158, 11, 0.12);
-  --bad: #ef4444;
-  --bad-bg: rgba(239, 68, 68, 0.12);
-  --radius: 14px;
-  --radius-sm: 10px;
-  --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-}
-
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-}
-
-html, body {
-  background: var(--bg);
-  color: var(--text);
-  font-family: var(--sans);
-  font-size: 14px;
-  line-height: 1.5;
-  -webkit-font-smoothing: antialiased;
-  min-height: 100vh;
-}
-
-body {
-  background-image: radial-gradient(700px 320px at 50% -80px, rgba(59, 130, 246, 0.14), transparent 70%);
-  padding: 24px 16px 48px;
-}
-
-.container {
-  max-width: 1040px;
-  margin: 0 auto;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.topbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  flex-wrap: wrap;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 16px 18px;
-}
-
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-}
-
-.logo {
-  width: 42px;
-  height: 42px;
-  border-radius: 12px;
-  background: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  display: grid;
-  place-items: center;
-  padding: 3px;
-  overflow: hidden;
-  flex-shrink: 0;
-}
-
-.logo img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  display: block;
-}
-
-.nav-pills {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.nav-pill {
-  text-decoration: none;
-  color: var(--muted);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  padding: 6px 12px;
-  font-size: 12px;
-  font-weight: 500;
-  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
-}
-
-.nav-pill:hover {
-  color: var(--text);
-  border-color: var(--border-hi);
-  background: var(--surface-2);
-}
-
-.brand-meta {
-  min-width: 0;
-}
-
-.brand-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-}
-
-.version-pill {
-  font-family: var(--mono);
-  font-size: 11px;
-  font-weight: 600;
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: rgba(59, 130, 246, 0.14);
-  color: #93c5fd;
-  border: 1px solid rgba(59, 130, 246, 0.28);
-}
-
-.brand-school {
-  color: var(--muted);
-  font-size: 12.5px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 540px;
-}
-
-.topbar-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12.5px;
-  font-weight: 600;
-  padding: 6px 12px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--surface-2);
-}
-
-.badge-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: currentColor;
-}
-
-.badge.ok {
-  color: var(--ok);
-  background: var(--ok-bg);
-  border-color: rgba(16, 185, 129, 0.3);
-}
-
-.badge.warn {
-  color: var(--warn);
-  background: var(--warn-bg);
-  border-color: rgba(245, 158, 11, 0.3);
-}
-
-.badge.bad {
-  color: var(--bad);
-  background: var(--bad-bg);
-  border-color: rgba(239, 68, 68, 0.3);
-}
-
-.toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 12px 16px;
-}
-
-.origin-box {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  flex-wrap: wrap;
-}
-
-.origin-label {
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.origin-url {
-  font-family: var(--mono);
-  font-size: 12.5px;
-  color: var(--text);
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  padding: 4px 10px;
-  border-radius: 8px;
-  word-break: break-all;
-}
-
-.controls {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.btn, .select {
-  height: 34px;
-  padding: 0 12px;
-  border-radius: 8px;
-  border: 1px solid var(--border-hi);
-  background: var(--surface-2);
-  color: var(--text);
-  font-family: var(--sans);
-  font-size: 12.5px;
-  font-weight: 600;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  transition: border-color 0.15s, background 0.15s;
-}
-
-.btn:hover, .select:hover {
-  border-color: rgba(96, 165, 250, 0.5);
-}
-
-.btn-primary {
-  background: var(--accent);
-  border-color: rgba(96, 165, 250, 0.4);
-  color: #ffffff;
-}
-
-.btn-primary:hover {
-  background: #2563eb;
-}
-
-.alert {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 14px 16px;
-  border-radius: var(--radius);
-  background: var(--bad-bg);
-  border: 1px solid rgba(239, 68, 68, 0.35);
-  color: #fecaca;
-}
-
-.alert[hidden] {
-  display: none !important;
-}
-
-.alert-title {
-  font-weight: 700;
-  font-size: 13.5px;
-  color: #ffffff;
-}
-
-.alert-desc {
-  font-size: 12.5px;
-  color: #fca5a5;
-}
-
-.kpi-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 12px;
-}
-
-.kpi {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.kpi-label {
-  color: var(--muted);
-  font-size: 11.5px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.kpi-val {
-  font-size: 22px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-.dot.ok { background: var(--ok); }
-.dot.warn { background: var(--warn); }
-.dot.bad { background: var(--bad); }
-
-.kpi-sub {
-  color: var(--muted);
-  font-size: 12px;
-  font-family: var(--mono);
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  padding-top: 8px;
-  border-top: 1px solid var(--border);
-}
-
-.main-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
-}
-
-.panel {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.panel-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.panel-title {
-  font-size: 14.5px;
-  font-weight: 700;
-}
-
-.panel-note {
-  font-family: var(--mono);
-  font-size: 11.5px;
-  color: var(--muted);
-}
-
-.stats-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
-}
-
-.stat-box {
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 12px;
-}
-
-.stat-name {
-  color: var(--muted);
-  font-size: 11.5px;
-}
-
-.stat-num {
-  font-family: var(--mono);
-  font-size: 20px;
-  font-weight: 700;
-  margin-top: 2px;
-  font-variant-numeric: tabular-nums;
-}
-
-.stat-num.ok { color: var(--ok); }
-.stat-num.accent { color: #60a5fa; }
-
-.ratio-bar {
-  display: flex;
-  height: 7px;
-  border-radius: 999px;
-  overflow: hidden;
-  background: var(--surface-2);
-  gap: 2px;
-}
-
-.ratio-seg {
-  height: 100%;
-  transition: width 0.25s ease;
-}
-
-.ratio-seg.unlocked { background: var(--ok); }
-.ratio-seg.locked { background: var(--accent); }
-.ratio-seg.offline { background: #374151; }
-
-.ratio-legend {
-  display: flex;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
-  font-family: var(--mono);
-  font-size: 11.5px;
-  color: var(--muted);
-}
-
-.kv-list {
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-}
-
-.kv-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  background: var(--surface-2);
-  border-bottom: 1px solid var(--border);
-  font-size: 12.5px;
-}
-
-.kv-row:last-child {
-  border-bottom: 0;
-}
-
-.kv-key {
-  color: var(--muted);
-}
-
-.kv-val {
-  font-family: var(--mono);
-  font-weight: 600;
-  color: var(--text);
-  text-align: right;
-  word-break: break-all;
-}
-
-.ep-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 8px;
-}
-
-.ep-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 9px 11px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  font-family: var(--mono);
-  font-size: 11.5px;
-}
-
-.ep-left {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-}
-
-.method {
-  font-size: 10px;
-  font-weight: 700;
-  padding: 2px 5px;
-  border-radius: 4px;
-  background: rgba(59, 130, 246, 0.16);
-  color: #93c5fd;
-  flex-shrink: 0;
-}
-
-.method.get {
-  background: rgba(16, 185, 129, 0.16);
-  color: var(--ok);
-}
-
-.ep-path {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.ep-status {
-  color: var(--ok);
-  flex-shrink: 0;
-}
-
-.ep-status.off {
-  color: var(--bad);
-}
-
-.json-box {
-  background: #06080d;
-  border: 1px solid var(--border-hi);
-  border-radius: var(--radius);
-  padding: 14px;
-  font-family: var(--mono);
-  font-size: 12px;
-  color: #93c5fd;
-  overflow-x: auto;
-  white-space: pre-wrap;
-  max-height: 280px;
-}
-
-.json-box[hidden] {
-  display: none !important;
-}
-
-.footer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  color: var(--dim);
-  font-size: 12px;
-  padding: 4px 2px;
-}
-
-@media (max-width: 860px) {
-  .kpi-grid {
-    grid-template-columns: repeat(2, 1fr);
+  :root {
+    --bg: #060a0d;
+    --glass: rgba(16, 24, 32, 0.72);
+    --glass-2: rgba(24, 36, 48, 0.56);
+    --ink: #f4f7fa;
+    --muted: #93a4b5;
+    --dim: #607285;
+    --line: rgba(255, 255, 255, 0.08);
+    --line-top: rgba(255, 255, 255, 0.16);
+    --teal: #14b8a6;
+    --cyan: #22d3ee;
+    --ok: #34d399;
+    --ok-bg: rgba(52, 211, 153, 0.14);
+    --warn: #fbbf24;
+    --warn-bg: rgba(251, 191, 36, 0.14);
+    --bad: #fb7185;
+    --bad-bg: rgba(251, 113, 133, 0.14);
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   }
-  .main-grid {
-    grid-template-columns: 1fr;
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    min-height: 100%;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 14px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
   }
-}
-
-@media (max-width: 540px) {
-  body {
-    padding: 12px 10px 32px;
+  .ambient {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    background:
+      radial-gradient(900px 460px at 12% -8%, rgba(20, 184, 166, 0.18), transparent 62%),
+      radial-gradient(720px 420px at 92% 4%, rgba(34, 211, 238, 0.12), transparent 58%),
+      radial-gradient(640px 400px at 50% 105%, rgba(15, 76, 92, 0.22), transparent 65%);
   }
-  .topbar, .toolbar, .panel, .kpi {
-    padding: 14px;
+  .page {
+    position: relative;
+    z-index: 1;
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 26px 20px 48px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
   }
-  .brand-school {
-    white-space: normal;
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+  }
+  .logo {
+    width: 48px;
+    height: 48px;
+    border-radius: 15px;
+    background: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+    padding: 4px;
+    flex-shrink: 0;
+  }
+  .logo img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .brand-title {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+  }
+  .pill-ver {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--cyan);
+    background: rgba(34, 211, 238, 0.12);
+    border: 1px solid rgba(34, 211, 238, 0.28);
+    padding: 2px 9px;
+    border-radius: 999px;
+  }
+  .brand-sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+  .nav-pill-bar {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px;
+    background: var(--glass);
+    backdrop-filter: blur(16px);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+  }
+  .nav-pill-bar a {
+    text-decoration: none;
+    color: var(--muted);
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 7px 14px;
+    border-radius: 999px;
+    transition: all 0.16s ease;
+  }
+  .nav-pill-bar a:hover {
+    color: var(--ink);
+    background: rgba(255, 255, 255, 0.09);
+  }
+  .glass-card {
+    background: var(--glass);
+    backdrop-filter: blur(22px);
+    -webkit-backdrop-filter: blur(22px);
+    border: 1px solid var(--line);
+    border-top-color: var(--line-top);
+    border-radius: 22px;
+    box-shadow: 0 20px 44px rgba(0, 0, 0, 0.35);
+  }
+  .hero {
+    padding: 20px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .hero-main {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .hero-left {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .pulse-wrap {
+    position: relative;
+    width: 16px;
+    height: 16px;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+  }
+  .pulse-ring {
+    position: absolute;
+    inset: -5px;
+    border-radius: 50%;
+    opacity: 0.45;
+    animation: ping 2.2s cubic-bezier(0, 0, 0.2, 1) infinite;
+  }
+  .pulse-core { width: 12px; height: 12px; border-radius: 50%; position: relative; }
+  .state-ok .pulse-ring, .state-ok .pulse-core { background: var(--ok); }
+  .state-warn .pulse-ring, .state-warn .pulse-core { background: var(--warn); }
+  .state-bad .pulse-ring, .state-bad .pulse-core { background: var(--bad); }
+  @keyframes ping {
+    75%, 100% { transform: scale(1.9); opacity: 0; }
+  }
+  .hero-title { font-size: 21px; font-weight: 700; letter-spacing: -0.025em; }
+  .hero-desc { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .hero-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .countdown-chip {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--muted);
+    background: var(--glass-2);
+    border: 1px solid var(--line);
+    padding: 6px 11px;
+    border-radius: 999px;
+  }
+  .toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+  }
+  .origin-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(6, 10, 13, 0.55);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 6px 10px;
+    max-width: 100%;
+  }
+  .origin-tag { font-size: 11.5px; color: var(--dim); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+  .origin-url { font-family: var(--mono); font-size: 12px; color: var(--cyan); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .btn-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .btn, .select {
+    appearance: none;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink);
+    background: var(--glass-2);
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    padding: 7px 12px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .btn:hover, .select:hover { border-color: rgba(255, 255, 255, 0.22); background: rgba(34, 48, 62, 0.72); }
+  .btn-accent {
+    background: linear-gradient(135deg, #0f766e, #0891b2);
+    border-color: rgba(34, 211, 238, 0.35);
+    color: #ffffff;
+  }
+  .btn-accent:hover { filter: brightness(1.1); }
+  .btn-xs { padding: 4px 9px; font-size: 11.5px; border-radius: 8px; }
+  .alert {
+    background: var(--bad-bg);
+    border: 1px solid rgba(251, 113, 133, 0.35);
+    color: #fecdd3;
+    border-radius: 16px;
+    padding: 13px 16px;
+    font-size: 13px;
+  }
+  .json-box {
+    background: rgba(4, 7, 10, 0.92);
+    border: 1px solid var(--line);
+    color: #a5f3fc;
+    border-radius: 18px;
+    padding: 16px;
+    font-family: var(--mono);
+    font-size: 12px;
+    overflow: auto;
+    max-height: 290px;
   }
   .kpi-grid {
-    grid-template-columns: 1fr 1fr;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .kpi {
+    padding: 16px 18px;
+    border-radius: 18px;
+  }
+  .kpi-top { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--muted); font-weight: 600; }
+  .kpi-val {
+    margin-top: 8px;
+    font-size: 23px;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    display: flex;
+    align-items: center;
     gap: 8px;
   }
-  .kpi-val {
-    font-size: 18px;
+  .kpi-sub {
+    margin-top: 8px;
+    font-size: 12px;
+    color: var(--dim);
+    display: flex;
+    justify-content: space-between;
   }
-  .stats-grid {
-    grid-template-columns: repeat(2, 1fr);
+  .kpi-sub b { color: var(--ink); font-weight: 600; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .dot.ok { background: var(--ok); }
+  .dot.warn { background: var(--warn); }
+  .dot.bad { background: var(--bad); }
+  .bento {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    gap: 14px;
   }
+  .panel {
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .panel-title { font-size: 15px; font-weight: 700; letter-spacing: -0.015em; }
+  .panel-meta { font-family: var(--mono); font-size: 11.5px; color: var(--dim); }
+  .donut-wrap {
+    display: grid;
+    grid-template-columns: 132px 1fr;
+    gap: 16px;
+    align-items: center;
+  }
+  .donut-box {
+    position: relative;
+    width: 132px;
+    height: 132px;
+    display: grid;
+    place-items: center;
+  }
+  .donut-svg { width: 132px; height: 132px; transform: rotate(-90deg); }
+  .donut-center {
+    position: absolute;
+    text-align: center;
+  }
+  .donut-num { font-size: 24px; font-weight: 700; letter-spacing: -0.03em; line-height: 1; }
+  .donut-lbl { font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .mini-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+  .mini-stat {
+    background: var(--glass-2);
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    padding: 10px 12px;
+  }
+  .mini-name { font-size: 11.5px; color: var(--muted); }
+  .mini-val { font-size: 19px; font-weight: 700; margin-top: 2px; letter-spacing: -0.02em; }
+  .mini-val.ok { color: var(--ok); }
+  .mini-val.cyan { color: var(--cyan); }
+  .spark-box {
+    background: rgba(6, 10, 13, 0.55);
+    border: 1px solid var(--line);
+    border-radius: 15px;
+    padding: 12px 14px 8px;
+  }
+  .spark-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11.5px;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .spark-head b { color: var(--cyan); font-family: var(--mono); }
+  .spark-svg { width: 100%; height: 64px; display: block; overflow: visible; }
+  .kv-list { display: flex; flex-direction: column; }
+  .kv-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line);
+    font-size: 12.5px;
+  }
+  .kv-row:last-child { border-bottom: 0; }
+  .kv-k { color: var(--muted); }
+  .kv-v { font-family: var(--mono); font-weight: 600; text-align: right; }
   .ep-grid {
-    grid-template-columns: 1fr;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
   }
-  .controls {
-    width: 100%;
+  .ep-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: var(--glass-2);
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    padding: 8px 10px;
+    font-size: 11.5px;
   }
-  .controls .btn, .controls .select {
-    flex: 1;
+  .ep-path { font-family: var(--mono); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ep-badge { font-weight: 700; color: var(--ok); flex-shrink: 0; }
+  .ep-badge.down { color: var(--bad); }
+  .footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--dim);
+    padding: 4px 2px 0;
   }
-}
+  @media (max-width: 860px) {
+    .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .bento { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 540px) {
+    .donut-wrap { grid-template-columns: 1fr; justify-items: center; }
+    .mini-grid { width: 100%; }
+    .ep-grid { grid-template-columns: 1fr; }
+  }
 </style>
 </head>
 <body>
-<div class="container">
+<div class="ambient" aria-hidden="true"></div>
+<main class="page">
   <header class="topbar">
     <div class="brand">
-      <div class="logo">
-        <img src="../icon.png" alt="Tahta Kilit" />
-      </div>
-      <div class="brand-meta">
+      <div class="logo"><img src="../icon.png" alt="Tahta Kilit" /></div>
+      <div>
         <div class="brand-title">
           <span>Tahta Kilit API</span>
-          <span id="versionTag" class="version-pill">v0.3.0</span>
+          <span id="versionTag" class="pill-ver">v0.3.0</span>
         </div>
-        <div class="brand-school">Şehit Mustafa Karasakal Çok Programlı Anadolu Lisesi</div>
+        <div class="brand-sub">Şehit Mustafa Karasakal Çok Programlı Anadolu Lisesi</div>
       </div>
     </div>
-    <div class="topbar-actions">
-      <nav class="nav-pills" aria-label="Hızlı geçiş">
-        <a class="nav-pill" href="/">Ana Sayfa</a>
-        <a class="nav-pill" href="/ogretmen/">Öğretmen</a>
-        <a class="nav-pill" href="/idare/">İdare</a>
-      </nav>
-      <div id="badge" class="badge warn">
-        <span class="badge-dot"></span>
-        <span id="badgeText">Kontrol ediliyor</span>
-      </div>
-    </div>
+    <nav class="nav-pill-bar" aria-label="Uygulamalar">
+      <a href="/">Ana Sayfa</a>
+      <a href="/ogretmen/">Öğretmen</a>
+      <a href="/idare/">İdare</a>
+    </nav>
   </header>
 
-  <div class="toolbar">
-    <div class="origin-box">
-      <span class="origin-label">Sunucu Adresi:</span>
-      <code id="serverOrigin" class="origin-url">—</code>
-      <button id="copyUrl" type="button" class="btn">Kopyala</button>
+  <section id="heroCard" class="glass-card hero state-warn">
+    <div class="hero-main">
+      <div class="hero-left">
+        <div class="pulse-wrap">
+          <span class="pulse-ring"></span>
+          <span class="pulse-core"></span>
+        </div>
+        <div>
+          <div id="heroTitle" class="hero-title">Telemetri yükleniyor…</div>
+          <div id="heroSub" class="hero-desc">Canlı sunucu ve veritabanı durumu ölçülüyor</div>
+        </div>
+      </div>
+      <div class="hero-right">
+        <span id="countdownText" class="countdown-chip">Yenileme: 30 sn</span>
+      </div>
     </div>
-    <div class="controls">
-      <select id="intervalSelect" class="select" aria-label="Yenileme sıklığı">
-        <option value="10000">10 sn</option>
-        <option value="30000" selected>30 sn</option>
-        <option value="60000">60 sn</option>
-        <option value="0">Duraklat</option>
-      </select>
-      <button id="toggleJson" type="button" class="btn">{ } JSON</button>
-      <button id="checkBtn" type="button" class="btn btn-primary">Yenile</button>
+    <div class="toolbar">
+      <div class="origin-chip">
+        <span class="origin-tag">API</span>
+        <code id="serverOrigin" class="origin-url">—</code>
+        <button id="copyUrl" type="button" class="btn btn-xs">Kopyala</button>
+      </div>
+      <div class="btn-group">
+        <select id="intervalSelect" class="select" aria-label="Yenileme sıklığı">
+          <option value="10000">10 sn</option>
+          <option value="30000" selected>30 sn</option>
+          <option value="60000">60 sn</option>
+          <option value="0">Duraklat</option>
+        </select>
+        <button id="toggleJson" type="button" class="btn">{ } JSON</button>
+        <button id="checkBtn" type="button" class="btn btn-accent">Şimdi Ölç</button>
+      </div>
     </div>
-  </div>
+  </section>
 
-  <div id="alertBox" class="alert" hidden>
-    <div>
-      <div class="alert-title">Sunucuya şu anda ulaşılamıyor</div>
-      <div id="alertMsg" class="alert-desc">Bağlantı yeniden deneniyor.</div>
-    </div>
-  </div>
-
+  <div id="alertBox" class="alert" hidden>Sunucuya ulaşılamıyor. Ağ bağlantısı veya servis durumu kontrol ediliyor.</div>
   <pre id="rawJson" class="json-box" hidden></pre>
 
-  <div class="kpi-grid">
-    <div class="kpi">
-      <div class="kpi-label">Servis Durumu</div>
-      <div class="kpi-val"><span id="apiDot" class="dot warn"></span><span id="apiState">Bekleniyor</span></div>
+  <section class="kpi-grid">
+    <div class="glass-card kpi">
+      <div class="kpi-top"><span>API Servisi</span><span id="apiDot" class="dot warn"></span></div>
+      <div id="apiState" class="kpi-val">Bekleniyor</div>
       <div class="kpi-sub"><span>Başarım</span><b id="successRate">%100</b></div>
     </div>
-    <div class="kpi">
-      <div class="kpi-label">Veri Deposu</div>
-      <div class="kpi-val"><span id="dbDot" class="dot warn"></span><span id="dbState">—</span></div>
+    <div class="glass-card kpi">
+      <div class="kpi-top"><span>Veri Deposu</span><span id="dbDot" class="dot warn"></span></div>
+      <div id="dbState" class="kpi-val">—</div>
       <div class="kpi-sub"><span>DB Yanıtı</span><b id="dbLatency">—</b></div>
     </div>
-    <div class="kpi">
-      <div class="kpi-label">Ağ Gecikmesi</div>
+    <div class="glass-card kpi">
+      <div class="kpi-top"><span>Ağ Gecikmesi</span><span class="dot ok"></span></div>
       <div id="netLatency" class="kpi-val">—</div>
       <div class="kpi-sub"><span>Ortalama</span><b id="netAvg">—</b></div>
     </div>
-    <div class="kpi">
-      <div class="kpi-label">Çalışma Süresi</div>
+    <div class="glass-card kpi">
+      <div class="kpi-top"><span>Çalışma Süresi</span><span class="dot ok"></span></div>
       <div id="uptimeMain" class="kpi-val">—</div>
       <div class="kpi-sub"><span>Bellek</span><b id="memMain">—</b></div>
     </div>
-  </div>
+  </section>
 
-  <div class="main-grid">
-    <section class="panel">
+  <section class="bento">
+    <div class="glass-card panel">
       <div class="panel-head">
-        <h2 class="panel-title">Akıllı Tahta ve Okul Özeti</h2>
-        <span id="syncTime" class="panel-note">Son kontrol: —</span>
+        <h2 class="panel-title">Okul ve Tahta Dağılımı</h2>
+        <span id="syncTime" class="panel-meta">Son kontrol: —</span>
       </div>
-      <div class="stats-grid">
-        <div class="stat-box">
-          <div class="stat-name">Toplam Tahta</div>
-          <div id="boardTotal" class="stat-num accent">—</div>
+      <div class="donut-wrap">
+        <div class="donut-box">
+          <svg class="donut-svg" viewBox="0 0 120 120">
+            <circle cx="60" cy="60" r="46" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="12" />
+            <circle id="ringUnlocked" cx="60" cy="60" r="46" fill="none" stroke="#34d399" stroke-width="12" stroke-linecap="round" stroke-dasharray="0 289" />
+            <circle id="ringLocked" cx="60" cy="60" r="46" fill="none" stroke="#22d3ee" stroke-width="12" stroke-linecap="round" stroke-dasharray="0 289" />
+          </svg>
+          <div class="donut-center">
+            <div id="boardTotal" class="donut-num">0</div>
+            <div class="donut-lbl">Tahta</div>
+          </div>
         </div>
-        <div class="stat-box">
-          <div class="stat-name">Açık Tahta</div>
-          <div id="boardUnlocked" class="stat-num ok">—</div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-name">Kilitli Tahta</div>
-          <div id="boardLocked" class="stat-num">—</div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-name">Çevrimdışı</div>
-          <div id="boardOffline" class="stat-num">—</div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-name">Öğretmen</div>
-          <div id="teacherCount" class="stat-num">—</div>
-        </div>
-        <div class="stat-box">
-          <div class="stat-name">Aktif USB Anahtar</div>
-          <div id="keyCount" class="stat-num ok">—</div>
+        <div class="mini-grid">
+          <div class="mini-stat"><div class="mini-name">Açık Tahta</div><div id="boardUnlocked" class="mini-val ok">—</div></div>
+          <div class="mini-stat"><div class="mini-name">Kilitli Tahta</div><div id="boardLocked" class="mini-val cyan">—</div></div>
+          <div class="mini-stat"><div class="mini-name">Çevrimdışı</div><div id="boardOffline" class="mini-val">—</div></div>
+          <div class="mini-stat"><div class="mini-name">Öğretmen / USB</div><div id="teacherUsb" class="mini-val">—</div></div>
         </div>
       </div>
-      <div class="ratio-bar" aria-hidden="true">
-        <div id="segUnlocked" class="ratio-seg unlocked" style="width:0%"></div>
-        <div id="segLocked" class="ratio-seg locked" style="width:0%"></div>
-        <div id="segOffline" class="ratio-seg offline" style="width:100%"></div>
+      <div class="spark-box">
+        <div class="spark-head">
+          <span>Canlı Yanıt Gecikmesi (Son 20 Ölçüm)</span>
+          <b id="sparkRange">—</b>
+        </div>
+        <svg id="sparkSvg" class="spark-svg" viewBox="0 0 360 64" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="sparkFill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.35" />
+              <stop offset="100%" stop-color="#22d3ee" stop-opacity="0.0" />
+            </linearGradient>
+          </defs>
+          <path id="sparkArea" d="" fill="url(#sparkFill)" />
+          <path id="sparkLine" d="" fill="none" stroke="#22d3ee" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
       </div>
-      <div class="ratio-legend">
-        <span>Açık: <b id="pctUnlocked">%0</b></span>
-        <span>Kilitli: <b id="pctLocked">%0</b></span>
-        <span>Çevrimdışı: <b id="pctOffline">%0</b></span>
-      </div>
-    </section>
+    </div>
 
-    <section class="panel">
+    <div class="glass-card panel">
       <div class="panel-head">
-        <h2 class="panel-title">Sistem ve Ortam Bilgileri</h2>
-        <span id="countdownText" class="panel-note">10 sn</span>
+        <h2 class="panel-title">Sunucu ve Uç Noktalar</h2>
+        <span id="regionInfo" class="panel-meta">—</span>
       </div>
       <div class="kv-list">
-        <div class="kv-row"><span class="kv-key">Sunucu Saati</span><span id="serverTime" class="kv-val">—</span></div>
-        <div class="kv-row"><span class="kv-key">Çalışma Ortamı</span><span id="runtimeInfo" class="kv-val">—</span></div>
-        <div class="kv-row"><span class="kv-key">Bölge / Platform</span><span id="regionInfo" class="kv-val">—</span></div>
-        <div class="kv-row"><span class="kv-key">İşlenen İstek</span><span id="reqInfo" class="kv-val">—</span></div>
-        <div class="kv-row"><span class="kv-key">Bekleyen Eşleşme / Kayıt</span><span id="auditInfo" class="kv-val">—</span></div>
+        <div class="kv-row"><span class="kv-k">Sunucu Saati</span><span id="serverTime" class="kv-v">—</span></div>
+        <div class="kv-row"><span class="kv-k">Çalışma Ortamı</span><span id="runtimeInfo" class="kv-v">—</span></div>
+        <div class="kv-row"><span class="kv-k">İşlenen İstek</span><span id="reqInfo" class="kv-v">—</span></div>
+        <div class="kv-row"><span class="kv-k">Eşleşme / Denetim</span><span id="auditInfo" class="kv-v">—</span></div>
       </div>
       <div class="ep-grid">
-        <div class="ep-row"><div class="ep-left"><span class="method get">GET</span><span class="ep-path">/v1/health</span></div><span class="ep-status" data-ep>● Aktif</span></div>
-        <div class="ep-row"><div class="ep-left"><span class="method">POST</span><span class="ep-path">/v1/board/poll</span></div><span class="ep-status" data-ep>● Aktif</span></div>
-        <div class="ep-row"><div class="ep-left"><span class="method">POST</span><span class="ep-path">/v1/auth/login</span></div><span class="ep-status" data-ep>● Aktif</span></div>
-        <div class="ep-row"><div class="ep-left"><span class="method get">GET</span><span class="ep-path">/v1/teacher/daily-code</span></div><span class="ep-status" data-ep>● Aktif</span></div>
+        <div class="ep-item"><span class="ep-path">GET /v1/health</span><span class="ep-badge" data-ep>Aktif</span></div>
+        <div class="ep-item"><span class="ep-path">POST /v1/board/poll</span><span class="ep-badge" data-ep>Aktif</span></div>
+        <div class="ep-item"><span class="ep-path">POST /v1/auth/login</span><span class="ep-badge" data-ep>Aktif</span></div>
+        <div class="ep-item"><span class="ep-path">GET /v1/teacher/daily-code</span><span class="ep-badge" data-ep>Aktif</span></div>
       </div>
-    </section>
-  </div>
+    </div>
+  </section>
 
   <footer class="footer">
-    <span>Otomatik sağlık yoklaması ve veritabanı uyanık tutma (Keep-Alive) devrede</span>
-    <span>Tahta Kilit · Salt-okunur durum ekranı</span>
+    <span>Tahta Kilit · Gerçek Zamanlı API Telemetri</span>
+    <span>Vercel + MongoDB Atlas</span>
   </footer>
-</div>
+</main>
 
 <script>
 (() => {
   const $ = (id) => document.getElementById(id);
+  const CIRCUMFERENCE = 2 * Math.PI * 46;
   const samples = [];
   let intervalMs = 30000;
   let pollTimer = null;
@@ -777,35 +575,49 @@ body {
       await navigator.clipboard.writeText(location.origin);
       $('copyUrl').textContent = 'Kopyalandı';
       setTimeout(() => { $('copyUrl').textContent = 'Kopyala'; }, 1500);
-    } catch {
-      $('copyUrl').textContent = 'Kopyala';
-    }
+    } catch {}
   });
 
   $('toggleJson').addEventListener('click', () => {
     const box = $('rawJson');
     box.hidden = !box.hidden;
-    if (!box.hidden && latestJson) {
-      box.textContent = JSON.stringify(latestJson, null, 2);
-    }
+    if (!box.hidden && latestJson) box.textContent = JSON.stringify(latestJson, null, 2);
   });
 
   function formatUptime(sec) {
-    if (sec == null || !Number.isFinite(sec)) return '—';
-    const d = Math.floor(sec / 86400);
-    const h = Math.floor((sec % 86400) / 3600);
-    const m = Math.floor((sec % 3600) / 60);
-    const s = Math.floor(sec % 60);
-    if (d === 0 && h === 0 && m === 0) return s + ' sn';
-    return (d ? d + 'g ' : '') + (h ? h + 's ' : '') + m + 'dk';
+    const s = Math.max(0, Math.floor(Number(sec) || 0));
+    const d = Math.floor(s / 86400);
+    const h = Math.floor((s % 86400) / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    if (d > 0) return d + 'g ' + h + 's';
+    if (h > 0) return h + 's ' + m + 'd';
+    if (m > 0) return m + 'd ' + (s % 60) + 'sn';
+    return s + ' sn';
   }
 
-  function setEndpoints(online) {
-    const nodes = document.querySelectorAll('[data-ep]');
-    nodes.forEach((node) => {
-      node.textContent = online ? '● Aktif' : '● Kapalı';
-      node.className = online ? 'ep-status' : 'ep-status off';
+  function setEndpoints(ok) {
+    document.querySelectorAll('[data-ep]').forEach((el) => {
+      el.textContent = ok ? 'Aktif' : 'Hata';
+      el.className = ok ? 'ep-badge' : 'ep-badge down';
     });
+  }
+
+  function renderSparkline() {
+    if (!samples.length) return;
+    const min = Math.min(...samples);
+    const max = Math.max(...samples, min + 10);
+    $('sparkRange').textContent = 'min ' + min + ' ms · max ' + Math.max(...samples) + ' ms';
+    const w = 360;
+    const h = 58;
+    const pts = samples.map((val, idx) => {
+      const x = samples.length === 1 ? w : (idx / (samples.length - 1)) * w;
+      const y = h - ((val - min) / (max - min)) * (h - 10) - 4;
+      return [Math.round(x * 10) / 10, Math.round(y * 10) / 10];
+    });
+    const line = pts.map((p, i) => (i === 0 ? 'M' : 'L') + p[0] + ' ' + p[1]).join(' ');
+    const area = line + ' L' + pts.at(-1)[0] + ' 64 L' + pts[0][0] + ' 64 Z';
+    $('sparkLine').setAttribute('d', line);
+    $('sparkArea').setAttribute('d', area);
   }
 
   function renderOverview(overview) {
@@ -820,28 +632,14 @@ body {
     $('boardUnlocked').textContent = String(unlocked);
     $('boardLocked').textContent = String(locked);
     $('boardOffline').textContent = String(offline);
-    $('teacherCount').textContent = String(overview.teachers ?? 0);
-    $('keyCount').textContent = String(overview.activeKeys ?? 0);
+    $('teacherUsb').textContent = String(overview.teachers ?? 0) + ' / ' + String(overview.activeKeys ?? 0);
     $('auditInfo').textContent = (overview.pendingPairings ?? 0) + ' eşleşme · ' + (overview.audits ?? 0) + ' kayıt';
 
-    if (total > 0) {
-      const u = Math.round((unlocked / total) * 100);
-      const l = Math.round((locked / total) * 100);
-      const o = Math.max(0, 100 - u - l);
-      $('segUnlocked').style.width = u + '%';
-      $('segLocked').style.width = l + '%';
-      $('segOffline').style.width = o + '%';
-      $('pctUnlocked').textContent = '%' + u;
-      $('pctLocked').textContent = '%' + l;
-      $('pctOffline').textContent = '%' + o;
-    } else {
-      $('segUnlocked').style.width = '0%';
-      $('segLocked').style.width = '0%';
-      $('segOffline').style.width = '100%';
-      $('pctUnlocked').textContent = '%0';
-      $('pctLocked').textContent = '%0';
-      $('pctOffline').textContent = '%0';
-    }
+    const unlockedLen = total > 0 ? (unlocked / total) * CIRCUMFERENCE : 0;
+    const lockedLen = total > 0 ? (locked / total) * CIRCUMFERENCE : 0;
+    $('ringUnlocked').setAttribute('stroke-dasharray', unlockedLen + ' ' + CIRCUMFERENCE);
+    $('ringLocked').setAttribute('stroke-dasharray', lockedLen + ' ' + CIRCUMFERENCE);
+    $('ringLocked').setAttribute('stroke-dashoffset', String(-unlockedLen));
   }
 
   async function checkHealth() {
@@ -854,30 +652,28 @@ body {
       const rtt = Math.max(1, Math.round(performance.now() - t0));
       latestJson = data;
 
-      if (!$('rawJson').hidden) {
-        $('rawJson').textContent = JSON.stringify(data, null, 2);
-      }
+      if (!$('rawJson').hidden) $('rawJson').textContent = JSON.stringify(data, null, 2);
 
       samples.push(rtt);
       if (samples.length > 20) samples.shift();
       const avg = Math.round(samples.reduce((a, b) => a + b, 0) / samples.length);
+      renderSparkline();
 
       $('alertBox').hidden = true;
-      $('badge').className = 'badge ok';
-      $('badgeText').textContent = 'Servis Çevrimiçi';
+      $('heroCard').className = 'glass-card hero state-ok';
+      $('heroTitle').textContent = 'Tüm Sistemler Çevrimiçi';
+      $('heroSub').textContent = 'Son kontrol: ' + nowLabel + ' · Uçtan uca yanıt ' + rtt + ' ms';
 
       $('apiDot').className = 'dot ok';
-      $('apiState').textContent = 'Çevrimiçi';
+      $('apiState').textContent = 'Aktif';
 
       const isMongo = data.storage === 'mongodb';
-      const storageLabel = isMongo ? 'MongoDB' : data.storage === 'memory' ? 'Bellek' : String(data.storage || '—');
       $('dbDot').className = isMongo ? 'dot ok' : 'dot warn';
-      $('dbState').textContent = storageLabel;
+      $('dbState').textContent = isMongo ? 'MongoDB' : data.storage === 'memory' ? 'Bellek' : String(data.storage || '—');
       $('dbLatency').textContent = data.dbLatencyMs != null ? data.dbLatencyMs + ' ms' : '< 1 ms';
 
       $('netLatency').textContent = rtt + ' ms';
       $('netAvg').textContent = avg + ' ms';
-
       $('uptimeMain').textContent = formatUptime(data.uptimeSeconds);
       $('memMain').textContent = data.memory ? data.memory.rssMb + ' MB' : '—';
 
@@ -885,7 +681,7 @@ body {
       $('syncTime').textContent = 'Son kontrol: ' + nowLabel;
       $('serverTime').textContent = data.serverTime ? new Date(data.serverTime).toLocaleString('tr-TR') : '—';
       $('runtimeInfo').textContent = [data.version && 'v' + data.version, data.node && 'Node ' + data.node].filter(Boolean).join(' · ') || '—';
-      $('regionInfo').textContent = [data.region || 'yerel', data.platform, data.arch].filter(Boolean).join(' · ') || '—';
+      $('regionInfo').textContent = [data.region || 'yerel', data.platform].filter(Boolean).join(' · ') || '—';
 
       if (data.stats) {
         $('successRate').textContent = '%' + (data.stats.successRate ?? 100);
@@ -895,12 +691,12 @@ body {
       renderOverview(data.overview);
       setEndpoints(true);
     } catch (err) {
-      $('badge').className = 'badge bad';
-      $('badgeText').textContent = 'Bağlantı Yok';
+      $('heroCard').className = 'glass-card hero state-bad';
+      $('heroTitle').textContent = 'Bağlantı Kesintisi';
+      $('heroSub').textContent = 'Sunucu yanıt vermedi (' + (err && err.message ? err.message : 'ağ hatası') + ')';
       $('apiDot').className = 'dot bad';
       $('apiState').textContent = 'Çevrimdışı';
       $('alertBox').hidden = false;
-      $('alertMsg').textContent = 'Sunucu yanıt vermedi (' + (err && err.message ? err.message : 'ağ hatası') + '). Otomatik yeniden deneniyor.';
       setEndpoints(false);
     }
   }

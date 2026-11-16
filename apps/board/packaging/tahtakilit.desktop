@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Tahta Kilit
+Exec=/usr/bin/tahta-kilit-board
+Terminal=false
+X-GNOME-Autostart-enabled=true

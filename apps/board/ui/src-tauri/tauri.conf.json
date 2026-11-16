@@ -15,11 +15,11 @@
         "label": "main",
         "title": "Tahta Kilit",
         "fullscreen": true,
-        "alwaysOnTop": true,
+        "alwaysOnTop": false,
         "decorations": false,
         "resizable": false,
         "skipTaskbar": true,
-        "closable": false,
+        "closable": true,
         "minimizable": false,
         "maximizable": false
       }
@@ -43,10 +43,7 @@
         "files": {
           "/usr/lib/tahtakilit/tahtakilit-daemon": "../../../../target/release/tahtakilit-daemon",
           "/lib/systemd/system/tahtakilit-daemon.service": "../../packaging/tahtakilit-daemon.service",
-          "/lib/systemd/system/tahtakilit-ui.service": "../../packaging/tahtakilit-ui.service",
-          "/etc/lightdm/lightdm.conf.d/50-tahtakilit.conf": "../../packaging/50-tahtakilit.conf",
-          "/etc/systemd/logind.conf.d/50-tahtakilit.conf": "../../packaging/50-tahtakilit-logind.conf",
-          "/usr/lib/tahtakilit/grant-display-access.sh": "../../packaging/grant-display-access.sh",
+          "/etc/xdg/autostart/tahtakilit.desktop": "../../packaging/tahtakilit.desktop",
           "/etc/tahtakilit/daemon.env": "../../packaging/daemon.env"
         },
         "preInstallScript": "../../packaging/preinst.sh",

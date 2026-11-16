@@ -1,7 +1,7 @@
 use std::process::Command;
 
 #[cfg(unix)]
-const SCRIPT: &str = "set -eu; sleep 2; systemctl disable --now tahtakilit-ui.service tahtakilit-daemon.service || true; pkg=$(dpkg-query -S /usr/lib/tahtakilit/tahtakilit-daemon 2>/dev/null | sed -n '1{s/: .*//;p;}'); if [ -z \"$pkg\" ]; then echo 'Smartboard Lock package not found; leaving installed files and data untouched.' >&2; exit 1; fi; dpkg --purge \"$pkg\"; rm -rf /var/lib/tahtakilit";
+const SCRIPT: &str = "set -eu; sleep 2; pkill -f tahta-kilit-board || true; systemctl disable --now tahtakilit-ui.service tahtakilit-daemon.service 2>/dev/null || true; pkg=$(dpkg-query -S /usr/lib/tahtakilit/tahtakilit-daemon 2>/dev/null | sed -n '1{s/: .*//;p;}'); if [ -z \"$pkg\" ]; then echo 'Smartboard Lock package not found; leaving installed files and data untouched.' >&2; exit 1; fi; dpkg --purge \"$pkg\"; rm -rf /var/lib/tahtakilit";
 
 #[cfg(unix)]
 pub fn schedule() {
