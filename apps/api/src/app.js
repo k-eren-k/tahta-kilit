@@ -1,5 +1,7 @@
 import { createServer } from 'node:http';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { extname, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { ApiError, errorBody, parseJson, readBody, sendJson } from './http.js';
 import { openDatabase } from './db/index.js';
 import { ensureSeed } from './seed.js';
@@ -63,16 +65,60 @@ function applyCors(request, response, state) {
   response.setHeader('access-control-max-age', '86400');
 }
 
-function serveLandingPage(response) {
-  for (const rel of ['../public/index.html', './public/index.html']) {
+const STATIC_ALIASES = new Map([
+  ['/', '/index.html'],
+  ['/index.html', '/index.html'],
+  ['/api', '/durum/index.html'],
+  ['/api/', '/durum/index.html'],
+  ['/ogretmen', '/ogretmen/index.html'],
+  ['/ogretmen/', '/ogretmen/index.html'],
+  ['/idare', '/idare/index.html'],
+  ['/idare/', '/idare/index.html'],
+  ['/durum', '/durum/index.html'],
+  ['/durum/', '/durum/index.html'],
+]);
+
+const CONTENT_TYPES = new Map([
+  ['.html', 'text/html; charset=utf-8'],
+  ['.css', 'text/css; charset=utf-8'],
+  ['.js', 'application/javascript; charset=utf-8'],
+  ['.json', 'application/json; charset=utf-8'],
+  ['.webmanifest', 'application/manifest+json; charset=utf-8'],
+  ['.png', 'image/png'],
+  ['.svg', 'image/svg+xml'],
+  ['.ico', 'image/x-icon'],
+]);
+
+function serveStaticFile(pathname, response) {
+  const mapped = STATIC_ALIASES.get(pathname) || pathname;
+  let clean;
+  try {
+    clean = decodeURIComponent(mapped);
+  } catch {
+    return false;
+  }
+  if (clean.includes('\0') || clean.includes('..')) return false;
+  const relative = clean.replace(/^\/+/, '');
+  if (!relative) return false;
+  for (const rel of ['../public', './public']) {
     try {
-      const html = readFileSync(new URL(rel, import.meta.url));
+      const root = resolve(fileURLToPath(new URL(rel, import.meta.url)));
+      const target = resolve(root, relative);
+      if (target !== root && !target.startsWith(root + sep)) continue;
+      if (!existsSync(target) || !statSync(target).isFile()) continue;
+      const body = readFileSync(target);
+      const ext = extname(target).toLowerCase();
+      const cacheControl = ext === '.html' || ext === '.webmanifest'
+        ? 'no-cache'
+        : relative.includes('assets' + sep) || relative.includes('assets/')
+          ? 'public, max-age=31536000, immutable'
+          : 'public, max-age=3600';
       response.writeHead(200, {
-        'content-type': 'text/html; charset=utf-8',
-        'content-length': html.length,
-        'cache-control': 'no-cache',
+        'content-type': CONTENT_TYPES.get(ext) || 'application/octet-stream',
+        'content-length': body.length,
+        'cache-control': cacheControl,
       });
-      response.end(html);
+      response.end(body);
       return true;
     } catch {}
   }
@@ -87,8 +133,8 @@ async function handleRequest(request, response, state) {
     response.writeHead(204);
     return response.end();
   }
-  if (request.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
-    if (serveLandingPage(response)) return;
+  if (request.method === 'GET' && !url.pathname.startsWith('/v1/')) {
+    if (serveStaticFile(url.pathname, response)) return;
   }
   if (!url.pathname.startsWith('/v1/')) throw new ApiError(404, 'not_found');
   return handleApi(request, response, url, state);

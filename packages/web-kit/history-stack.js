@@ -5,6 +5,7 @@ let listening = false;
 let externalHandler = null;
 let interceptHandler = null;
 let scheduled = false;
+let depth = 0;
 
 function drain() {
   if (busy || queue.length === 0) return;
@@ -33,8 +34,12 @@ function listen() {
   if (listening) return;
   listening = true;
   window.addEventListener('popstate', () => {
-    if (releaseBack) releaseBack();
-    else if (interceptHandler) interceptHandler();
+    if (releaseBack) {
+      releaseBack();
+      return;
+    }
+    if (depth > 0) depth -= 1;
+    if (interceptHandler) interceptHandler();
     else if (externalHandler) externalHandler();
   });
 }
@@ -59,6 +64,7 @@ export function pushEntry() {
     return;
   }
   enqueue('push', (done) => {
+    depth += 1;
     history.pushState({ tahtaSheet: true }, '');
     done();
   });
@@ -67,6 +73,11 @@ export function pushEntry() {
 export function popEntry() {
   listen();
   enqueue('pop', (done) => {
+    if (depth <= 0) {
+      done();
+      return;
+    }
+    depth -= 1;
     const timer = setTimeout(finish, 900);
     function finish() {
       clearTimeout(timer);

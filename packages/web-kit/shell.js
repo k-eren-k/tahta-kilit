@@ -1,14 +1,31 @@
 import { h, mount } from './dom.js';
 import { icon } from './icons.js';
+import { getServerUrl, needsServerSetup } from './server.js';
 import { closeAllSheets } from './sheet.js';
 import { T } from './tr.js';
 
 export function watchConnectivity() {
   const bar = h('div', { class: 'offline-bar', role: 'status' }, T.offlineBanner);
   document.body.prepend(bar);
-  const setOffline = (offline) => document.body.classList.toggle('is-offline', Boolean(offline));
+  let verifyTimer = null;
+  const setOffline = (offline) => {
+    if (!offline) clearTimeout(verifyTimer);
+    document.body.classList.toggle('is-offline', Boolean(offline));
+  };
+  const verifyOnline = () => {
+    if (needsServerSetup()) return;
+    fetch(`${getServerUrl()}/v1/health`, { cache: 'no-store' })
+      .then((res) => {
+        if (res && res.ok) setOffline(false);
+      })
+      .catch(() => null);
+  };
   window.addEventListener('online', () => setOffline(false));
-  window.addEventListener('offline', () => setOffline(true));
+  window.addEventListener('offline', () => {
+    setOffline(true);
+    clearTimeout(verifyTimer);
+    verifyTimer = setTimeout(verifyOnline, 1500);
+  });
   window.addEventListener('tahta:network', (event) => {
     if (event.detail === true) setOffline(false);
   });

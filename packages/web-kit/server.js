@@ -17,6 +17,7 @@ export function hasBuiltInServer() {
 
 export function getServerUrl() {
   if (hasBuiltInServer()) return BUILT_IN_URL;
+  if (typeof window !== 'undefined' && !isNativeApp()) return '';
   try {
     return localStorage.getItem(STORAGE_KEY) || '';
   } catch {

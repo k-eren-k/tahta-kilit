@@ -8,8 +8,6 @@ on:
   workflow_dispatch:
 
 env:
-  TAHTA_API_URL: ${{ vars.API_URL }}
-  VITE_API_URL: ${{ vars.API_URL }}
   TAHTA_GITHUB_REPO: ${{ github.repository }}
   LINUX_DEPS: libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev patchelf build-essential xvfb
 
@@ -144,8 +142,6 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: npm ci
       - working-directory: apps/board/ui
-        env:
-          TAHTA_API_URL: ${{ vars.API_URL }}
         run: npx tauri build --bundles nsis -- --features embedded
       - uses: actions/upload-artifact@v4
         with:

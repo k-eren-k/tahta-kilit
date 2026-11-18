@@ -11,6 +11,8 @@
     { "source": "/idare", "destination": "/idare/", "permanent": false }
   ],
   "rewrites": [
+    { "source": "/ogretmen/", "destination": "/ogretmen/index.html" },
+    { "source": "/idare/", "destination": "/idare/index.html" },
     { "source": "/api", "destination": "/durum/index.html" },
     { "source": "/api/", "destination": "/durum/index.html" },
     { "source": "/v1/(.*)", "destination": "/api/index.js" }

@@ -1,7 +1,7 @@
-import { getServerUrl } from './server.js';
+import { getServerUrl, needsServerSetup } from './server.js';
 
-const REQUEST_TIMEOUT_MS = 20_000;
-const RETRY_DELAYS_MS = [300, 750];
+const REQUEST_TIMEOUT_MS = 12_000;
+const RETRY_DELAYS_MS = [350, 900];
 
 export class ClientError extends Error {
   constructor(code, status, message) {
@@ -27,7 +27,8 @@ function isTokenExpired(token) {
     const part = token.split('.')[0];
     if (!part) return false;
     const base64 = part.replace(/-/g, '+').replace(/_/g, '/');
-    const json = JSON.parse(atob(base64));
+    const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+    const json = JSON.parse(atob(padded));
     return typeof json.exp === 'number' && Math.floor(Date.now() / 1000) + 15 >= json.exp;
   } catch {
     return false;
@@ -37,8 +38,8 @@ function isTokenExpired(token) {
 export function warmServer() {
   const ping = () => {
     if (typeof document !== 'undefined' && document.hidden) return Promise.resolve(null);
+    if (needsServerSetup()) return Promise.resolve(null);
     const url = getServerUrl();
-    if (!url) return Promise.resolve(null);
     return fetch(`${url}/v1/health`, { cache: 'no-store' })
       .then((res) => {
         if (res && res.ok) notifyNetwork(true);
@@ -120,7 +121,7 @@ export function createClient(storageKey) {
         return await sendOnce(method, path, body, token);
       } catch (error) {
         lastError = error;
-        const transient = error.code === 'offline' || error.status === 502 || error.status === 503 || error.status === 504;
+        const transient = error.code === 'offline' || error.code === 'timeout' || error.status === 502 || error.status === 503 || error.status === 504;
         if (!transient || index + 1 >= attempts) throw error;
         await pause(RETRY_DELAYS_MS[index]);
       }
@@ -129,11 +130,18 @@ export function createClient(storageKey) {
   }
 
   function refresh() {
+    if (!session || !session.refreshToken) {
+      setSession(null);
+      return Promise.reject(new ClientError('unauthorized', 401));
+    }
     if (!refreshing) {
-      refreshing = send('POST', '/v1/auth/refresh', { refreshToken: session.refreshToken })
+      refreshing = sendOnce('POST', '/v1/auth/refresh', { refreshToken: session.refreshToken })
         .then(setSession)
         .catch((error) => {
-          if (error.status === 401) setSession(null);
+          if (error.status === 400 || error.status === 401 || error.status === 403) {
+            setSession(null);
+            if (error.status !== 401) throw new ClientError('unauthorized', 401, error.message);
+          }
           throw error;
         })
         .finally(() => {
@@ -178,12 +186,16 @@ export function createClient(storageKey) {
         if (error.status === 401) throw error;
       }
     }
+    const usedToken = session && session.accessToken;
     try {
-      return await send(method, path, body, session && session.accessToken);
+      return await send(method, path, body, usedToken);
     } catch (error) {
       const expired = error.status === 401 && error.code === 'unauthorized' && session && session.refreshToken;
       if (!expired) throw error;
-      await refresh();
+      if (!session.accessToken || session.accessToken === usedToken) {
+        await refresh();
+      }
+      if (!session || !session.accessToken) throw new ClientError('unauthorized', 401);
       return send(method, path, body, session.accessToken);
     }
   }

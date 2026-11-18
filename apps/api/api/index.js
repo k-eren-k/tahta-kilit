@@ -241,7 +241,7 @@ var require_internal = __commonJS({
       isSymbol: () => isSymbol2,
       normalize: () => normalize2,
       removeValue: () => removeValue2,
-      resolve: () => resolve2,
+      resolve: () => resolve3,
       resolveGraph: () => resolveGraph,
       setValue: () => setValue2,
       simpleCmp: () => simpleCmp,
@@ -587,7 +587,7 @@ var require_internal = __commonJS({
       while (depth-- && arr.length === 1 && isArray2(arr[0])) arr = arr[0];
       return arr;
     }
-    function resolve2(obj, selector, options) {
+    function resolve3(obj, selector, options) {
       assertNoProto(selector);
       if (isScalar(obj)) return obj;
       if (!selector.includes(".") && !isArray2(obj)) return getValue(obj, selector);
@@ -626,10 +626,10 @@ var require_internal = __commonJS({
         assertNoProto(selector);
         options = { ...options, ignoreProto: true };
       }
-      const sep = selector.indexOf(".");
-      const key = sep == -1 ? selector : selector.substring(0, sep);
-      const next = selector.substring(sep + 1);
-      const hasNext = sep != -1;
+      const sep2 = selector.indexOf(".");
+      const key = sep2 == -1 ? selector : selector.substring(0, sep2);
+      const next = selector.substring(sep2 + 1);
+      const hasNext = sep2 != -1;
       const { preserveIndex, preserveKeys } = options;
       if (isArray2(obj)) {
         const isIndex = isDigits(key);
@@ -5256,9 +5256,9 @@ var require_project = __commonJS({
           }
         }
       }
-      const sep = field.lastIndexOf(".");
-      const parent = field.substring(0, sep) || field;
-      const leaf = field.substring(sep + 1);
+      const sep2 = field.lastIndexOf(".");
+      const parent = field.substring(0, sep2) || field;
+      const leaf = field.substring(sep2 + 1);
       return (t, o) => {
         const matches2 = [];
         for (const [key, pred, leaf2] of selectors.$and) {
@@ -23519,7 +23519,7 @@ var require_utils = __commonJS({
       }
     }
     function get(url, options = {}) {
-      return new Promise((resolve2, reject) => {
+      return new Promise((resolve3, reject) => {
         let timeoutId;
         const request = http.get(url, options, (response) => {
           response.setEncoding("utf8");
@@ -23527,7 +23527,7 @@ var require_utils = __commonJS({
           response.on("data", (chunk) => body += chunk);
           response.on("end", () => {
             (0, timers_1.clearTimeout)(timeoutId);
-            resolve2({ status: response.statusCode, body });
+            resolve3({ status: response.statusCode, body });
           });
         }).on("error", (error) => {
           (0, timers_1.clearTimeout)(timeoutId);
@@ -23546,13 +23546,13 @@ var require_utils = __commonJS({
       return host && match.test(host.toLowerCase()) ? true : false;
     }
     function promiseWithResolvers() {
-      let resolve2;
+      let resolve3;
       let reject;
       const promise = new Promise(function withResolversExecutor(promiseResolve, promiseReject) {
-        resolve2 = promiseResolve;
+        resolve3 = promiseResolve;
         reject = promiseReject;
       });
-      return { promise, resolve: resolve2, reject };
+      return { promise, resolve: resolve3, reject };
     }
     function squashError(_error) {
       return;
@@ -23563,8 +23563,8 @@ var require_utils = __commonJS({
     exports.randomBytes = randomBytes3;
     async function once(ee, name, options) {
       options?.signal?.throwIfAborted();
-      const { promise, resolve: resolve2, reject } = promiseWithResolvers();
-      const onEvent = (data) => resolve2(data);
+      const { promise, resolve: resolve3, reject } = promiseWithResolvers();
+      const onEvent = (data) => resolve3(data);
       const onError = (error) => reject(error);
       const abortListener = addAbortListener(options?.signal, function() {
         reject(this.reason);
@@ -24871,20 +24871,20 @@ var require_compression = __commonJS({
     ]);
     var ZSTD_COMPRESSION_LEVEL = 3;
     var zlibInflate = (buf) => {
-      return new Promise((resolve2, reject) => {
+      return new Promise((resolve3, reject) => {
         zlib.inflate(buf, (error, result) => {
           if (error)
             return reject(error);
-          resolve2(result);
+          resolve3(result);
         });
       });
     };
     var zlibDeflate = (buf, options) => {
-      return new Promise((resolve2, reject) => {
+      return new Promise((resolve3, reject) => {
         zlib.deflate(buf, options, (error, result) => {
           if (error)
             return reject(error);
-          resolve2(result);
+          resolve3(result);
         });
       });
     };
@@ -26910,13 +26910,13 @@ var require_mongo_logger = __commonJS({
     function createStdioLogger(stream) {
       return {
         write: (log) => {
-          return new Promise((resolve2, reject) => {
+          return new Promise((resolve3, reject) => {
             const logLine = (0, util_1.inspect)(log, { compact: true, breakLength: Infinity });
             stream.write(`${logLine}
 `, "utf-8", (error) => {
               if (error)
                 return reject(error);
-              resolve2(true);
+              resolve3(true);
             });
           });
         }
@@ -37757,7 +37757,7 @@ var require_state_machine = __commonJS({
           socket = tls.connect(socketOptions, () => {
             socket.write(message);
           });
-          const { promise: willResolveKmsRequest, reject: rejectOnTlsSocketError, resolve: resolve2 } = (0, utils_1.promiseWithResolvers)();
+          const { promise: willResolveKmsRequest, reject: rejectOnTlsSocketError, resolve: resolve3 } = (0, utils_1.promiseWithResolvers)();
           abortListener = (0, utils_1.addAbortListener)(options?.signal, function() {
             destroySockets();
             rejectOnTlsSocketError(this.reason);
@@ -37769,7 +37769,7 @@ var require_state_machine = __commonJS({
               request.addResponse(buffer.read(bytesNeeded));
             }
             if (request.bytesNeeded <= 0) {
-              resolve2();
+              resolve3();
             }
           });
           const remainingTimeMS = options?.timeoutContext?.csotEnabled() ? options.timeoutContext.getRemainingTimeMSOrThrow(`KMS request timed out after ${options.timeoutContext.timeoutMS}ms`) : void 0;
@@ -39360,8 +39360,8 @@ var require_on_data = __commonJS({
           }
           if (finished)
             return closeHandler();
-          const { promise, resolve: resolve2, reject } = (0, utils_1.promiseWithResolvers)();
-          unconsumedPromises.push({ resolve: resolve2, reject });
+          const { promise, resolve: resolve3, reject } = (0, utils_1.promiseWithResolvers)();
+          unconsumedPromises.push({ resolve: resolve3, reject });
           return promise;
         },
         return() {
@@ -40543,13 +40543,13 @@ var require_connect = __commonJS({
       socket.setNoDelay(noDelay);
       socket.setTimeout(connectTimeoutMS);
       let cancellationHandler = null;
-      const { promise: connectedSocket, resolve: resolve2, reject } = (0, utils_1.promiseWithResolvers)();
+      const { promise: connectedSocket, resolve: resolve3, reject } = (0, utils_1.promiseWithResolvers)();
       if (existingSocket) {
-        resolve2(socket);
+        resolve3(socket);
       } else {
         const start2 = performance.now();
         const connectEvent = useTLS ? "secureConnect" : "connect";
-        socket.once(connectEvent, () => resolve2(socket)).once("error", (cause) => reject(new error_1.MongoNetworkError(error_1.MongoError.buildErrorMessage(cause), { cause }))).once("timeout", () => {
+        socket.once(connectEvent, () => resolve3(socket)).once("error", (cause) => reject(new error_1.MongoNetworkError(error_1.MongoError.buildErrorMessage(cause), { cause }))).once("timeout", () => {
           reject(new error_1.MongoNetworkTimeoutError(`Socket '${connectEvent}' timed out after ${performance.now() - start2 | 0}ms (connectTimeoutMS: ${connectTimeoutMS})`));
         }).once("close", () => reject(new error_1.MongoNetworkError(`Socket closed after ${performance.now() - start2 | 0} during connection establishment`)));
         if (options.cancellationToken != null) {
@@ -41106,10 +41106,10 @@ var require_connection_pool = __commonJS({
       async checkOut(options) {
         const checkoutTime = (0, utils_1.processTimeMS)();
         this.emitAndLog(_ConnectionPool.CONNECTION_CHECK_OUT_STARTED, new connection_pool_events_1.ConnectionCheckOutStartedEvent(this));
-        const { promise, resolve: resolve2, reject } = (0, utils_1.promiseWithResolvers)();
+        const { promise, resolve: resolve3, reject } = (0, utils_1.promiseWithResolvers)();
         const timeout = options.timeoutContext.connectionCheckoutTimeout;
         const waitQueueMember = {
-          resolve: resolve2,
+          resolve: resolve3,
           reject,
           cancelled: false,
           checkoutTime
@@ -42345,13 +42345,13 @@ var require_connection_string = __commonJS({
     var LB_REPLICA_SET_ERROR = "loadBalanced option not supported with a replicaSet option";
     var LB_DIRECT_CONNECTION_ERROR = "loadBalanced option not supported when directConnection is provided";
     function retryDNSTimeoutFor(rrtype) {
-      const resolve2 = rrtype === "SRV" ? (address) => dns.promises.resolve(address, "SRV") : (address) => dns.promises.resolve(address, "TXT");
+      const resolve3 = rrtype === "SRV" ? (address) => dns.promises.resolve(address, "SRV") : (address) => dns.promises.resolve(address, "TXT");
       return async function dnsReqRetryTimeout(lookupAddress) {
         try {
-          return await resolve2(lookupAddress);
+          return await resolve3(lookupAddress);
         } catch (firstDNSError) {
           if (firstDNSError.code === dns.TIMEOUT) {
-            return await resolve2(lookupAddress);
+            return await resolve3(lookupAddress);
           } else {
             throw firstDNSError;
           }
@@ -46019,13 +46019,13 @@ var require_topology = __commonJS({
           }
           return transaction.server;
         }
-        const { promise: serverPromise, resolve: resolve2, reject } = (0, utils_1.promiseWithResolvers)();
+        const { promise: serverPromise, resolve: resolve3, reject } = (0, utils_1.promiseWithResolvers)();
         const waitQueueMember = {
           serverSelector,
           topologyDescription: this.description,
           mongoLogger: this.client.mongoLogger,
           transaction,
-          resolve: resolve2,
+          resolve: resolve3,
           reject,
           cancelled: false,
           startTime: (0, utils_1.processTimeMS)(),
@@ -48470,7 +48470,9 @@ var require_lib3 = __commonJS({
 
 // src/app.js
 import { createServer } from "node:http";
-import { readFileSync as readFileSync2 } from "node:fs";
+import { existsSync as existsSync2, readFileSync as readFileSync2, statSync } from "node:fs";
+import { extname, resolve as resolve2, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 
 // src/i18n/tr.js
 var errors = {
@@ -48754,32 +48756,53 @@ function isTransientMongoError(error) {
   if (!error || error instanceof DuplicateKeyError || error.code === DUPLICATE_CODE) return false;
   const name = String(error.name || "");
   const message = String(error.message || "");
-  return name.includes("Network") || name.includes("ServerSelection") || name.includes("Topology") || name.includes("NotConnected") || name.includes("PoolCleared") || name.includes("ExpiredSession") || /ECONNRESET|ETIMEDOUT|EPIPE|closed|topology|reconnect/i.test(message);
+  return name.startsWith("Mongo") || name.includes("Network") || name.includes("ServerSelection") || name.includes("Topology") || name.includes("NotConnected") || name.includes("PoolCleared") || name.includes("ExpiredSession") || /ECONNRESET|ETIMEDOUT|EPIPE|closed|topology|reconnect/i.test(message);
 }
 async function createMongoEngine({ uri, dbName }) {
-  const client = new import_mongodb.MongoClient(uri, {
+  const clientOptions = {
     maxPoolSize: 5,
     minPoolSize: 0,
-    maxIdleTimeMS: 45e3,
+    maxIdleTimeMS: 3e4,
     heartbeatFrequencyMS: 1e4,
-    serverSelectionTimeoutMS: 1e4,
-    connectTimeoutMS: 1e4,
-    socketTimeoutMS: 25e3,
+    serverSelectionTimeoutMS: 6e3,
+    connectTimeoutMS: 6e3,
+    socketTimeoutMS: 12e3,
     retryReads: true,
     retryWrites: true
-  });
-  client.on("error", () => {
-  });
-  await client.connect();
-  const database = client.db(dbName);
+  };
+  let client = null;
+  let database = null;
+  let connecting = null;
+  async function connectFresh() {
+    const previous = client;
+    client = null;
+    database = null;
+    if (previous) previous.close().catch(() => null);
+    const next = new import_mongodb.MongoClient(uri, clientOptions);
+    next.on("error", () => {
+    });
+    await next.connect();
+    client = next;
+    database = next.db(dbName);
+  }
+  async function reconnect() {
+    if (!connecting) {
+      connecting = connectFresh().finally(() => {
+        connecting = null;
+      });
+    }
+    return connecting;
+  }
+  await reconnect();
   async function withRetry(operation) {
-    for (let attempt = 0; attempt < 2; attempt += 1) {
+    for (let attempt = 0; attempt < 3; attempt += 1) {
       try {
+        if (!database) await reconnect();
         return await operation();
       } catch (error) {
         if (error && error.code === DUPLICATE_CODE) throw new DuplicateKeyError();
-        if (attempt === 0 && isTransientMongoError(error)) {
-          await client.connect().catch(() => null);
+        if (attempt < 2 && isTransientMongoError(error)) {
+          await reconnect().catch(() => null);
           continue;
         }
         throw error;
@@ -48787,16 +48810,16 @@ async function createMongoEngine({ uri, dbName }) {
     }
   }
   function collection(name) {
-    const target = database.collection(name);
+    const target = () => database.collection(name);
     return {
-      find: (filter = {}, options = {}) => withRetry(() => applyOptions(target.find(filter, { projection: PROJECTION }), options).toArray()),
-      findOne: (filter = {}, options = {}) => withRetry(() => target.findOne(filter, { projection: PROJECTION, sort: options.sort })),
-      insert: (document) => withRetry(() => target.insertOne({ ...document }).then(() => void 0, translate)),
-      update: (filter, update2) => withRetry(() => target.updateOne(filter, update2).then((result) => ({ matched: result.matchedCount }))),
-      updateMany: (filter, update2) => withRetry(() => target.updateMany(filter, update2).then((result) => ({ matched: result.matchedCount }))),
-      findOneAndUpdate: (filter, update2, options = {}) => withRetry(() => target.findOneAndUpdate(filter, update2, { returnDocument: "after", sort: options.sort }).then(withoutId)),
-      delete: (filter = {}) => withRetry(() => target.deleteMany(filter).then((result) => ({ deleted: result.deletedCount }))),
-      count: (filter = {}) => withRetry(() => target.countDocuments(filter))
+      find: (filter = {}, options = {}) => withRetry(() => applyOptions(target().find(filter, { projection: PROJECTION }), options).toArray()),
+      findOne: (filter = {}, options = {}) => withRetry(() => target().findOne(filter, { projection: PROJECTION, sort: options.sort })),
+      insert: (document) => withRetry(() => target().insertOne({ ...document }).then(() => void 0, translate)),
+      update: (filter, update2) => withRetry(() => target().updateOne(filter, update2).then((result) => ({ matched: result.matchedCount }))),
+      updateMany: (filter, update2) => withRetry(() => target().updateMany(filter, update2).then((result) => ({ matched: result.matchedCount }))),
+      findOneAndUpdate: (filter, update2, options = {}) => withRetry(() => target().findOneAndUpdate(filter, update2, { returnDocument: "after", sort: options.sort }).then(withoutId)),
+      delete: (filter = {}) => withRetry(() => target().deleteMany(filter).then((result) => ({ deleted: result.deletedCount }))),
+      count: (filter = {}) => withRetry(() => target().countDocuments(filter))
     };
   }
   return {
@@ -48804,13 +48827,14 @@ async function createMongoEngine({ uri, dbName }) {
     collection,
     async createIndex(name, keys, options = {}) {
       try {
+        if (!database) await reconnect();
         await database.collection(name).createIndex(keys, options);
       } catch (error) {
         const unsupportedTtl = error.code === NOT_IMPLEMENTED_CODE && "expireAfterSeconds" in options;
         if (!unsupportedTtl) throw error;
       }
     },
-    close: () => client.close()
+    close: () => client ? client.close() : Promise.resolve()
   };
 }
 
@@ -49259,11 +49283,11 @@ var OFFLINE_AFTER_MS = 15e4;
 var COMMAND_RETENTION_MS = 60 * 60 * 1e3;
 var sleepers = /* @__PURE__ */ new Map();
 function waitForWake(boardId, ms) {
-  return new Promise((resolve2) => {
+  return new Promise((resolve3) => {
     const finish = () => {
       clearTimeout(timer);
       sleepers.get(boardId)?.delete(finish);
-      resolve2();
+      resolve3();
     };
     const timer = setTimeout(finish, ms);
     if (!sleepers.has(boardId)) sleepers.set(boardId, /* @__PURE__ */ new Set());
@@ -50333,16 +50357,54 @@ function applyCors(request, response, state) {
   response.setHeader("access-control-allow-methods", "GET, POST, PATCH, DELETE, OPTIONS");
   response.setHeader("access-control-max-age", "86400");
 }
-function serveLandingPage(response) {
-  for (const rel of ["../public/index.html", "./public/index.html"]) {
+var STATIC_ALIASES = /* @__PURE__ */ new Map([
+  ["/", "/index.html"],
+  ["/index.html", "/index.html"],
+  ["/api", "/durum/index.html"],
+  ["/api/", "/durum/index.html"],
+  ["/ogretmen", "/ogretmen/index.html"],
+  ["/ogretmen/", "/ogretmen/index.html"],
+  ["/idare", "/idare/index.html"],
+  ["/idare/", "/idare/index.html"],
+  ["/durum", "/durum/index.html"],
+  ["/durum/", "/durum/index.html"]
+]);
+var CONTENT_TYPES = /* @__PURE__ */ new Map([
+  [".html", "text/html; charset=utf-8"],
+  [".css", "text/css; charset=utf-8"],
+  [".js", "application/javascript; charset=utf-8"],
+  [".json", "application/json; charset=utf-8"],
+  [".webmanifest", "application/manifest+json; charset=utf-8"],
+  [".png", "image/png"],
+  [".svg", "image/svg+xml"],
+  [".ico", "image/x-icon"]
+]);
+function serveStaticFile(pathname, response) {
+  const mapped = STATIC_ALIASES.get(pathname) || pathname;
+  let clean;
+  try {
+    clean = decodeURIComponent(mapped);
+  } catch {
+    return false;
+  }
+  if (clean.includes("\0") || clean.includes("..")) return false;
+  const relative = clean.replace(/^\/+/, "");
+  if (!relative) return false;
+  for (const rel of ["../public", "./public"]) {
     try {
-      const html = readFileSync2(new URL(rel, import.meta.url));
+      const root = resolve2(fileURLToPath(new URL(rel, import.meta.url)));
+      const target = resolve2(root, relative);
+      if (target !== root && !target.startsWith(root + sep)) continue;
+      if (!existsSync2(target) || !statSync(target).isFile()) continue;
+      const body = readFileSync2(target);
+      const ext = extname(target).toLowerCase();
+      const cacheControl = ext === ".html" || ext === ".webmanifest" ? "no-cache" : relative.includes("assets" + sep) || relative.includes("assets/") ? "public, max-age=31536000, immutable" : "public, max-age=3600";
       response.writeHead(200, {
-        "content-type": "text/html; charset=utf-8",
-        "content-length": html.length,
-        "cache-control": "no-cache"
+        "content-type": CONTENT_TYPES.get(ext) || "application/octet-stream",
+        "content-length": body.length,
+        "cache-control": cacheControl
       });
-      response.end(html);
+      response.end(body);
       return true;
     } catch {
     }
@@ -50357,8 +50419,8 @@ async function handleRequest(request, response, state) {
     response.writeHead(204);
     return response.end();
   }
-  if (request.method === "GET" && (url.pathname === "/" || url.pathname === "/index.html")) {
-    if (serveLandingPage(response)) return;
+  if (request.method === "GET" && !url.pathname.startsWith("/v1/")) {
+    if (serveStaticFile(url.pathname, response)) return;
   }
   if (!url.pathname.startsWith("/v1/")) throw new ApiError(404, "not_found");
   return handleApi(request, response, url, state);

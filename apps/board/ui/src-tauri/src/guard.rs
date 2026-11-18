@@ -68,7 +68,14 @@ pub fn apply(app: &AppHandle, view: &Value) {
 }
 
 pub fn on_event(_window: &Window, event: &WindowEvent) {
-    if let WindowEvent::Destroyed = event {
-        crate::source::lock_board();
+    match event {
+        WindowEvent::CloseRequested { api, .. } => {
+            api.prevent_close();
+            crate::source::lock_board();
+        }
+        WindowEvent::Destroyed => {
+            crate::source::lock_board();
+        }
+        _ => {}
     }
 }
