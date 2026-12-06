@@ -1,5 +1,7 @@
 # API (`/v1`)
 
+Uç noktalar [`apps/api/src/routes/`](../apps/api/src/routes/) altında tanımlanır. Erişim denetimi [`apps/api/src/auth/`](../apps/api/src/auth/), komut ve anahtar işlemleri [`apps/api/src/boards/`](../apps/api/src/boards/) içindedir.
+
 Hata biçimi: `{"error":{"code":"...","message":"Türkçe mesaj"}}`
 
 Tahta (imzalı: `X-Board-Id`, `X-Timestamp`, `X-Nonce`, `X-Signature`): `POST /board/poll`, `POST /board/command-ack`, `POST /board/events`

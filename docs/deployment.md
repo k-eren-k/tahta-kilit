@@ -1,9 +1,9 @@
-# Kurulum
+# Dağıtım ve arıza teşhisi
 
 ## Otomatik kurulum
-`kur.bat` bu belgedeki sunucu adımlarını (Vercel proje oluşturma, ortam değişkenleri, yükleme, adresin `api-url.txt`'e yazılması) kendisi yapar. Aşağıdakiler elle yapmak isterseniz içindir.
+`scripts\kur.bat` Vercel proje oluşturma, ortam değişkenleri, dağıtım ve `api-url.txt` güncelleme adımlarını yürütür. Windows kullanıcısı için [adım adım kurulum](kurulum.md) ayrı bir belgede yer alır.
 
-## Sunucu adresi tek yerde: `api-url.txt`
+## Sunucu adresi
 Proje kökündeki `api-url.txt` dosyasının ilk satırı derleme için varsayılan API adresidir. GitHub Actions, depo değişkeni `API_URL` değerini derlemeye `TAHTA_API_URL` olarak aktarır. Web arayüzü aynı sunucunun API’sini kullanır. APK veya tahta paketi kendi derleme adresini kullanır. Pardus ve Windows tahta uygulamasında çalışma zamanı `API_URL` ayarı derleme adresine göre önceliklidir.
 
 ## Sunucu (Vercel + MongoDB Atlas)
@@ -13,7 +13,7 @@ Proje kökündeki `api-url.txt` dosyasının ilk satırı derleme için varsayı
 4. Vercel'de projeyi ekleyin, **Root Directory: `apps/api`**. Ortam değişkenleri: `MONGODB_URI`, `MONGODB_DB=tahtakilit`, `ADMIN_USER=mudur`, `ADMIN_PASS`, `SCHOOL_PRIVATE_KEY`, `ACCESS_TOKEN_SECRET`, `NODE_ENV=production`.
 5. `https://ADRES/v1/health/ready` isteğinin HTTP 200, `ok: true`, `storage: "mongodb"` ve sayısal `dbLatencyMs` döndürdüğünü kontrol edin. HTTP 503 durumunda `error.requestId` değerini sunucu kayıtlarında arayın. `/v1/health/live` yalnızca API işlemini kontrol eder.
 
-Sunucu kodunu değiştirirseniz `npm run bundle -w @tahta/api` ile `apps/api/api/index.js` yeniden üretilmelidir. Vercel bu dosyayı olduğu gibi çalıştırır, kurulum yapmaz; testlerden biri dosyanın güncel olup olmadığını denetler.
+Sunucu kodu değiştiğinde `npm run bundle -w @tahta/api` ile `apps/api/api/index.js` dosyasını üretin. Yönetici ve öğretmen kaynakları `apps/admin-panel/` ve `apps/teacher-panel/` içindedir. `npm run build:web` bu iki arayüzün çıktılarını `apps/api/public/idare/` ve `apps/api/public/ogretmen/` altına kopyalar. Vercel üretilen dosyaları doğrudan kullanır.
 
 ## GitHub Release
 

@@ -45,12 +45,12 @@ Pardus (ETAP / systemd) ve Windows akıllı tahtalarını açılışta kilitleye
 
 ### Kiosk Ekranı ve Sistem Koruması
 - **Tam Ekran Kilidi (`Tauri 2`):** Sol üstte okul adı rozeti, sağ üstte anlık sunucu bağlantı durumu (`Bağlı` / `Çevrimdışı`), yeşil kilit durumu ikonu, OLED/LCD ekran yanmasını önleyen saat kaydırma (`DRIFT_STEPS`) ve sağ altta günlük şifre tuş takımı bulunur.
-- **Kurcalama ve Kaldırma Koruması:** Kilitli ekranda pencere kapatma engellenir, tam ekran ve her zaman üstte zorlaması aktif kalır. Yalnızca yöneticiye özel 8 haneli kaldırma şifresi (`removal-code`) ile sistemden güvenli kaldırma yapılabilir.
+- **Kurcalama ve Kaldırma Koruması:** Tahta kilitliyken uygulama tam ekran açılır. Pencereyi kapatma isteği yerel kilitleme işlemine gider. Yalnızca yöneticiye özel 8 haneli kaldırma şifresi (`removal-code`) ile sistemden güvenli kaldırma yapılabilir.
 - **Saat Güvenilirliği Denetimi:** Tahta sistem saati geriye alınırsa kilit çekirdeği saati güvensiz işaretleyerek açık tahtayı kilitler ve USB anahtar doğrulamasını ağ senkronizasyonuna kadar durdurur.
 
 ### Yönetim ve Gözlemlenebilirlik
 - **Yönetici Mobil Uygulaması:** Özet durum panosu, QR kod okuyucu ile 6 haneli tahta eşleştirme (yerleşik saf JS QR matris çözücü + kamera desteği), sınıf adı düzenleme, öğretmen hesap yönetimi, toplu tümünü kilitle (`lock-all`), USB anahtarı üretme ve iptal etme (`revoke`).
-- **Gerçek Zamanlı Sağlık ve Uyku Önleyici:** `/v1/health` durumu ve durum kartlarıyla sunucu belleği, çalışma süresi, istek istatistikleri ve veritabanı bağlantısı izlenir; `.github/workflows/keepalive.yml` ve veritabanı nabız mekanizması ile sunucu/küme uykuya dalması engellenir.
+- **Bağlantı ve sürüm teşhisi** Yönetici panelinde tahta sürümü, son bağlantı ve ekran onayı izlenir. `/v1/health/ready` ve zamanlanmış GitHub kontrolü veritabanı erişimini doğrular.
 
 ---
 
@@ -58,8 +58,8 @@ Pardus (ETAP / systemd) ve Windows akıllı tahtalarını açılışta kilitleye
 
 ```mermaid
 flowchart LR
-    Admin["Yönetici Uygulaması<br/>(apps/admin - Tauri APK)"] -->|REST + Bearer JWT| API["Merkezi API<br/>(apps/api - Node.js 22+)"]
-    Teacher["Öğretmen Uygulaması<br/>(apps/teacher - Tauri APK)"] -->|REST + Bearer JWT| API
+    Admin["Yönetici Uygulaması<br/>(apps/admin-panel - Tauri APK)"] -->|REST + Bearer JWT| API["Merkezi API<br/>(apps/api - Node.js 22+)"]
+    Teacher["Öğretmen Uygulaması<br/>(apps/teacher-panel - Tauri APK)"] -->|REST + Bearer JWT| API
     API <--> DB[("MongoDB Atlas<br/>veya JSON / Bellek")]
 
     API <-->|"Ed25519 İmzalı İstek & Long-Poll"| Daemon["Tahta Çekirdeği<br/>(apps/board/core - Rust)"]
@@ -73,50 +73,46 @@ flowchart LR
 
 | Parça | Dizin | Teknoloji | Dağıtım Çıktısı |
 |-------|-------|-----------|-----------------|
-| **Tahta Çekirdeği** | `apps/board/core` | Rust (`tahta-board-core`) | `tahtakilit-ui` ve `daemon` içine gömülü |
+| **Tahta Çekirdeği** | `apps/board/core` | Rust (`tahta-board-core`) | Windows ekranına ve Pardus servisine gömülü |
 | **Linux Tahta Servisi** | `apps/board/daemon` | Rust (`systemd` + Unix soket) | Pardus `.deb` paketi içinde |
 | **Kiosk Kilit Ekranı** | `apps/board/ui` | Tauri 2 + Vanilla JS/CSS | Pardus `.deb`, Windows `.exe` |
-| **Öğretmen Uygulaması** | `apps/teacher` | Tauri 2 + Vite + `@tahta/web-kit` | Android `.apk` |
-| **Yönetici Uygulaması** | `apps/admin` | Tauri 2 + Vite + `@tahta/web-kit` + QR Çözücü | Android `.apk` |
+| **Öğretmen Uygulaması** | `apps/teacher-panel` | Tauri 2 + Vite + `@tahta/web-kit` | Android `.apk` |
+| **Yönetici Uygulaması** | `apps/admin-panel` | Tauri 2 + Vite + `@tahta/web-kit` + QR Çözücü | Android `.apk` |
 | **Merkezi API** | `apps/api` | Node.js ESM (`>=22`), MongoDB sürücüsü | Vercel Serverless (`apps/api/api/index.js`) / Node |
 | **USB Anahtar Yazıcı** | `apps/usb-writer` | Node.js CLI | Komut satırı aracı (`npm run writer`) |
 | **Ortak Kripto Çekirdeği** | `crates/common`, `packages/protocol` | Rust + Node.js Ed25519 / SHA-256 | Ortak uyumluluk test vektörleri ile doğrulanır |
 | **Ortak Mobil UI Kiti** | `packages/web-kit` | Modüler Vanilla CSS & JS | Öğretmen ve yönetici uygulamaları tarafından paylaşılır |
-| **Test Araçları & Demo** | `tools/` | Node.js simülatör & HMR sunucusu | Geliştirme demosu ve yorum denetleyicisi |
+| **Test araçları ve demo** | `tools/dev/`, `scripts/ci/` | Node.js ve Playwright | Geliştirme demosu, simülatör ve kurulum testleri |
 
 ---
 
 ## Proje Dizin Yapısı
 
 ```text
-tahta-kilit-main/
+tahta-kilit/
 ├── apps/
-│   ├── admin/                  # Yönetici mobil/web uygulaması ve yerleşik QR çözücü
-│   ├── api/                    # Node.js HTTP API, yönlendiriciler, MongoDB/Bellek katmanı ve testler
-│   │   ├── public/             # Sunucu kök durum ve API bilgi sayfası
-│   │   ├── src/                # Kimlik doğrulama, komut kuyruğu, yönlendiriciler ve veritabanı motoru
-│   │   └── tests/              # 30 test grubunda 165 otomatik API & arayüz testi
+│   ├── admin-panel/           # Yönetici web ve Android uygulaması
+│   ├── api/                   # Node.js API, testler ve Vercel dağıtımı
 │   ├── board/
-│   │   ├── core/               # Tahta durum makinesi, zamanlayıcı, saat, USB ve kilit mantığı (Rust)
-│   │   ├── daemon/             # Pardus Linux root systemd servisi (Unix soket sunucusu)
-│   │   └── ui/                 # Kiosk kilit arayüzü (HTML/CSS/JS) ve Tauri 2 pencere koruyucu
-│   ├── teacher/                # Öğretmen mobil/web uygulaması ve OTG/dosya USB anahtarı modülü
-│   └── usb-writer/             # Masaüstünden flash belleğe anahtar yazma CLI aracı
-├── crates/
-│   └── common/                 # Rust Ed25519 token, istek imzalama ve uyumluluk testleri
+│   │   ├── core/              # Rust kilit, bağlantı ve USB mantığı
+│   │   ├── daemon/            # Pardus arka plan servisi
+│   │   ├── ui/                # Windows ve Pardus kilit ekranı
+│   │   └── packaging/         # Pardus kurulum ve servis dosyaları
+│   ├── teacher-panel/         # Öğretmen web ve Android uygulaması
+│   └── usb-writer/            # USB anahtar yazma komut satırı aracı
+├── assets/                    # Ortak ikon kaynakları ve referans görselleri
+├── crates/common/             # Ortak Rust protokolü
 ├── packages/
-│   ├── protocol/               # JS Ed25519 token ve istek imzalama kütüphanesi
-│   └── web-kit/                # Ortak mobil bileşenler (kartlar, bottom-sheet, toast, tema, metinler)
-├── packaging/                  # Pardus .deb, Windows NSIS ve servis yapılandırma dosyaları
-├── tools/
-│   ├── board-simulator/        # Testler ve demo için JS tahta istemcisi simülatörü
-│   ├── demo/                   # HMR destekli anlık tasarım geliştirme ve veri simülasyon ortamı
-│   ├── no-comments-check.js    # Tüm kaynak dosyalarda yorum satırı yasağı denetleyicisi
-│   └── android-key-file-bridge.sh
-├── .github/workflows/          # Otomatik derleme (build.yml) ve canlı tutma (keepalive.yml)
-├── kur.bat                     # Windows tek tıkla kurulum ve dağıtım yardımcısı
-└── package.json                # npm workspaces kök yapılandırması
+│   ├── protocol/              # Ortak JavaScript protokolü
+│   └── web-kit/               # API istemcisi, oturum, kartlar ve bileşenler
+├── scripts/                   # Windows başlatıcıları, Android ve CI betikleri
+├── tools/                     # Dağıtım, yerel demo, derleme ve kalite araçları
+├── tests/browser/             # Birden fazla bileşeni kapsayan tarayıcı testleri
+├── docs/                      # Kurulum, derleme ve teknik belgeler
+└── .github/workflows/         # CI, derleme, yayın ve sağlık kontrolü
 ```
+
+API kaynağı `apps/api/src/` içindedir. Vercel dağıtımı için `apps/api/api/index.js` ve `apps/api/public/` altındaki yönetici ve öğretmen web dosyaları yeniden üretilir. Dizinler ve çıktıların sahipliği [belge dizininde](docs/README.md) açıklanır.
 
 ---
 
@@ -128,7 +124,7 @@ tahta-kilit-main/
 - **MongoDB** *(isteğe bağlı)* — verilmezse API bellek içinde veya `DATA_FILE` JSON dosyasıyla çalışır
 
 ### 1. Tek Tıkla Kurulum (Windows)
-Kök dizindeki `kur.bat` dosyasını çalıştırıp MongoDB Atlas bağlantı adresini girdiğinizde gizli anahtarları ve yönetici parolasını `.kurulum.json` içine üretir (depoya eklenmez), veritabanını sınar, Vercel dağıtımını yapar, `api-url.txt` dosyasını günceller ve GitHub Actions üzerinden APK / `.exe` / `.deb` derlemelerini başlatır.
+`scripts\kur.bat` dosyasına çift tıklayın ve MongoDB Atlas bağlantı adresini girin. Betik Vercel dağıtımını yapar, proje kökündeki `api-url.txt` dosyasını günceller ve GitHub derlemesini başlatır. Yerel kurulum bilgileri `%USERPROFILE%\.tahtakilit\kurulum.json` içinde saklanır. [Adım adım Windows kurulumu](docs/kurulum.md)
 
 ### 2. Yerel API Geliştirme Ortamı
 
@@ -264,7 +260,7 @@ Tüm `/v1/*` uç noktaları platform uyumluluğu için `/api/v1/*` önekiyle de 
 npm run build:web
 npm run bundle -w @tahta/api
 ```
-- `npm run build:web`: `apps/admin`, `apps/teacher` ve `apps/board/ui` arayüzlerini Vite ile derler.
+- `npm run build:web`: `apps/admin-panel`, `apps/teacher-panel` ve `apps/board/ui` arayüzlerini Vite ile derler.
 - `npm run bundle -w @tahta/api`: Vercel dağıtımı için `apps/api/api/index.js` dosyasını oluşturur.
 
 ### Üretim Paketleri (APK / EXE / DEB)
@@ -278,15 +274,15 @@ cargo check --manifest-path apps/board/ui/src-tauri/Cargo.toml --features embedd
 
 ## Testler ve Kod Kalitesi
 
-Projede kaynak kodlarda yorum satırı bırakılmaması kuralı (`node tools/no-comments-check.js`) zorunlu olarak uygulanır.
+Projede kaynak kodlarda yorum satırı bırakılmaması kuralı (`node tools/quality/no-comments-check.js`) zorunlu olarak uygulanır.
 
 ```bash
-node tools/no-comments-check.js
+node tools/quality/no-comments-check.js
 npm test
 cargo test -p tahta-common -p tahta-board-core
 ```
 
-- `npm test`: Önce yorum denetimini (`no-comments-check.js`), ardından `@tahta/api` içindeki 30 test grubunu (165 uçtan uca ve birim testi; gerçek MongoDB testi için `TEST_MONGODB_URI` tanımlanabilir) çalıştırır.
+- `npm test`: Yorum denetimini ve API testlerini çalıştırır. Gerçek MongoDB testi için `TEST_MONGODB_URI` tanımlanabilir.
 - `cargo test -p tahta-common -p tahta-board-core`: Rust/Node token uyumluluğunu, USB ayrıştırma birim testlerini ve gerçek Node API sürecine bağlanan Rust `e2e` testlerini koşturur.
 - `npx playwright test tests/browser/board-screen.spec.js`: Tahtanın eşleşme ekranını, tuş takımını, çevrimdışı görünümü ve yeniden kilitlemeyi doğrular.
 - GitHub Actions, Windows EXE ve Pardus DEB paketlerini kurar. Tahtanın kilit açma ve kapatma komutlarını onayladığını ve pencerenin her iki durumu uyguladığını denetler.
@@ -295,9 +291,8 @@ cargo test -p tahta-common -p tahta-board-core
 
 ## Belgeler
 
-- `docs/build.md` — APK, `.exe` ve `.deb` üretim adımları
-- `docs/deployment.md` — Vercel + MongoDB Atlas sunucu ve tahta kurulumu
-- `docs/api.md` — Ayrıntılı API şemaları ve hata kodları
-- `docs/ui.md` — Mobil arayüz kiti ve ekran akışları
-- `docs/decisions.md` — Mimari kararlar ve tasarım gerekçeleri
-- `docs/roadmap.md` — Geliştirme fazları ve yol haritası
+- [Belge dizini ve kaynak haritası](docs/README.md)
+- [Windows kullanıcı kurulumu](docs/kurulum.md)
+- [Yerel derleme ve GitHub paketleri](docs/build.md)
+- [Vercel dağıtımı, Release ve arıza teşhisi](docs/deployment.md)
+- [API başvurusu](docs/api.md)

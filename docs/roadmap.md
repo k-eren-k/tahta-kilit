@@ -1,18 +1,17 @@
 # Yol haritası
 
 ## Doğrulananlar
-- API ve arayüz mantığı (157 test), ortak kripto: Rust ↔ Node birebir uyumlu (test vektörleri)
+- API ve arayüz mantığı, Rust ile Node arasında ortak protokol testleri
 - Yönetici ve öğretmen arayüzü mobil boyutta (390x844, dokunmatik emülasyon) gerçek tarayıcıda uçtan uca denendi: giriş, açma/kilitleme (ara durumlar dahil), tahta ekleme/ad değiştirme/silme, öğretmen ve flash anahtar işlemleri, günlük süzme, ayar kaydetme, geri tuşuyla alt sayfa kapatma, boş durumlar
-- Tahta motoru (Rust): gerçek Node API'ye karşı eşleşme, telefonla aç/kilitle, süre dolumu, saat güvenilmezse kilit, flash seri numarası bağlama, iptal, tahta silinince yeniden eşleşme
+- Tahta motorunda gerçek Node API ile eşleşme, açma ve kilitleme, zamanlanmış kilit, USB anahtar doğrulama ve yeniden başlatma senaryoları
 - Servis ↔ ekran soketi
+- GitHub Actions üzerinde yönetici ve öğretmen APK derlemesi, Windows EXE ve Pardus DEB kurulumu, eşleşme, kilit açma ve yeniden kilitleme
+- MongoDB ile API testleri ve bağlantı kesintisi sonrası toparlanma
 
 ## Henüz doğrulanmayanlar
-- APK (admin, teacher) ve Windows exe: yalnız CI'da üretilir, burada derlenemedi
-- Gerçek MongoDB (`mongod`) ile tam test
 - Gerçek Pardus tahtasında kiosk davranışı (klavye kısayolları, açılış süresi)
 - Telefonda QR tarama eklentisi
 - Android WebView'da geri tuşu, güvenli alan boşlukları, anahtar dosyasını indirme/paylaşma, titreşim
-- Android imza anahtarı akışı (`yayinla.bat` → GitHub secrets → imzalama) gerçek GitHub'da çalıştırılmadı; bileşenleri sahte `gh` ile denendi
 - Gerçek Vercel + Atlas gecikmesi (yerel ölçüm: açma yaklaşık 0,4 sn, kilitleme yaklaşık 0,8 sn)
 - Windows'ta flash algılama kodu eklendi (PowerShell/CIM); gerçek USB bellekle fiziksel doğrulama
 

@@ -1,10 +1,10 @@
 # TahtaKilit Kurulum (Windows)
 
-Toplam süre: yaklaşık 45 dakika. Çoğu bekleme. Hiçbir yere sunucu adresi yazmayacaksınız; adres uygulamaların içine otomatik gömülür.
+Kurulumun çoğu Vercel dağıtımını ve GitHub paketlerinin derlenmesini beklemekle geçer. Kurulum betiği sunucu adresini uygulamalara aktarır.
 
 ## 1. Bir kere yapılacaklar (hesaplar)
 
-1. **Node.js**: https://nodejs.org adresinden LTS sürümünü kurun. Kurulumda hep İleri deyin.
+1. **Node.js**: https://nodejs.org adresinden Node.js 22 veya daha yeni bir sürüm kurun. Kurulumda hep İleri deyin.
 2. **GitHub hesabı**: https://github.com adresinden ücretsiz hesap açın.
 3. **Vercel hesabı**: https://vercel.com adresinde "Continue with GitHub" ile girin.
 4. **MongoDB Atlas hesabı**: https://www.mongodb.com/cloud/atlas adresinden ücretsiz hesap açın.
@@ -20,7 +20,7 @@ Toplam süre: yaklaşık 45 dakika. Çoğu bekleme. Hiçbir yere sunucu adresi y
 ## 3. Kurulumu çalıştırın
 
 1. Zip dosyasını masaüstüne **Tümünü ayıkla** ile açın.
-2. İçindeki **kur.bat** dosyasına çift tıklayın.
+2. İçindeki **`scripts\kur.bat`** dosyasına çift tıklayın.
 3. Atlas adresini sorunca yapıştırıp Enter'a basın.
 4. Tarayıcı açılırsa Vercel girişini onaylayın. Pencerede "Install Vercel Plugin?" diye sorarsa `n` yazıp Enter'a basın.
 5. Sonra GitHub girişi açılır, onaylayın.
@@ -34,7 +34,7 @@ Bitince **cikti** klasörü açılır:
 Yönetici girişi: kullanıcı `mudur`, parola şu dosyadaki `adminPass` değeri: `C:\Users\KULLANICI_ADINIZ\.tahtakilit\kurulum.json`. Bu dosyayı kimseyle paylaşmayın.
 
 ## Telefon APK dosyalarını bilgisayarda derlemek
-APK için Android SDK ve NDK gerekir; bu yüzden APK `yayinla.bat` ile GitHub üzerinde derlenir. Windows tahta exe dosyasını ise `derle.bat` ile kendi bilgisayarınızda derleyebilirsiniz (cikti-pc klasörü).
+APK için Android SDK ve NDK gerekir; bu yüzden APK `scripts\yayinla.bat` ile GitHub üzerinde derlenir. Windows tahta exe dosyasını ise `scripts\derle.bat` ile kendi bilgisayarınızda derleyebilirsiniz (cikti-pc klasörü).
 
 ## 4. Telefona kurulum
 
@@ -44,7 +44,7 @@ Yeni sürüm geldiğinde eski uygulamayı silmeyin; yeni APK'yı üzerine kurun.
 
 ### Android imza anahtarı (kaybetmeyin)
 
-`yayinla.bat` (ve onu çağıran `kur.bat`, `guncelle.bat`) ilk çalışmada bir imza anahtarı üretir ve GitHub'a gizli olarak yükler. Yedeği şu klasöre konur:
+`scripts\yayinla.bat` (ve onu çağıran `scripts\kur.bat`, `scripts\guncelle.bat`) ilk çalışmada bir imza anahtarı üretir ve GitHub'a gizli olarak yükler. Yedeği şu klasöre konur:
 
 `C:\Users\KULLANICI_ADINIZ\.tahtakilit\android`
 
@@ -54,12 +54,12 @@ Bu klasörü bir flash belleğe de kopyalayın ve kimseyle paylaşmayın. Kaybol
 
 **Yönetici uygulaması** (alt sekmeler):
 - **Özet**: açık, kilitli ve çevrimdışı tahta sayıları (dokununca o tahtalar listelenir), şu an açık tahtalar ve "Tümünü kilitle", son hareketler.
-- **Tahtalar**: her tahtayı açın veya kilitleyin, süre seçin, +10 dk uzatın. Üç nokta menüsünden adı değişir veya tahta silinir. "Tahta ekle" ile tahtadaki 6 haneli kodu girin (ya da QR kodu kameraya gösterin).
+- **Tahtalar**: her tahtayı açın veya kilitleyin, komutun onayını karttan takip edin. Üç nokta menüsünden adı değişir veya tahta silinir. "Tahta ekle" ile tahtadaki 6 haneli kodu girin (ya da QR kodu kameraya gösterin).
 - **Öğretmen**: öğretmen ekleyin, parolasını sıfırlayın, devre dışı bırakın. "Flash anahtarlar" bölümünde belleğin seri numarasıyla anahtar verin veya iptal edin.
 - **Günlük**: kim, ne zaman, hangi tahtayı açtı; süzün ve arayın.
-- **Ayarlar**: en uzun ve varsayılan süre, okul saatleri ve günleri, otomatik kilit saati. Değişiklik yapınca altta "Kaydet" çıkar.
+- **Ayarlar**: okul saatleri ve günleri, otomatik kilit saati. Değişiklik yapınca altta "Kaydet" çıkar.
 
-**Öğretmen uygulaması**: tahtalar listelenir; "Aç" tek dokunuşla açar, saat düğmesiyle başka süre seçilir. Açıkken geri sayım görünür, +10 dk uzatılır, "Kilitle" kapatır. Yıldızla sık kullanılan tahtalar başa alınır.
+**Öğretmen uygulaması**: Tahtalar listelenir. **Aç** komutu açık duruma geçirir, **Kilitle** kapatır. Pencere durumu ve komut sonucu kartta izlenir. Okul için otomatik kilit saati ayarlandıysa tahta o saatte kilitlenir. Yıldızla sık kullanılan tahtalar başa alınır.
 
 ## 5. Tahtaya kurulum
 
@@ -69,21 +69,20 @@ Bu klasörü bir flash belleğe de kopyalayın ve kimseyle paylaşmayın. Kaybol
 ## Sorun olursa
 
 - Pencerede kırmızı **HATA** yazarsa o satırları (parolalar hariç) bana gönderin.
-- Kurulumu tekrar çalıştırmak güvenlidir; ayarlar `.kurulum.json` içinde saklanır, tekrar sorulmaz.
+- Kurulumu tekrar çalıştırmak güvenlidir; ayarlar `%USERPROFILE%\.tahtakilit\kurulum.json` dosyasında saklanır.
 
-## Tahta kilidinin korumaları
+## Tahtanın açılışta kilitlenmesi
 
-- **Pardus:** Ctrl+Alt+F1-F6 (konsol), Ctrl+Alt+Backspace, Ctrl+Alt+Del, SysRq tuşları, uyku ve kapak kapatma kapalıdır. Ekran servisi kapanırsa 0,3 saniyede yeniden başlar.
-- **Windows:** Kilitliyken klavye tamamen kapalıdır (Win tuşu, Alt+Tab, Alt+F4 dahil). Görev Yöneticisi, Kayıt Defteri, oturumu kilitleme/kapatma ve parola değiştirme engellenir. Uygulama her açılışta kendiliğinden başlar.
-- **Her ikisi:** Pencere tam ekran ve her zaman en üsttedir, her 0,4 saniyede zorla geri getirilir. Sağ tık, kaydırma, dokunma hareketleri ve kısayol tuşları kapalıdır.
-- **Kurtarma yolu (yönetici):** Yönetici uygulamasında tahtayı silerseniz tahta eşleşme ekranına döner ve kilitler (klavye, Görev Yöneticisi vb.) tamamen kalkar.
-- **Fiziksel erişim:** Güç düğmesi, USB'den açılış, BIOS ve Windows Güvenli Mod yazılımla engellenemez. BIOS/GRUB'a parola koyup USB'den açılışı kapatın, tahtaya kilitli bilgisayar kasası kullanın.
+- **Pardus** Arka plan servisi systemd ile başlar. Tahta ekranı kullanıcı masaüstü oturumu açıldığında otomatik çalışır.
+- **Windows** Tahta uygulaması bilgisayar başlangıcında çalışır. Arka plan servisi ve tahta ekranı aynı uygulamanın içindedir.
+- Tahta yeniden başladığında kilitli açılır. Yönetici uygulamasında tahta kaydı silinirse cihaz sunucuyla yeniden bağlantı kurduğunda eşleşme ekranına döner.
+- Bağlantı veya ekran davranışıyla ilgili sorunlarda [arıza teşhisi adımlarını](deployment.md#arıza-teşhisi) izleyin.
 
 ## Güncelleme (sonraki sürümler)
 
 İlk kurulumdan sonra yeni zip geldiğinde kurulumu baştan yapmayın:
 1. Yeni zip'i herhangi bir klasöre açın (eski klasörü silmenize gerek yok).
-2. **guncelle.bat** dosyasına çift tıklayın.
+2. **`scripts\guncelle.bat`** dosyasına çift tıklayın.
 3. Mevcut Vercel projeniz güncellenir, aynı GitHub deposuna yüklenir ve yeni APK/exe derlenip `cikti` klasörüne iner.
 
-Atlas adresi, parolalar ve sunucu adresi korunur; tekrar sorulmaz. Bunun için ilk kurulumun (`kur.bat`) başarıyla bitmiş olması gerekir. Bilgiler `C:\Users\KULLANICI_ADINIZ\.tahtakilit` klasöründe saklanır.
+Atlas adresi, parolalar ve sunucu adresi korunur; tekrar sorulmaz. Bunun için ilk kurulumun (`scripts\kur.bat`) başarıyla bitmiş olması gerekir. Bilgiler `C:\Users\KULLANICI_ADINIZ\.tahtakilit` klasöründe saklanır.
