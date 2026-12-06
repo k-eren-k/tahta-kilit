@@ -59,7 +59,17 @@ Elle derlemenin çıktısı `target/release/bundle/nsis/` altındadır. `embedde
 
 Android SDK, NDK, Java ve Rust hedefleri gerekir. Her panel kendi `src-tauri/` yapılandırmasını kullanır. Yerel derlemede [Build iş akışındaki](../.github/workflows/build.yml) hazırlama sırasını izleyin. İş akışı önce Tauri Android projelerini hazırlar. İki panele dosya kaydetme köprüsü, öğretmen paneline ayrıca yerel USB köprüsü ekler. ARM64 ve ARMv7 hedeflerini derler ve her panelin çıkış APK’sını imzalar. [Android betiklerinin görevleri](../scripts/android/README.md)
 
-GitHub derlemesinde iki Android işi, kendi Gradle önbellek anahtarını arar. Tam eşleşme bulunamazsa önceden başarıyla tamamlanmış bir Linux Android işinin önbelleğinden ortak Gradle bağımlılıklarını alabilir. Gradle, gerekli dosyaları mevcut sürüm ve bağımlılık tanımlarına göre seçer.
+## CI önbellekleri
+
+| Önbellek | Ne zaman yeniden kullanılır? |
+| --- | --- |
+| npm bağımlılıkları | Node kurulum adımı paket kilidiyle uyumlu indirmeleri geri yükler. `npm ci` her işte çalışır. |
+| Rust bağımlılıkları | Cargo önbelleği işletim sistemi, araç zinciri ve bağımlılıklara göre seçilir. Testler ve paketleme normal adımlarını çalıştırır. |
+| Gradle bağımlılıkları | Önce panelin kendi anahtarı aranır. Tam eşleşme olmayan Android işleri önceki bir Linux önbelleğindeki ortak bağımlılıkları kullanabilir. |
+| Gradle dağıtımı | Tauri’nin Android için oluşturduğu `gradle-wrapper.properties` dosyasının özetiyle seçilir. İki panel aynı dağıtımı kullanıyorsa aynı önbellekten yararlanır. |
+| Android NDK | Tam NDK sürümü, işletim sistemi ve mimariyle anahtarlanır. Android SDK adımı seçilen sürümleri kontrol eder ve eksik parçaları kurar. |
+
+Önbellek isteğinin sonucunu ilgili işin adım günlüğünde görebilirsiniz. İlk derleme eksik dosyaları indirir ve başarılı iş sonunda kayıt oluşturur. APK, EXE ve DEB paketleri ayrı Actions çıktıları olarak yüklenir.
 
 ## Paketleri doğrulama
 

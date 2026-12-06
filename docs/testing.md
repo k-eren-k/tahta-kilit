@@ -58,4 +58,4 @@ MongoDB ile yerel tekrar için `TEST_MONGODB_URI` değişkenini yalnızca bir te
 - [`build.yml`](../.github/workflows/build.yml) test akışını çağırır ve başarılı paketleri Actions çıktısı olarak ekler.
 - [`release.yml`](../.github/workflows/release.yml) sürümü doğrular ve paketleri toplar. Önizleme seçeneği ile yayın adımları [dağıtım rehberinde](deployment.md#github-release) yer alır.
 
-Hata ayıklarken önce başarısız işin adına ve adımına bakın. Tarayıcı işi hata alırsa `browser-failures` çıktısı yüklenir. Okul ağı, fiziksel USB cihazı, telefon ve gerçek tahta ekranı için ayrıca [saha kontrollerini](roadmap.md#sahada-doğrulanacaklar) uygulayın.
+Hata ayıklarken önce başarısız işin adına ve adımına bakın. Android indirme veya derleme gecikmelerinde Gradle ve NDK önbellek adımlarının sonucunu kontrol edin. [CI önbellekleri](build.md#ci-önbellekleri) Tarayıcı işi hata alırsa `browser-failures` çıktısı yüklenir. Okul ağı, fiziksel USB cihazı, telefon ve gerçek tahta ekranı için ayrıca [saha kontrollerini](roadmap.md#sahada-doğrulanacaklar) uygulayın.

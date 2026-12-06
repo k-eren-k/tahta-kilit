@@ -37,6 +37,8 @@ jobs:
     needs: test
     runs-on: ubuntu-24.04
     timeout-minutes: 35
+    env:
+      TAHTA_CI_NDK_VERSION: '27.2.12479018'
     strategy:
       fail-fast: false
       matrix:
@@ -73,11 +75,19 @@ jobs:
           path: /home/runner/.gradle/caches
           key: ${{ steps.java.outputs.cache-primary-key }}
           restore-keys: setup-java-Linux-x64-gradle-
+      - name: Android NDK yolunu belirle
+        id: android_paths
+        run: printf 'ndk=%s/ndk/%s\n' "$ANDROID_HOME" "$TAHTA_CI_NDK_VERSION" >> "$GITHUB_OUTPUT"
+      - name: Android NDK önbelleği
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.android_paths.outputs.ndk }}
+          key: android-ndk-${{ runner.os }}-${{ runner.arch }}-${{ env.TAHTA_CI_NDK_VERSION }}
       - name: Android SDK
         run: |
           SDKMANAGER="$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)"
           yes | "$SDKMANAGER" --licenses > /dev/null || true
-          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "ndk;$TAHTA_CI_NDK_VERSION"
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi
@@ -87,8 +97,13 @@ jobs:
       - name: Android projesini oluştur
         working-directory: apps/${{ matrix.app }}-panel
         run: |
-          export NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+          export NDK_HOME="$ANDROID_HOME/ndk/$TAHTA_CI_NDK_VERSION"
           npx tauri android init --ci
+      - name: Gradle dağıtımı önbelleği
+        uses: actions/cache@v4
+        with:
+          path: ~/.gradle/wrapper/dists
+          key: gradle-wrapper-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/*/src-tauri/gen/android/gradle/wrapper/gradle-wrapper.properties') }}
       - name: Android uygulama ikonlarını kopyala
         run: cp -R apps/${{ matrix.app }}-panel/src-tauri/icons/android/. apps/${{ matrix.app }}-panel/src-tauri/gen/android/app/src/main/res/
       - name: Düz HTTP izni
@@ -105,7 +120,7 @@ jobs:
         working-directory: apps/${{ matrix.app }}-panel
         run: |
           set -o pipefail
-          export NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+          export NDK_HOME="$ANDROID_HOME/ndk/$TAHTA_CI_NDK_VERSION"
           VERSION_CODE=$(( $(date +%s) / 60 ))
           log="$RUNNER_TEMP/android-build.log"
           for attempt in 1 2 3; do
