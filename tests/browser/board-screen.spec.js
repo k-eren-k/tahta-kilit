@@ -15,7 +15,9 @@ const test = base.extend({
     try {
       await use({ url: `http://127.0.0.1:${server.address().port}`, view, submitted });
     } finally {
-      await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+      const closed = new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+      server.closeAllConnections();
+      await closed;
     }
   },
 });
