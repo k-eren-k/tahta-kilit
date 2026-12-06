@@ -12,7 +12,7 @@
     "apps/teacher-panel",
     "apps/board/ui",
     "apps/usb-writer",
-    "packages/*"
+    "shared/js/*"
   ],
   "scripts": {
     "start": "npm start -w @tahta/api",

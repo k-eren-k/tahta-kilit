@@ -80,8 +80,8 @@ flowchart LR
 | **Yönetici Uygulaması** | `apps/admin-panel` | Tauri 2 + Vite + `@tahta/web-kit` + QR Çözücü | Android `.apk` |
 | **Merkezi API** | `apps/api` | Node.js ESM (`>=22`), MongoDB sürücüsü | Vercel Serverless (`apps/api/api/index.js`) / Node |
 | **USB Anahtar Yazıcı** | `apps/usb-writer` | Node.js CLI | Komut satırı aracı (`npm run writer`) |
-| **Ortak Kripto Çekirdeği** | `crates/common`, `packages/protocol` | Rust + Node.js Ed25519 / SHA-256 | Ortak uyumluluk test vektörleri ile doğrulanır |
-| **Ortak Mobil UI Kiti** | `packages/web-kit` | Modüler Vanilla CSS & JS | Öğretmen ve yönetici uygulamaları tarafından paylaşılır |
+| **Ortak Kripto Çekirdeği** | `shared/rust/common`, `shared/js/protocol` | Rust + Node.js Ed25519 / SHA-256 | Ortak uyumluluk test vektörleri ile doğrulanır |
+| **Ortak Mobil UI Kiti** | `shared/js/web-kit` | Modüler Vanilla CSS & JS | Öğretmen ve yönetici uygulamaları tarafından paylaşılır |
 | **Test araçları ve demo** | `tools/dev/`, `scripts/ci/` | Node.js ve Playwright | Geliştirme demosu, simülatör ve kurulum testleri |
 
 ---
@@ -101,10 +101,11 @@ tahta-kilit/
 │   ├── teacher-panel/         # Öğretmen web ve Android uygulaması
 │   └── usb-writer/            # USB anahtar yazma komut satırı aracı
 ├── assets/                    # Ortak ikon kaynakları ve referans görselleri
-├── crates/common/             # Ortak Rust protokolü
-├── packages/
-│   ├── protocol/              # Ortak JavaScript protokolü
-│   └── web-kit/               # API istemcisi, oturum, kartlar ve bileşenler
+├── shared/
+│   ├── js/                    # Ortak protokol ve web arayüzü kütüphaneleri
+│   │   ├── protocol/
+│   │   └── web-kit/
+│   └── rust/common/           # Ortak Rust protokolü
 ├── scripts/                   # Windows başlatıcıları, Android ve CI betikleri
 ├── tools/                     # Dağıtım, yerel demo, derleme ve kalite araçları
 ├── tests/browser/             # Birden fazla bileşeni kapsayan tarayıcı testleri

@@ -17,8 +17,8 @@
 | [`apps/admin-panel/`](../apps/admin-panel/) ve [`apps/teacher-panel/`](../apps/teacher-panel/) | Yönetici ve öğretmen ekranlarının kaynağı `src/` altında. Android paket ayarları `src-tauri/` altında. |
 | [`apps/board/`](../apps/board/) | `core/` tahta mantığı, `daemon/` Pardus servisi, `ui/` ekran ve Tauri uygulaması, `packaging/` Pardus kurulum dosyaları. |
 | [`apps/usb-writer/`](../apps/usb-writer/) | Komut satırından USB anahtarı yazma uygulaması. |
-| [`packages/web-kit/`](../packages/web-kit/) | Ortak API istemcisi, hesap ve giriş ekranları, tahta kartları, bileşenler ve çeviriler. |
-| [`packages/protocol/`](../packages/protocol/) ve [`crates/common/`](../crates/common/) | JavaScript ve Rust için paylaşılan protokol kodu. |
+| [`shared/js/web-kit/`](../shared/js/web-kit/) | Ortak API istemcisi, hesap ve giriş ekranları, tahta kartları, bileşenler ve çeviriler. |
+| [`shared/js/protocol/`](../shared/js/protocol/) ve [`shared/rust/common/`](../shared/rust/common/) | JavaScript ve Rust için paylaşılan protokol kodu. |
 | [`scripts/`](../scripts/) | Windows başlatıcıları, Android paketleme betikleri ve CI yardımcıları. |
 | [`tools/`](../tools/) | Vercel dağıtım yardımcısı, Android anahtar yönetimi, demo, tahta simülatörü, derleme ve kalite araçları. |
 | [`assets/`](../assets/) | Ortak ikon kaynakları, ikon manifesti ve referans görselleri. Uygulamaların kendi paket ikonları ilgili uygulama dizininde bulunur. |

@@ -48871,7 +48871,7 @@ async function openDatabase({ mongoUri, mongoDb = "tahtakilit", dataFile = null,
 // src/seed.js
 import { randomBytes as randomBytes2, randomUUID } from "node:crypto";
 
-// ../../packages/protocol/keys.js
+// ../../shared/js/protocol/keys.js
 import { generateKeyPairSync, createPrivateKey, createPublicKey, sign, verify } from "node:crypto";
 function generateKeyPair() {
   const { publicKey, privateKey } = generateKeyPairSync("ed25519");
@@ -48911,7 +48911,7 @@ function publicKeyOf(privateKeyEncoded) {
 // src/auth/security.js
 import { createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 
-// ../../packages/protocol/token.js
+// ../../shared/js/protocol/token.js
 import { createHash } from "node:crypto";
 var toBase64Url = (bytes) => Buffer.from(bytes).toString("base64url");
 var fromBase64Url = (text2) => Buffer.from(text2, "base64url");
@@ -49099,7 +49099,7 @@ function createRouter() {
   return { add, match };
 }
 
-// ../../packages/protocol/request-signing.js
+// ../../shared/js/protocol/request-signing.js
 function buildSigningString({ method, path, timestamp, nonce, body }) {
   return [method.toUpperCase(), path, String(timestamp), nonce, sha256Hex(body)].join("\n");
 }

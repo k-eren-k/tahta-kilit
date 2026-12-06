@@ -1,6 +1,6 @@
 # Mobil arayüz
 
-Yönetici ve öğretmen uygulamaları `packages/web-kit` içindeki ortak kiti kullanır. Çerçeve yok: düz HTML, CSS ve JS; Vite ile paketlenir. Ekran başlığı yoktur, gezinme alttaki sekme çubuğundadır. Tema aydınlıktır.
+Yönetici ve öğretmen uygulamaları `shared/js/web-kit` içindeki ortak kiti kullanır. Çerçeve yok: düz HTML, CSS ve JS; Vite ile paketlenir. Ekran başlığı yoktur, gezinme alttaki sekme çubuğundadır. Tema aydınlıktır.
 
 ## İlkeler
 - Dokunma hedefleri en az 44 px, kenar boşluğu 16 px, `viewport-fit=cover` ile alt güvenli alan hesaba katılır.

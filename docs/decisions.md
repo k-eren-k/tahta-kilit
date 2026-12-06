@@ -14,7 +14,7 @@ Mimari plana uygundur; aşağıdakiler plandan sapmalardır.
 | Anahtar saklama | Keystore | Servis kimliği dosyada (0600, root) | Keystore entegrasyonu yapılmadı |
 | Android imza anahtarı | – | `yayinla.bat` OpenSSL ile bir kez PKCS12 üretir; GitHub secrets + yerel yedek | Anahtar her derlemede değişirse telefonda güncelleme yapılamaz |
 | Android sürüm kodu | – | Dakika cinsinden zaman damgası | Elle artırmaya gerek kalmaz, hiç azalmaz |
-| Mobil arayüz | – | `packages/web-kit` ortak tasarım sistemi, çerçevesiz; iki uygulama aynı bileşenleri kullanır | Tutarlılık, az kod (`docs/ui.md`) |
+| Mobil arayüz | – | `shared/js/web-kit` ortak tasarım sistemi, çerçevesiz; iki uygulama aynı bileşenleri kullanır | Tutarlılık, az kod (`docs/ui.md`) |
 | Eşleştirme QR | – | Kendi yazdığımız QR üretici (OpenCV ile doğrulandı) | Bağımlılık yok |
 
 Şüphede **kilitli kal** ilkesi korunur: ağ yok, saat geriye alınmış, doğrulama hatası = kilitli.
