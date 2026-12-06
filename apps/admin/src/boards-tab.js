@@ -42,7 +42,7 @@ export function renderBoards(screen, { client, context, onSessionEnd }) {
       onPair: async (code, className) => {
         const result = await actions.pair(code, className);
         toast(A.boardAdded);
-        controller.track([{ boardId: view.id, commandId: done.commandId }], 'uninstall');
+        controller.refresh();
         return result;
       },
     });
@@ -58,7 +58,7 @@ export function renderBoards(screen, { client, context, onSessionEnd }) {
       const done = await actions.uninstall(view.id, code);
       if (done) {
         toast(A.uninstallBoardDone);
-        controller.refresh();
+        controller.track([{ boardId: view.id, commandId: done.commandId }], 'uninstall');
       }
       return done;
     };

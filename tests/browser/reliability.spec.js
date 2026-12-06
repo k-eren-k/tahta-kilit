@@ -2,12 +2,13 @@ import { expect, test } from '@playwright/test';
 import { ADMIN_PASSWORD, adminClient, createApiClient, createClock, createTeacher, createTestDaemon, pairDaemon, startApp, temporaryDirectory } from '../../apps/api/tests/helpers.js';
 
 let server;
+let clock;
 let daemon;
 let teacherSession;
 let adminSession;
 
 test.beforeAll(async () => {
-  const clock = createClock(Date.now());
+  clock = createClock(Date.now());
   server = await startApp(clock);
   const admin = await adminClient(server.url);
   adminSession = (await createApiClient(server.url).login('admin', 'mudur', ADMIN_PASSWORD)).json;
@@ -63,4 +64,36 @@ test('yönetici bağlantı ve sürüm teşhisini açabilir', async ({ page }) =>
   await open(page, 'admin', adminSession, '/idare/');
   await page.getByText('Bağlantı ve sürüm teşhisi', { exact: true }).click();
   await expect(page.getByText(/API .* · .* · DB [0-9]+ ms/)).toBeVisible();
+});
+
+test('yönetici yeni tahtayı listede görür ve kaldırma onayını takip eder', async ({ page }) => {
+  const extra = createTestDaemon({ url: server.url, clock, directory: temporaryDirectory() });
+  await extra.networkStep();
+  await extra.networkStep();
+  const admin = await adminClient(server.url);
+  const { json: removal } = await admin.get('/v1/admin/removal-code');
+  await open(page, 'admin', adminSession, '/idare/');
+  await page.getByRole('button', { name: 'Tahtalar', exact: true }).click();
+  await page.getByRole('button', { name: 'Tahta ekle', exact: true }).click();
+  const pairing = page.getByRole('dialog', { name: 'Tahta ekle' });
+  await pairing.getByLabel('Tahtadaki 6 haneli kod').fill(extra.view().code);
+  await pairing.getByLabel('Sınıf adı').fill('8-C');
+  await pairing.getByRole('button', { name: 'Tahta ekle', exact: true }).click();
+  await expect(pairing).toBeHidden();
+  const board = page.getByRole('article').filter({ hasText: '8-C' });
+  await expect(board).toBeVisible();
+  await extra.networkStep();
+  await extra.networkStep();
+  expect(extra.view().online).toBe(true);
+  await expect(board.getByText('Kilitli', { exact: true })).toBeVisible({ timeout: 12_000 });
+
+  await board.getByRole('button', { name: 'Daha fazla', exact: true }).click();
+  const uninstall = 'Uygulamayı tahtadan kaldır';
+  await page.getByRole('dialog', { name: '8-C' }).getByRole('button', { name: uninstall }).click();
+  const confirmation = page.getByRole('dialog', { name: uninstall });
+  await confirmation.getByLabel('8 haneli kaldırma şifresi').fill(removal.code);
+  await confirmation.getByRole('button', { name: uninstall }).click();
+  await expect(board.getByText('Kaldırma bekleniyor', { exact: true })).toBeVisible();
+  await extra.networkStep();
+  await expect(board).toHaveCount(0);
 });
