@@ -64,6 +64,20 @@ fn pairing_unlock_and_lock_through_the_phone_path() {
 }
 
 #[test]
+fn reconnects_and_receives_pending_command_after_network_failure() {
+    let world = pair_board();
+    world.rig.reachable.store(false, Ordering::SeqCst);
+    teacher_command(&world, "unlock", json!({}));
+    assert!(!world.rig.daemon.view().online);
+    assert_eq!(world.rig.daemon.state(), State::Locked);
+
+    world.rig.reachable.store(true, Ordering::SeqCst);
+    world.rig.daemon.network_step();
+    assert!(world.rig.daemon.view().online);
+    assert_eq!(world.rig.daemon.state(), State::Unlocked);
+}
+
+#[test]
 fn unlock_stays_open_and_distrusted_clock_locks() {
     let world = pair_board();
     teacher_command(&world, "unlock", json!({}));

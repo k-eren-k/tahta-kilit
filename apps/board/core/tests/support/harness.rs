@@ -4,6 +4,7 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use tahta_board_core::clock::NowFn;
+use tahta_board_core::http::{Request, Response, Transport};
 use tahta_board_core::usb_drives::{UsbDrive, UsbProvider};
 use tahta_board_core::{Daemon, DaemonOptions};
 
@@ -32,11 +33,26 @@ impl UsbProvider for Provider {
     }
 }
 
+struct SwitchableTransport {
+    inner: Arc<dyn Transport>,
+    reachable: Arc<AtomicBool>,
+}
+
+impl Transport for SwitchableTransport {
+    fn send(&self, request: &Request) -> Result<Response, String> {
+        if !self.reachable.load(Ordering::SeqCst) {
+            return Err("test: ağ bağlantısı kesildi".into());
+        }
+        self.inner.send(request)
+    }
+}
+
 pub struct Rig {
     pub daemon: Arc<Daemon>,
     pub usb: FakeUsb,
     pub skew_ms: Arc<AtomicI64>,
     pub uninstalled: Arc<AtomicBool>,
+    pub reachable: Arc<AtomicBool>,
 }
 
 pub fn build_rig(api_url: &str, directory: &Path) -> Rig {
@@ -49,6 +65,8 @@ pub fn build_rig(api_url: &str, directory: &Path) -> Rig {
     let boot = wall();
     let start = Local.with_ymd_and_hms(2026, 10, 26, 10, 0, 0).single().expect("test saati").timestamp_millis();
     let mut options = DaemonOptions::new(api_url, directory.to_path_buf());
+    let reachable = Arc::new(AtomicBool::new(true));
+    options.transport = Arc::new(SwitchableTransport { inner: options.transport, reachable: Arc::clone(&reachable) });
     options.system_now = Arc::new(move || start + (wall() - boot) + skew.load(Ordering::SeqCst));
     options.hostname = "test-tahta".into();
     options.long_poll_ms = 0;
@@ -56,5 +74,5 @@ pub fn build_rig(api_url: &str, directory: &Path) -> Rig {
     options.usb_provider = Box::new(Provider(usb.clone()));
     let files = Arc::clone(&usb.files);
     options.read_key_file = Box::new(move |mountpoint| files.lock().unwrap().get(mountpoint).cloned());
-    Rig { daemon: Arc::new(Daemon::new(options)), usb, skew_ms, uninstalled }
+    Rig { daemon: Arc::new(Daemon::new(options)), usb, skew_ms, uninstalled, reachable }
 }

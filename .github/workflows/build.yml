@@ -13,20 +13,7 @@ env:
 
 jobs:
   test:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          cache: npm
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - run: sudo apt-get update && sudo apt-get install -y $LINUX_DEPS
-      - run: npm ci
-      - run: npm test
-      - run: cargo test -p tahta-common -p tahta-board-core
-      - run: npm run build:web
+    uses: ./.github/workflows/ci.yml
 
   android:
     needs: test
