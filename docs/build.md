@@ -1,38 +1,64 @@
-# Derleme
+# Derleme ve paketler
 
-## GitHub Actions (önerilen)
-`.github/workflows/ci.yml` API, Rust, MongoDB ve tarayıcı testlerini çalıştırır. `build.yml` bu testleri paketlemeden önce çağırır ve aşağıdaki dosyaları Actions çıktısı olarak yükler.
+Proje kökünde Node.js 22 veya daha yeni bir sürümle `npm ci` çalıştırın. Tahta paketleri Rust ve Tauri gerektirir. Derleme için gereken sistem araçlarını hedef platforma göre kurun. [Tauri önkoşulları](https://v2.tauri.app/start/prerequisites/)
 
-| Artifact | İçerik |
-|----------|--------|
-| `apk-admin` | `tahta-kilit-admin.apk` |
-| `apk-teacher` | `tahta-kilit-teacher.apk` |
-| `pardus-deb` | Tahta paketi (servis + ekran + systemd ve masaüstü otomatik başlatma dosyaları) |
-| `windows-exe` | Tahta ekranı kurulum `.exe` (NSIS) |
+## GitHub Actions
 
-Yayın için **Actions → Release → Run workflow** seçilir veya paket sürümüyle eşleşen `vX.Y.Z` etiketi gönderilir. [Yayın ve önizleme adımları](deployment.md#github-release)
+[CI iş akışı](../.github/workflows/ci.yml) API, Rust, MongoDB ve tarayıcı testlerini çalıştırır. [Build iş akışı](../.github/workflows/build.yml) CI’ı çağırır ve paketleri kurulum kontrolleriyle birlikte üretir.
 
-Repo ayarları:
-- Variables: `API_URL` (paketlere gömülen API adresi), `ALLOW_CLEARTEXT=true` (yalnız `http://` API ile denemede)
-- Secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. `scripts\yayinla.bat` bunları `tools/android-key` ile bir kere üretip GitHub'a yükler (PKCS12, 10000 gün; OpenSSL Git for Windows ile gelir). Yedek `%USERPROFILE%\.tahtakilit\android` klasörüne yazılır. Secret yoksa `scripts/android/sign-apk.sh` geçici anahtar kullanır ve iş günlüğüne uyarı yazar; bu APK kurulur ama bir sonraki sürüm üzerine kurulamaz (silip yeniden kurmak gerekir).
-- Android sürüm kodu (`versionCode`) derleme zamanının dakika değerinden üretilir. Android’in güncelleme kabul etmesi için yeni paketin sürüm kodu daha büyük, imzası aynı olmalıdır.
+| Actions çıktısı | İçerik |
+| --- | --- |
+| `apk-admin` | Yönetici için `tahta-kilit-admin.apk` |
+| `apk-teacher` | Öğretmen için `tahta-kilit-teacher.apk` |
+| `pardus-deb` | Tahta servisi, ekran, açılış dosyaları ve yardımcı `kur.sh` |
+| `windows-exe` | Windows tahta uygulamasının NSIS kurulum dosyası |
 
-## Kaynaklar ve paketleme
+Test paketlerine sunucu adresi vermek için depo değişkeni `API_URL` kullanılır. HTTP üzerinden çalışan test sunucusunda Android için `ALLOW_CLEARTEXT=true` seçeneği vardır. Üretim paketlerine HTTPS adresi verin. Dosyaları Releases bölümüne eklemek veya yalnız indirmek için [yayın ve önizleme adımlarını](deployment.md#github-release) izleyin.
 
-- Yönetici ve öğretmen uygulamaları `apps/admin-panel/` ve `apps/teacher-panel/` içindedir. Tauri yapılandırmaları her uygulamanın `src-tauri/` altındadır.
-- `scripts/android/` Android köprüleri ve paket imzalama betiklerini, `scripts/ci/` kurulu paket ve MongoDB kontrollerini içerir.
-- `npm run build:web` arayüzleri derler ve mobil web uygulamalarının Vercel kopyalarını günceller. `npm run bundle -w @tahta/api` Vercel’in sunucu dosyasını üretir.
+## Android imzası
 
-## Yerelde (Linux)
+- Kalıcı imza ile derlemek için GitHub Actions secrets bölümünde `ANDROID_KEYSTORE_BASE64` ve `ANDROID_KEYSTORE_PASSWORD` tanımlayın. Anahtarın diğer değerleri için gerektiğinde `ANDROID_KEY_ALIAS` ve `ANDROID_KEY_PASSWORD` kullanılır.
+- `scripts\yayinla.bat` akışının çağırdığı [Android anahtar yönetimi](../tools/android-key/README.md) aracı anahtarı hazırlayabilir. Windows’ta yerel yedek `%USERPROFILE%\.tahtakilit\android` dizinindedir.
+- Önizleme veya normal Build çalıştırmasında kalıcı anahtar yoksa geçici imza kullanılabilir. Gerçek Release çalıştırması kalıcı imza ister. Mevcut uygulamanın üzerine kurmak için paket kimliğini ve imza sertifikasını koruyun. Android, daha düşük `versionCode` değerli APK’yı kurmaz. Her yeni dağıtım için sürüm kodunun arttığını kontrol edin. İş akışı kodu derleme zamanının dakikasından üretir. Aynı dakika içinde oluşturulan iki paketin kodu eşit olabilir. [Android paketleme betikleri](../scripts/android/README.md) · [Android sürümleme kuralları](https://developer.android.com/studio/publish/versioning)
+
+## Yerel derleme
+
+### Web ve Vercel
+
+```bash
+npm run build:web
+npm run bundle -w @tahta/api
 ```
-npm install
+
+İlk komut yönetici, öğretmen ve tahta arayüzlerini derler. İlk iki panelin kopyaları `apps/api/public/idare/` ve `apps/api/public/ogretmen/` altına gider. İkinci komut Vercel işlevi olan `apps/api/api/index.js` dosyasını üretir. [Kaynaklar ve çıktılar](development.md#üretilen-dosyalar)
+
+### Pardus DEB (Linux)
+
+Rust derlemesinde Tauri’nin Linux paketleri ve Pardus paketi için sistem araçları gerekir. CI’ın paket listesi [Build iş akışında](../.github/workflows/build.yml) tanımlıdır. Proje kökünden çalıştırın.
+
+```bash
 cargo build --release -p tahta-kilit-daemon
-cd apps/board/ui && npx tauri build --bundles deb
+cd apps/board/ui
+npx tauri build --bundles deb
 ```
-Paket proje kökündeki `target/release/bundle/deb/` altına çıkar. Ekran masaüstü oturumuyla birlikte başlar. Kurulum: `sudo apt install ./Tahta*.deb`, sonra `/etc/tahtakilit/daemon.env` içindeki `API_URL` değerini düzeltip `sudo systemctl restart tahtakilit-daemon.service`.
 
-## Windows exe (kendi bilgisayarınızda)
-`scripts\derle.bat` dosyasına çift tıklayın. Rust ve Visual Studio C++ araçlarını yoksa kendisi kurar (kurulum sonrası bir kez yeniden çalıştırmanız gerekir), sonra exe'yi `cikti-pc` klasörüne koyar. APK için Android SDK gerektiği için GitHub derlemesi (`scripts\yayinla.bat`) kullanılır.
+Paket `target/release/bundle/deb/` altında oluşur. Servis ve ekranın kurulum sonrası kontrolü için [Pardus dağıtım adımlarına](deployment.md#tahta-pardus-x11) bakın.
 
-Elle yapmak isterseniz:
-`cd apps\board\ui` ardından `npx tauri build --bundles nsis -- --features embedded`. Windows'ta servis ekranın içinde çalışır; kilit ekranındayken yeni bir USB birim takıldığında Windows olay bildirimi taramayı tetikler. PowerShell/CIM taraması gizli çalışır; sürekli USB taraması yapılmaz. Windows kurucusu uygulamayı bilgisayar başlangıcında çalıştırmak için tek bir makine-geneli kayıt ekler.
+### Windows EXE
+
+Windows’ta `scripts\derle.bat` çalıştırılabilir. Betik Rust ve Visual Studio C++ araçlarını kontrol eder, eksik araçlardan sonra yeniden çalıştırılmasını isteyebilir ve derlenen EXE’yi `cikti-pc\` klasörüne kopyalar. Elle derlemek için proje kökündeki PowerShell’de şu komutları çalıştırın.
+
+```powershell
+Set-Location apps/board/ui
+npx tauri build --bundles nsis -- --features embedded
+```
+
+Elle derlemenin çıktısı `target/release/bundle/nsis/` altındadır. `embedded` özelliği tahta çekirdeğini Windows arayüzünün içinde çalıştırır.
+
+### Android APK
+
+Android SDK, NDK, Java ve Rust hedefleri gerekir. Her panel kendi `src-tauri/` yapılandırmasını kullanır. Yerel derlemede [Build iş akışındaki](../.github/workflows/build.yml) hazırlama sırasını izleyin. İş akışı önce Tauri Android projelerini hazırlar. İki panele dosya kaydetme köprüsü, öğretmen paneline ayrıca yerel USB köprüsü ekler. ARM64 ve ARMv7 hedeflerini derler ve her panelin çıkış APK’sını imzalar. [Android betiklerinin görevleri](../scripts/android/README.md)
+
+## Paketleri doğrulama
+
+Actions çıktısını ilgili çalıştırmanın **Artifacts** bölümünden, yayımlanmış paketi **Releases** bölümünden indirin. Release dosyasını açmadan önce `SHA256SUMS.txt` içindeki özeti dosyanın yerel SHA-256 değeriyle karşılaştırabilirsiniz. Linux’ta tüm yayın dosyaları aynı klasördeyse `sha256sum --check SHA256SUMS.txt`, Windows’ta tek dosya için `Get-FileHash -Algorithm SHA256 .\paket.exe` kullanılabilir. Kurulum ve uygulama davranışını doğrulamak için [test rehberine](testing.md#kurulu-paket-ve-kesinti-testleri) bakın.

@@ -2,12 +2,17 @@
 
 | İhtiyaç | Belge |
 | --- | --- |
-| Windows üzerinden ilk kurulum veya güncelleme | [Windows kurulum rehberi](kurulum.md) |
-| Yerelde derleme, APK, EXE ve DEB paketleri | [Derleme](build.md) |
-| Vercel, MongoDB, GitHub Release ve bağlantı teşhisi | [Dağıtım ve arıza teşhisi](deployment.md) |
-| İstek ve yanıt biçimleri | [API](api.md) |
-| Mobil ekranlar ve ortak bileşenler | [Arayüz](ui.md) |
-| Mimari tercihler ve saha kontrolleri | [Kararlar](decisions.md) · [Yol haritası](roadmap.md) |
+| İlk kurulum, telefona APK ve tahtaya paket yükleme | [Windows üzerinden kurulum](kurulum.md) |
+| Bileşenler, eşleşme, kilit ve çevrimdışı çalışma | [Sistem mimarisi](architecture.md) |
+| Demo, simülatör ve kaynak değiştirme | [Yerel geliştirme](development.md) |
+| Yerelde veya GitHub Actions üzerinde APK, EXE ve DEB üretme | [Derleme ve paketler](build.md) |
+| Vercel, MongoDB, sunucu adresi ve GitHub Release | [Dağıtım ve işletim](deployment.md) |
+| Bağlantı, eşleşme, komut onayı veya güncelleme hatası | [Arıza teşhisi](troubleshooting.md) |
+| HTTP uçları, kimlik doğrulama ve komut durumları | [API başvurusu](api.md) |
+| Paneller, tahta ekranı ve ortak bileşenler | [Arayüz ve kullanıcı akışları](ui.md) |
+| Yerel testleri çalıştırma ve CI sonucunu okuma | [Test ve doğrulama](testing.md) |
+| Var olan mimari tercihlerin gerekçeleri | [Mimari kararlar](decisions.md) |
+| Gerçek telefon, tahta ve okul ağı üzerinde doğrulama | [Yol haritası ve saha doğrulaması](roadmap.md) |
 
 ## Kaynak haritası
 

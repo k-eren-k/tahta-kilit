@@ -1,22 +1,22 @@
-# Yol haritası
+# Yol haritası ve saha doğrulaması
 
-## Doğrulananlar
-- API ve arayüz mantığı, Rust ile Node arasında ortak protokol testleri
-- Yönetici ve öğretmen arayüzü mobil boyutta (390x844, dokunmatik emülasyon) gerçek tarayıcıda uçtan uca denendi: giriş, açma/kilitleme (ara durumlar dahil), tahta ekleme/ad değiştirme/silme, öğretmen ve flash anahtar işlemleri, günlük süzme, ayar kaydetme, geri tuşuyla alt sayfa kapatma, boş durumlar
-- Tahta motorunda gerçek Node API ile eşleşme, açma ve kilitleme, zamanlanmış kilit, USB anahtar doğrulama ve yeniden başlatma senaryoları
-- Servis ↔ ekran soketi
-- GitHub Actions üzerinde yönetici ve öğretmen APK derlemesi, Windows EXE ve Pardus DEB kurulumu, eşleşme, kilit açma ve yeniden kilitleme
-- MongoDB ile API testleri ve bağlantı kesintisi sonrası toparlanma
+Otomatik kapsam, [test rehberinde](testing.md) ayrıntılıdır. CI’da API ve MongoDB, Rust protokolü, tarayıcı akışları ve kurulan Windows/Pardus paketleri için kontroller bulunur. Aşağıdaki adımlar gerçek telefon, tahta ve okul ağı gerektirir.
 
-## Henüz doğrulanmayanlar
-- Gerçek Pardus tahtasında kiosk davranışı (klavye kısayolları, açılış süresi)
-- Telefonda QR tarama eklentisi
-- Android WebView'da geri tuşu, güvenli alan boşlukları, anahtar dosyasını indirme/paylaşma, titreşim
-- Gerçek Vercel + Atlas gecikmesi (yerel ölçüm: açma yaklaşık 0,4 sn, kilitleme yaklaşık 0,8 sn)
-- Windows'ta flash algılama kodu eklendi (PowerShell/CIM); gerçek USB bellekle fiziksel doğrulama
+## Sahada doğrulanacaklar
 
-## Sıradaki
-1. CI'dan çıkan APK'ları telefonda, .deb'i bir Pardus tahtada deneme
-2. Pardus'ta klavye yakalama ve BIOS/GRUB sertleştirme (Faz 8)
-3. Keystore ile anahtar saklama
-4. Açma/kilitleme animasyonunu kısaltma, kullanıcı ve ayar için kısa süreli bellek önbelleği, Atlas'ı Vercel ile aynı bölgeye alma (hız)
+| Öncelik | Deneme | Tamamlanma ölçütü |
+| --- | --- | --- |
+| 1 | Okul ağında ilk bağlantı | Aynı tahtadan hazır olma yanıtı alınır. Cihaz eşleşir, panelde çevrimiçi görünür ve sürümünü raporlar. Sorun olduğunda hata türü ve varsa istek kimliği ilgili günlükte görülebilir. |
+| 1 | Öğretmen hesabıyla açma ve kilitleme | Paneldeki bekleyen işlem cihaz onayıyla sonuçlanır. Tahta ekranında beklenen görünüm uygulanır. |
+| 1 | Tahtayı yeniden başlatma | Windows uygulaması veya Pardus servis ve X11 ekranı açılır. Tahta kilitli görünür. Varsa servis ve pencere hataları kendi günlüğünde bulunabilir. |
+| 1 | Fiziksel USB anahtarı | İzin ve yazma işlemleri doğrulanır. Geçerli anahtar cihazı açar. Geçerlilik süresi dolmuş, değiştirilmiş veya iptal bilgisi tahtaya ulaşmış anahtar reddedilir. |
+| 2 | Gerçek Android telefon | QR izni ve eşleşme, USB yazma, paylaşım, geri tuşu ve alt güvenli alan kontrol edilir. Aynı imza ve daha yüksek sürüm koduna sahip APK önceki kurulumun üzerine yüklenir. |
+| 2 | Bağlantı kesintisi ve toparlanma | Tahta durumunu korur. Bağlantı döndüğünde çevrimdışı olaylar gönderilir ve sonraki komut onaylanır. |
+| 2 | Tahta paket güncellemesi | Windows ve Pardus’ta paket seçimi, indirme, doğrulama ve kurulum sonucu izlenir. Yeni sürüm panelde görünür. |
+| 3 | Üretim gecikmesini ölçme | Vercel ve Atlas ile API yanıtı, komutun sunulması ve pencere onayı ayrı ayrı ölçülür. Ölçüm kullanılan paket, ağ ve komut kimliğiyle paylaşılır. |
+
+## Bir sonraki değişikliği seçme
+
+Önce bağlantı, eşleşme, yeniden başlama veya durum tutarlılığını bozan bulguları ele alın. Her saha bulgusuna cihaz ve API sürümü, ağ, tekrar adımları ve beklenen sonuç ekleyin. Ölçüm sonucuna göre performans veya arayüz işi açın. Otomatik olarak tekrar edilebilen bir bulgu için ilgili test katmanını [test rehberinden](testing.md) seçin.
+
+Pardus’ta tam ekran davranışı, klavye kısayolları ve masaüstü oturumu gerçek X11 tahtada ayrıca denenir. Cihaza özel işletim sistemi ve açılış ayarları kurumun cihaz yönetimiyle planlanır.

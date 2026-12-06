@@ -1,88 +1,55 @@
-# TahtaKilit Kurulum (Windows)
+# Windows üzerinden TahtaKilit kurulumu
 
-Kurulumun çoğu Vercel dağıtımını ve GitHub paketlerinin derlenmesini beklemekle geçer. Kurulum betiği sunucu adresini uygulamalara aktarır.
+Kurulumu Windows olan bir bilgisayardan başlatabilirsiniz. Aynı sunucuya bağlı yönetici ve öğretmen APK’ları ile Windows ve Pardus tahta paketleri GitHub derlemesinden indirilir.
 
-## 1. Bir kere yapılacaklar (hesaplar)
+## 1. Hesapları ve veritabanını hazırlayın
 
-1. **Node.js**: https://nodejs.org adresinden Node.js 22 veya daha yeni bir sürüm kurun. Kurulumda hep İleri deyin.
-2. **GitHub hesabı**: https://github.com adresinden ücretsiz hesap açın.
-3. **Vercel hesabı**: https://vercel.com adresinde "Continue with GitHub" ile girin.
-4. **MongoDB Atlas hesabı**: https://www.mongodb.com/cloud/atlas adresinden ücretsiz hesap açın.
+1. [Node.js](https://nodejs.org/) 22 veya daha yeni bir sürüm ve [Git for Windows](https://git-scm.com/install/windows) kurun. GitHub, Vercel ve MongoDB Atlas hesaplarınızın hazır olduğundan emin olun.
+2. Atlas’ta bir küme ve uygulama için veritabanı kullanıcısı oluşturun. **Connect → Drivers** bölümünden bağlantı dizesini alın. Paroladaki özel karakterleri bağlantı dizesi için URL kodlayın.
+3. Atlas ağ erişiminde kurulum bilgisayarınızın ve Vercel dağıtımının veritabanına erişebildiğini kontrol edin. [Dağıtım ve ağ ayarları](deployment.md#sunucu-vercel--mongodb-atlas)
 
-## 2. Veritabanı (Atlas)
+## 2. Kurulum betiğini çalıştırın
 
-1. Ücretsiz (M0) bir cluster oluşturun.
-2. Sol menü **Database Access**: kullanıcı ekleyin. Parolayı **sadece harf ve rakamdan** seçin (örnek: Okul2026Kilit). Parolayı bir yere not edin.
-3. Sol menü **Network Access**: Add IP Address, **Allow access from anywhere** (0.0.0.0/0).
-4. **Connect > Drivers**: adresi kopyalayın. `<db_password>` yazan yere kendi parolanızı yazın. Şuna benzer olmalı:
-   `mongodb+srv://kullanici:Parola123@cluster0.abcde.mongodb.net/`
+1. Proje ZIP dosyasını bir klasöre çıkarın ve `scripts\kur.bat` dosyasını açın.
+2. Atlas bağlantı dizesi sorulduğunda yapıştırın. Tarayıcı açıldığında Vercel ve ardından GitHub girişini onaylayın.
+3. Sunucunun hazır olduğu doğrulandıktan sonra `yayinla.bat` kaynakları GitHub’daki `main` dalına gönderir ve derlemeyi bekler. İlk çalıştırmada GitHub CLI kurulursa yeni bir komut penceresinde `scripts\yayinla.bat` ile devam edin. Betik tamamlandığında paketleri proje içindeki `cikti` klasörünün ilgili Actions çıktı alt klasörlerinde arayın.
 
-## 3. Kurulumu çalıştırın
+| Dosya | Nereye kurulur? |
+| --- | --- |
+| `tahta-kilit-admin.apk` | Yönetici Android telefonu |
+| `tahta-kilit-teacher.apk` | Öğretmen Android telefonları |
+| Windows `.exe` | Windows tahta |
+| Pardus `.deb` | X11 masaüstü kullanan Pardus tahta |
 
-1. Zip dosyasını masaüstüne **Tümünü ayıkla** ile açın.
-2. İçindeki **`scripts\kur.bat`** dosyasına çift tıklayın.
-3. Atlas adresini sorunca yapıştırıp Enter'a basın.
-4. Tarayıcı açılırsa Vercel girişini onaylayın. Pencerede "Install Vercel Plugin?" diye sorarsa `n` yazıp Enter'a basın.
-5. Sonra GitHub girişi açılır, onaylayın.
-6. Bekleyin. Önce sunucu kurulur (2 dakika), sonra APK ve exe derlenir (15-30 dakika). Pencereyi kapatmayın.
+İlk yönetici hesabı `mudur` kullanıcısıdır. Kurulumun ürettiği parola `%USERPROFILE%\.tahtakilit\kurulum.json` dosyasının `adminPass` alanında bulunur. Bu dosyada veritabanı bağlantı dizesi ve sunucu anahtarları da yer alır. Dosyayı kurulum sorumlusu dışındaki kişilerle paylaşmayın. Daha sonra parola değiştirmek için yönetici panelindeki profil menüsünü kullanın.
 
-Bitince **cikti** klasörü açılır:
-- `tahta-kilit-teacher.apk`: öğretmen telefonlarına
-- `tahta-kilit-admin.apk`: müdür telefonuna
-- Tahta için bir `.exe` (Windows) ve bir `.deb` (Pardus)
+## 3. Telefon uygulamalarını kurun
 
-Yönetici girişi: kullanıcı `mudur`, parola şu dosyadaki `adminPass` değeri: `C:\Users\KULLANICI_ADINIZ\.tahtakilit\kurulum.json`. Bu dosyayı kimseyle paylaşmayın.
+APK dosyalarını yetkili kullanıcıların telefonlarına iletin. Android izin isterse kurumunuzun kurulum politikasını izleyin. Sunucu adresi pakete gömülmüşse giriş ekranı açılır. Adres ayarı görünürse kurulumun doğruladığı HTTPS sunucu adresini girin. Tarayıcıdan giriş için aynı sunucuda `/idare/` ve `/ogretmen/` yolları kullanılabilir.
 
-## Telefon APK dosyalarını bilgisayarda derlemek
-APK için Android SDK ve NDK gerekir; bu yüzden APK `scripts\yayinla.bat` ile GitHub üzerinde derlenir. Windows tahta exe dosyasını ise `scripts\derle.bat` ile kendi bilgisayarınızda derleyebilirsiniz (cikti-pc klasörü).
+Yeni APK’nın mevcut kurulumla aynı paket kimliğini ve imzayı taşıdığını, yeni dağıtımın sürüm kodunun arttığını kontrol edin. Yerel kurulumun Android imza yedeği `%USERPROFILE%\.tahtakilit\android` dizininde tutulur. Bu dizini yetkili, korumalı bir yedekte saklayın. [İmza ve APK derleme ayrıntıları](build.md#android-imzası)
 
-## 4. Telefona kurulum
+## 4. Tahta paketini kurun ve eşleştirin
 
-APK dosyasını telefona gönderin (kablo, Drive veya e-posta). Açınca "bilinmeyen kaynaklara izin ver" çıkarsa izin verin. Uygulama açılınca sunucu adresi sormaz, doğrudan giriş ekranı gelir.
+- **Windows** EXE kurucusunu çalıştırın. Tahta ekranı ve arka plan bağlantısı aynı uygulamada çalışır. Kurucu uygulamayı hemen açar ve sonraki Windows kullanıcı oturumlarında başlaması için kayıt oluşturur.
+- **Pardus** Uygun DEB dosyasının olduğu dizinde `sudo apt install ./paket-adi.deb` çalıştırın. Servis sistemle, ekran X11 masaüstü oturumuyla başlar. [Pardus servis ayarları](deployment.md#tahta-pardus-x11)
 
-Yeni sürüm geldiğinde eski uygulamayı silmeyin; yeni APK'yı üzerine kurun. Giriş ve tercihler korunur.
+Tahta ekranındaki eşleşme kodunu yönetici panelinde **Tahtalar → Tahta ekle** bölümüne girin. Telefon kamerasıyla QR okutma seçeneğini de kullanabilirsiniz. Bir sınıf adı verin. Tahta listede göründükten sonra açma ve kilitleme komutlarının sonucunu panelde ve ekranda kontrol edin.
 
-### Android imza anahtarı (kaybetmeyin)
+Tahta yeniden başlatıldığında kilitli açılır. Yönetici panelinde **Tahtalar** sekmesinden yapılan kayıt silme, cihaz bu durumu sunucudan öğrendiğinde eşleşme ekranına dönmesini sağlar. **Uygulamayı tahtadan kaldır** ise yetkili bir kaldırma komutu gönderir ve yönetici profilindeki kaldırma koduyla onay ister.
 
-`scripts\yayinla.bat` (ve onu çağıran `scripts\kur.bat`, `scripts\guncelle.bat`) ilk çalışmada bir imza anahtarı üretir ve GitHub'a gizli olarak yükler. Yedeği şu klasöre konur:
+## 5. İlk çalışmayı doğrulayın
 
-`C:\Users\KULLANICI_ADINIZ\.tahtakilit\android`
+1. Yönetici panelinde **Özet** bölümünü açın. Tahtanın çevrimiçi göründüğünü ve **Bağlantı ve sürüm teşhisi** bölümünde beklenen sürümü raporladığını kontrol edin.
+2. **Öğretmenler** bölümünden bir öğretmen hesabı hazırlayın. Öğretmen uygulamasından giriş yapıp eşleşen tahtayı açın. Ardından kilitleyin.
+3. Gerekiyorsa günlük şifre ve USB anahtarını, sonra tahta yeniden başlatma davranışını deneyin. [Saha kontrol listesi](roadmap.md#sahada-doğrulanacaklar)
 
-Bu klasörü bir flash belleğe de kopyalayın ve kimseyle paylaşmayın. Kaybolursa telefonlardaki iki uygulamayı silip yeniden kurmanız gerekir. Anahtar üretilemezse pencere bir uyarı yazar; APK yine kurulur ama sonraki sürümü üzerine kurmak yerine silip yeniden kurmanız gerekir.
+## Sonraki sürüme geçiş
 
-## Uygulamalar (kısaca)
+Yeni kaynak ZIP’ini çıkarıp `scripts\guncelle.bat` çalıştırın. Betik ilk kurulumda kaydedilen sunucu bağlantısını kullanır, aynı Vercel projesini günceller ve yeni Actions paketlerini indirir. Sunucu hazır olma kontrolünü yaptıktan sonra önce bir telefon ve bir tahtada yeni paketi doğrulayın. [GitHub Release ve tahta güncellemesi](deployment.md#github-release)
 
-**Yönetici uygulaması** (alt sekmeler):
-- **Özet**: açık, kilitli ve çevrimdışı tahta sayıları (dokununca o tahtalar listelenir), şu an açık tahtalar ve "Tümünü kilitle", son hareketler.
-- **Tahtalar**: her tahtayı açın veya kilitleyin, komutun onayını karttan takip edin. Üç nokta menüsünden adı değişir veya tahta silinir. "Tahta ekle" ile tahtadaki 6 haneli kodu girin (ya da QR kodu kameraya gösterin).
-- **Öğretmen**: öğretmen ekleyin, parolasını sıfırlayın, devre dışı bırakın. "Flash anahtarlar" bölümünde belleğin seri numarasıyla anahtar verin veya iptal edin.
-- **Günlük**: kim, ne zaman, hangi tahtayı açtı; süzün ve arayın.
-- **Ayarlar**: okul saatleri ve günleri, otomatik kilit saati. Değişiklik yapınca altta "Kaydet" çıkar.
-
-**Öğretmen uygulaması**: Tahtalar listelenir. **Aç** komutu açık duruma geçirir, **Kilitle** kapatır. Pencere durumu ve komut sonucu kartta izlenir. Okul için otomatik kilit saati ayarlandıysa tahta o saatte kilitlenir. Yıldızla sık kullanılan tahtalar başa alınır.
-
-## 5. Tahtaya kurulum
-
-- **Windows tahta**: exe dosyasını çalıştırıp kurun. Açılışta kendiliğinden başlar.
-- **Pardus tahta**: `.deb` dosyasına çift tıklayın veya terminalde `sudo apt install ./dosya.deb` yazın, sonra tahtayı yeniden başlatın.
+Yerelde yalnız Windows EXE üretmek için `scripts\derle.bat` çalıştırılabilir. Dosya `cikti-pc` klasörüne kopyalanır. [Yerel derleme](build.md#yerel-derleme)
 
 ## Sorun olursa
 
-- Pencerede kırmızı **HATA** yazarsa o satırları (parolalar hariç) bana gönderin.
-- Kurulumu tekrar çalıştırmak güvenlidir; ayarlar `%USERPROFILE%\.tahtakilit\kurulum.json` dosyasında saklanır.
-
-## Tahtanın açılışta kilitlenmesi
-
-- **Pardus** Arka plan servisi systemd ile başlar. Tahta ekranı kullanıcı masaüstü oturumu açıldığında otomatik çalışır.
-- **Windows** Tahta uygulaması bilgisayar başlangıcında çalışır. Arka plan servisi ve tahta ekranı aynı uygulamanın içindedir.
-- Tahta yeniden başladığında kilitli açılır. Yönetici uygulamasında tahta kaydı silinirse cihaz sunucuyla yeniden bağlantı kurduğunda eşleşme ekranına döner.
-- Bağlantı veya ekran davranışıyla ilgili sorunlarda [arıza teşhisi adımlarını](deployment.md#arıza-teşhisi) izleyin.
-
-## Güncelleme (sonraki sürümler)
-
-İlk kurulumdan sonra yeni zip geldiğinde kurulumu baştan yapmayın:
-1. Yeni zip'i herhangi bir klasöre açın (eski klasörü silmenize gerek yok).
-2. **`scripts\guncelle.bat`** dosyasına çift tıklayın.
-3. Mevcut Vercel projeniz güncellenir, aynı GitHub deposuna yüklenir ve yeni APK/exe derlenip `cikti` klasörüne iner.
-
-Atlas adresi, parolalar ve sunucu adresi korunur; tekrar sorulmaz. Bunun için ilk kurulumun (`scripts\kur.bat`) başarıyla bitmiş olması gerekir. Bilgiler `C:\Users\KULLANICI_ADINIZ\.tahtakilit` klasöründe saklanır.
+Betik hatasında hangi adımın durduğunu, HTTP durumunu ve varsa istek kimliğini not edin. Tahta açılıyor ama bağlanmıyorsa aynı tahtada API adresini ve hazır olma yanıtını kontrol edin. [Arıza teşhisi](troubleshooting.md)

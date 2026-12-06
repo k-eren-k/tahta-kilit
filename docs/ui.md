@@ -1,27 +1,40 @@
-# Mobil arayüz
+# Arayüz ve kullanıcı akışları
 
-Yönetici ve öğretmen uygulamaları `shared/js/web-kit` içindeki ortak kiti kullanır. Çerçeve yok: düz HTML, CSS ve JS; Vite ile paketlenir. Ekran başlığı yoktur, gezinme alttaki sekme çubuğundadır. Tema aydınlıktır.
+Yönetici ve öğretmen panelleri HTML, CSS ve JavaScript ile yazılır ve Vite ile derlenir. Aynı ekranlar tarayıcıda ve Android Tauri uygulamalarında çalışır. Tahta ekranı kendi uygulamasındadır ve cihazın yerel kilit durumunu gösterir.
 
-## İlkeler
-- Dokunma hedefleri en az 44 px, kenar boşluğu 16 px, `viewport-fit=cover` ile alt güvenli alan hesaba katılır.
-- Listeler anahtarlı güncellenir (`components/list.js`): yenilemede düğüm yerinde kalır, dokunuşlar kaybolmaz.
-- Açma ve kilitleme sırasında "Açılıyor" veya "Kilitleniyor" görünür. Tahtanın komut onayı sorgulanır ve komut süresi dolduğunda uyarı çıkar. İşlem gören kart, süzgeç dışında kalsa bile kaybolmaz.
-- Geri tuşu önce açık alt sayfayı kapatır (`history-stack.js`, `components/sheet.js`).
-- Bağlantı kopunca toast yağdırılmaz; ekranın üstünde tek uyarı ve "Tekrar dene" gösterilir.
-- Veri çekme: 12 saniye zaman aşımı, aynı anda aynı GET tek istek, son yanıt önbellekte tutulur (ilk çizim anında).
-- Sunucu adresi uygulamaya `api-url.txt` ile gömülüdür; kullanıcıdan istenmez.
+## Kullanıcı ne görür?
 
-## Dosyalar
-| Dizin | Görev |
+| Ekran | Kullanıcı akışı |
 | --- | --- |
-| `api/` | API istemcisi, sunucu adresi ve erişim kontrolü |
-| `auth/` | Giriş, parola değiştirme ve hesap bileşenleri |
-| `boards/` | Tahta listesi, kartlar, komut durumları ve boş ekran |
-| `components/` | Sekme çubuğu, alt sayfa, formlar, listeler ve bildirimler |
-| `i18n/` | Yönetici ve öğretmen uygulamalarının Türkçe metinleri |
-| `css/` | Tasarım değişkenleri ve bileşen stilleri. `style.css` bunları içe alır. |
+| Yönetici | **Özet** tahta sayılarını ve bağlantı teşhisini gösterir. **Tahtalar** eşleştirme, açma, kilitleme, ad değiştirme, güncelleme ve kayıt yönetimi içindir. **Öğretmenler** kullanıcıları ve flash anahtarlarını yönetir. |
+| Öğretmen | Erişebildiği tahtaları listeler, açma ve kilitleme komutu gönderir ve yıldızlı tahtaları öne taşır. Günlük şifre ve USB anahtar işlemleri de panelde yer alır. |
+| Tahta | Yeni cihaz eşleşme kodu veya QR gösterir. Eşleşmiş cihaz kilitliyken yerel tuş takımı ve USB anahtarıyla etkileşime izin verir. Açma ve kilitleme kararını tahta çekirdeği uygular. |
 
-Yönetici ekranları `apps/admin-panel/src`, öğretmen ekranları `apps/teacher-panel/src` altındadır. Ortak arayüz mantığı `apps/api/tests/web-kit.test.js`, tarayıcı akışları `tests/browser/` altında test edilir.
+Tarayıcı panelleri API’ye aynı köken üzerinden bağlanır. Android paketi gömülü veya daha önce kaydedilmiş bir sunucu adresi kullanır. Adres eksikse girişten önce sunucu kurulum ekranı açılır ve `/v1/health/ready` yanıtı kontrol edilir. [Adres seçimi](deployment.md#sunucu-adresi)
+
+## Veri ve hata gösterimi
+
+- **İlk açılış ve yenileme** Uygulamalar varsa son veriyi gösterir, arkadan yeniler. İlk veri alınamıyorsa hata durumu ve tekrar deneme eylemi görünür. Aynı GET isteğinin birden çok çağrısı birleştirilebilir. Varsayılan istek zaman aşımı 12 saniyedir.
+- **Açma ve kilitleme** Kartta önce bekleyen işlem görünür. İstemci, API’nin verdiği komut kimliğiyle sonucu sorgular. Bekleyen kart filtreye geçici olarak uymasa bile görünür kalır. İşlem süresi dolar veya tahta komutu reddederse geri bildirim gösterilir.
+- **Bağlantı kaybı** Sayfa içi bağlantı uyarısı yeniden deneme sunar. Yönetici, **Özet → Bağlantı ve sürüm teşhisi** bölümünden API, tahta sürümü ve ekran uygulama durumuna bakabilir.
+- **USB yazımı** Android izin ve dosya yazım sonucunu köprüden alır. Tarayıcı veya paylaşım akışında kaydın tamamlandığını kullanıcı onaylar. Anahtar etkinleştirme kayıttan sonra yapılır.
+
+[Komut sonuçları](api.md#komut-sonucunu-okuma) · [Belirtiye göre teşhis](troubleshooting.md)
+
+## Ortak bileşenler
+
+| Kaynak | Görev |
+| --- | --- |
+| [`shared/js/web-kit/api/`](../shared/js/web-kit/api/) | Sunucu adresi, oturum yenileme, istekler ve hata kodları |
+| [`shared/js/web-kit/auth/`](../shared/js/web-kit/auth/) | Giriş, parola değiştirme ve hesap bileşenleri |
+| [`shared/js/web-kit/boards/`](../shared/js/web-kit/boards/) | Tahta listesi, kart, filtre, komut ve boş durum |
+| [`shared/js/web-kit/components/`](../shared/js/web-kit/components/) | Sekmeler, açılır alt sayfalar, formlar, listeler ve bildirimler |
+| [`shared/js/web-kit/css/`](../shared/js/web-kit/css/) ve [`i18n/`](../shared/js/web-kit/i18n/) | Görsel değişkenler, bileşen stilleri ve Türkçe metinler |
+| [Yönetici](../apps/admin-panel/src/), [öğretmen](../apps/teacher-panel/src/) ve [tahta](../apps/board/ui/) | Uygulamaya özel ekranlar ve akışlar |
 
 ## Yeni ekran eklemek
-`createShell` içine `{ id, label, icon, render(screen, context) }` verin. `context.go(id, params)` başka sekmeye geçer, `context.fab({ label, onClick })` sağ alttaki eylem düğmesini ayarlar, `context.onLeave(fn)` sekmeden çıkarken çalışır. `render` bir fonksiyon döndürürse sekmeden çıkarken çağrılır (yoklamayı durdurmak için).
+
+1. Ekran bileşenini ilgili uygulamada oluşturun. İki panelin kullanacağı bir davranış varsa mevcut ortak bileşenleri inceleyin.
+2. Sekme için `createShell` yapılandırmasına `{ id, label, icon, render }` ekleyin. `context.go(id, params)` sekmeye gider. `context.fab({ label, onClick })` sağ alt eylemi, `context.onLeave(fn)` sekmeden ayrılma işlemini tanımlar. `render` fonksiyon döndürürse sekme kapanırken çağrılır ve yoklamayı durdurmak için kullanılabilir.
+3. Dar ekran, alt güvenli alan, dokunma hedefleri ve geri tuşuyla alt sayfa kapatma davranışını doğrulayın. Anahtarlı listeleri kullanarak periyodik veri yenilemesinde etkileşimdeki satırın yerinde kalmasını sağlayın.
+4. Bekleme, boş liste, bağlantı kesilmesi, yetki hatası ve başarılı işlem durumlarını deneyin. Vercel çıktısı panel veya ortak kit değişikliğinden etkileniyorsa `npm run build:web` çalıştırın. [Yerel geliştirme](development.md) · [Tarayıcı testleri](testing.md#yerelde-çalıştırma)
