@@ -42,6 +42,7 @@ export function describeBoard(board, nowMs) {
     lastSeenAt: board.lastSeenAt,
     version: board.version || null,
     updateStage: board.updateStage || null,
+    screen: board.screen || null,
     unlockedUntil: boardStatus(board, nowMs) === 'unlocked' ? board.unlockedUntil || null : null,
     createdAt: board.createdAt,
   };
@@ -114,8 +115,8 @@ export async function queueCommand(ctx, { board, type, subject, createdBy, meta 
   return command;
 }
 
-function latestCommand(db, boardId, types, nowMs) {
-  return db.commands.findOne({ boardId, type: { $in: types }, createdAt: { $gt: nowMs - COMMAND_LIFETIME_SECONDS * 1000 } }, {
+function latestCommand(db, boardId, types) {
+  return db.commands.findOne({ boardId, type: { $in: types } }, {
     sort: { sequence: -1, createdAt: -1, id: -1 },
   });
 }
@@ -123,8 +124,8 @@ function latestCommand(db, boardId, types, nowMs) {
 export async function nextCommand({ db, now }, boardId) {
   const nowMs = now();
   for (const types of [CONTROL, MAINTENANCE]) {
-    const latest = await latestCommand(db, boardId, types, nowMs);
-    if (latest && !latest.ackedAt && !latest.supersededAt) return latest;
+    const latest = await latestCommand(db, boardId, types);
+    if (latest && latest.createdAt + COMMAND_LIFETIME_SECONDS * 1000 > nowMs && !latest.ackedAt && !latest.supersededAt) return latest;
   }
   return null;
 }
@@ -132,8 +133,8 @@ export async function nextCommand({ db, now }, boardId) {
 export async function offerCommand(ctx, command) {
   if (!command) return null;
   const nowMs = ctx.now();
-  const latest = await latestCommand(ctx.db, command.boardId, CONTROL.includes(command.type) ? CONTROL : MAINTENANCE, nowMs);
-  if (latest?.id !== command.id || latest.ackedAt || latest.supersededAt) return null;
+  const latest = await latestCommand(ctx.db, command.boardId, CONTROL.includes(command.type) ? CONTROL : MAINTENANCE);
+  if (latest?.id !== command.id || latest.createdAt + COMMAND_LIFETIME_SECONDS * 1000 <= nowMs || latest.ackedAt || latest.supersededAt) return null;
   const offered = await ctx.db.commands.findOneAndUpdate(
     { id: command.id, ackedAt: null, supersededAt: null },
     { $set: { offeredAt: nowMs, deliveredAt: command.deliveredAt ?? nowMs }, $inc: { offers: 1 } },
@@ -147,11 +148,12 @@ export async function commandStatus(ctx, boardId) {
   const command = await ctx.db.commands.findOne({ boardId, id: ctx.params.commandId });
   if (!command) throw new ApiError(404, 'not_found');
   const nowMs = ctx.now();
-  const latest = await latestCommand(ctx.db, boardId, CONTROL.includes(command.type) ? CONTROL : MAINTENANCE, nowMs);
+  const latest = await latestCommand(ctx.db, boardId, CONTROL.includes(command.type) ? CONTROL : MAINTENANCE);
   let status = 'queued';
   if (command.ackedAt) status = command.ackStatus || (command.accepted === false ? 'rejected' : 'applied');
   else if (command.supersededAt || (latest && latest.id !== command.id)) status = 'superseded';
   else if (nowMs >= command.createdAt + COMMAND_LIFETIME_SECONDS * 1000) status = 'expired';
   else if (command.offeredAt || command.deliveredAt) status = 'offered';
-  return { commandId: command.id, status, reason: command.ackReason || null, offeredAt: command.offeredAt || command.deliveredAt, ackedAt: command.ackedAt };
+  return { commandId: command.id, status, reason: command.ackReason || null, stage: command.updateStage || null, queuedAt: command.createdAt,
+    offeredAt: command.offeredAt || command.deliveredAt, ackedAt: command.ackedAt };
 }

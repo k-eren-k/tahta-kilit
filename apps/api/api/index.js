@@ -49340,6 +49340,7 @@ function describeBoard(board, nowMs) {
     lastSeenAt: board.lastSeenAt,
     version: board.version || null,
     updateStage: board.updateStage || null,
+    screen: board.screen || null,
     unlockedUntil: boardStatus(board, nowMs) === "unlocked" ? board.unlockedUntil || null : null,
     createdAt: board.createdAt
   };
@@ -49405,24 +49406,24 @@ async function queueCommand(ctx, { board, type, subject, createdBy, meta = null 
   wake(board.id);
   return command;
 }
-function latestCommand(db, boardId, types, nowMs) {
-  return db.commands.findOne({ boardId, type: { $in: types }, createdAt: { $gt: nowMs - COMMAND_LIFETIME_SECONDS * 1e3 } }, {
+function latestCommand(db, boardId, types) {
+  return db.commands.findOne({ boardId, type: { $in: types } }, {
     sort: { sequence: -1, createdAt: -1, id: -1 }
   });
 }
 async function nextCommand({ db, now }, boardId) {
   const nowMs = now();
   for (const types of [CONTROL, MAINTENANCE]) {
-    const latest = await latestCommand(db, boardId, types, nowMs);
-    if (latest && !latest.ackedAt && !latest.supersededAt) return latest;
+    const latest = await latestCommand(db, boardId, types);
+    if (latest && latest.createdAt + COMMAND_LIFETIME_SECONDS * 1e3 > nowMs && !latest.ackedAt && !latest.supersededAt) return latest;
   }
   return null;
 }
 async function offerCommand(ctx, command) {
   if (!command) return null;
   const nowMs = ctx.now();
-  const latest = await latestCommand(ctx.db, command.boardId, CONTROL.includes(command.type) ? CONTROL : MAINTENANCE, nowMs);
-  if (latest?.id !== command.id || latest.ackedAt || latest.supersededAt) return null;
+  const latest = await latestCommand(ctx.db, command.boardId, CONTROL.includes(command.type) ? CONTROL : MAINTENANCE);
+  if (latest?.id !== command.id || latest.createdAt + COMMAND_LIFETIME_SECONDS * 1e3 <= nowMs || latest.ackedAt || latest.supersededAt) return null;
   const offered = await ctx.db.commands.findOneAndUpdate(
     { id: command.id, ackedAt: null, supersededAt: null },
     { $set: { offeredAt: nowMs, deliveredAt: command.deliveredAt ?? nowMs }, $inc: { offers: 1 } }
@@ -49435,13 +49436,21 @@ async function commandStatus(ctx, boardId) {
   const command = await ctx.db.commands.findOne({ boardId, id: ctx.params.commandId });
   if (!command) throw new ApiError(404, "not_found");
   const nowMs = ctx.now();
-  const latest = await latestCommand(ctx.db, boardId, CONTROL.includes(command.type) ? CONTROL : MAINTENANCE, nowMs);
+  const latest = await latestCommand(ctx.db, boardId, CONTROL.includes(command.type) ? CONTROL : MAINTENANCE);
   let status2 = "queued";
   if (command.ackedAt) status2 = command.ackStatus || (command.accepted === false ? "rejected" : "applied");
   else if (command.supersededAt || latest && latest.id !== command.id) status2 = "superseded";
   else if (nowMs >= command.createdAt + COMMAND_LIFETIME_SECONDS * 1e3) status2 = "expired";
   else if (command.offeredAt || command.deliveredAt) status2 = "offered";
-  return { commandId: command.id, status: status2, reason: command.ackReason || null, offeredAt: command.offeredAt || command.deliveredAt, ackedAt: command.ackedAt };
+  return {
+    commandId: command.id,
+    status: status2,
+    reason: command.ackReason || null,
+    stage: command.updateStage || null,
+    queuedAt: command.createdAt,
+    offeredAt: command.offeredAt || command.deliveredAt,
+    ackedAt: command.ackedAt
+  };
 }
 
 // src/audit.js
@@ -49505,7 +49514,9 @@ async function poll(ctx) {
   const reported = ctx.body.state === "unlocked" ? "unlocked" : "locked";
   const unlockedUntil = reported === "unlocked" ? reportedExpiry(ctx) : null;
   const version = typeof ctx.body.version === "string" && /^\d+\.\d+\.\d+([+-][a-zA-Z0-9.\-]+)?$/.test(ctx.body.version) ? ctx.body.version : null;
-  const updateStage = ["queued", "downloading", "verified", "installing", "failed", "blocked", "restarted"].includes(ctx.body.updateStage) ? ctx.body.updateStage : null;
+  const update2 = ctx.body.update;
+  const stage = update2?.stage ?? ctx.body.updateStage;
+  const updateStage = ["queued", "downloading", "verified", "installing", "failed", "blocked", "restarted"].includes(stage) ? stage : null;
   const build = typeof ctx.body.build === "string" && /^[a-f0-9]{7,64}$/.test(ctx.body.build) ? ctx.body.build : null;
   const window = ctx.body.window;
   const screen = window && ["locked", "unlocked", "pairing"].includes(window.screen) && typeof window.applied === "boolean" ? { screen: window.screen, applied: window.applied } : null;
@@ -49522,13 +49533,18 @@ async function poll(ctx) {
     );
     if (installed) ctx.log("update_installed", { commandId: installed.id, boardId: ctx.board.id, version });
   }
+  if (updateStage && typeof update2?.commandId === "string" && /^[a-zA-Z0-9-]{1,80}$/.test(update2.commandId)) {
+    await ctx.db.commands.update({ boardId: ctx.board.id, id: update2.commandId, type: "update", ackStatus: "scheduled" }, {
+      $set: updateStage === "blocked" ? { ackStatus: "rejected", ackReason: "update_blocked", updateStage } : { updateStage }
+    });
+  }
   const [revokedJtis, config, pending] = await Promise.all([
     revokedList(ctx),
     boardConfig(ctx, ctx.board),
-    waitForCommand(ctx, requestedWait(ctx))
+    ctx.body.reportOnly === true ? null : waitForCommand(ctx, requestedWait(ctx))
   ]);
   const desired = config.update;
-  if (!pending && version && desired && isNewer(desired.version, version)) {
+  if (ctx.body.reportOnly !== true && !pending && version && desired && isNewer(desired.version, version)) {
     const prior = await ctx.db.commands.findOne({ boardId: ctx.board.id, type: "update" }, { sort: { sequence: -1 } });
     if (!prior || isNewer(desired.version, prior.meta?.version)) {
       const campaign = { ...ctx, operationId: `campaign-${desired.version}` };

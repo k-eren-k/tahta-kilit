@@ -49,7 +49,10 @@ export function renderOverview(screen, { client, context, onSessionEnd }) {
       const data = await client.getFresh('/v1/admin/diagnostics');
       const items = (data.devices || []).map((device) => {
         const seen = device.lastSeenAt ? new Date(device.lastSeenAt).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul' }) : 'henüz bağlanmadı';
-        return h('li', {}, `${device.className} · ${device.version || 'sürüm bilinmiyor'} · ${device.updateStage || 'güncelleme yok'} · ${seen}`);
+        const screen = !device.screen ? 'ekran onayı yok' : device.screen.applied ? `ekran ${device.screen.screen}` : 'ekran uygulama hatası';
+        const version = device.version || 'sürüm bilinmiyor';
+        return h('li', {}, [device.className, device.build ? `${version} (${device.build.slice(0, 7)})` : version,
+          device.updateStage, screen, seen].filter(Boolean).join(' · '));
       });
       diagnosticsBody.replaceChildren(h('p', {}, `API ${data.version} · ${data.storage} · DB ${data.dbLatencyMs} ms`), h('ul', {}, ...items));
     } catch (error) {

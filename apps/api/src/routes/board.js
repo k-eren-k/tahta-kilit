@@ -49,7 +49,9 @@ async function poll(ctx) {
   const reported = ctx.body.state === 'unlocked' ? 'unlocked' : 'locked';
   const unlockedUntil = reported === 'unlocked' ? reportedExpiry(ctx) : null;
   const version = typeof ctx.body.version === 'string' && /^\d+\.\d+\.\d+([+-][a-zA-Z0-9.\-]+)?$/.test(ctx.body.version) ? ctx.body.version : null;
-  const updateStage = ['queued', 'downloading', 'verified', 'installing', 'failed', 'blocked', 'restarted'].includes(ctx.body.updateStage) ? ctx.body.updateStage : null;
+  const update = ctx.body.update;
+  const stage = update?.stage ?? ctx.body.updateStage;
+  const updateStage = ['queued', 'downloading', 'verified', 'installing', 'failed', 'blocked', 'restarted'].includes(stage) ? stage : null;
   const build = typeof ctx.body.build === 'string' && /^[a-f0-9]{7,64}$/.test(ctx.body.build) ? ctx.body.build : null;
   const window = ctx.body.window;
   const screen = window && ['locked', 'unlocked', 'pairing'].includes(window.screen) && typeof window.applied === 'boolean' ? { screen: window.screen, applied: window.applied } : null;
@@ -66,13 +68,18 @@ async function poll(ctx) {
     );
     if (installed) ctx.log('update_installed', { commandId: installed.id, boardId: ctx.board.id, version });
   }
+  if (updateStage && typeof update?.commandId === 'string' && /^[a-zA-Z0-9-]{1,80}$/.test(update.commandId)) {
+    await ctx.db.commands.update({ boardId: ctx.board.id, id: update.commandId, type: 'update', ackStatus: 'scheduled' }, {
+      $set: updateStage === 'blocked' ? { ackStatus: 'rejected', ackReason: 'update_blocked', updateStage } : { updateStage },
+    });
+  }
   const [revokedJtis, config, pending] = await Promise.all([
     revokedList(ctx),
     boardConfig(ctx, ctx.board),
-    waitForCommand(ctx, requestedWait(ctx)),
+    ctx.body.reportOnly === true ? null : waitForCommand(ctx, requestedWait(ctx)),
   ]);
   const desired = config.update;
-  if (!pending && version && desired && isNewer(desired.version, version)) {
+  if (ctx.body.reportOnly !== true && !pending && version && desired && isNewer(desired.version, version)) {
     const prior = await ctx.db.commands.findOne({ boardId: ctx.board.id, type: 'update' }, { sort: { sequence: -1 } });
     if (!prior || isNewer(desired.version, prior.meta?.version)) {
       const campaign = { ...ctx, operationId: `campaign-${desired.version}` };

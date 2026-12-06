@@ -60,6 +60,7 @@ export const T = {
   commandOffered: 'Komut sunuldu, tahta onayı bekleniyor.',
   commandScheduled: 'Güncelleme başladı, yeni sürüm bekleniyor.',
   commandRejected: 'Komut reddedildi veya yeni bir komutla değiştirildi.',
+  boardWindowPending: 'Tahta ekranının durumu doğrulanıyor.',
   flashConfirmSaved: 'Dosya güvenli biçimde kaydedildiyse yeni anahtarı etkinleştirin. Bu işlem önceki anahtarı iptal eder.',
   flashActivate: 'Anahtarı etkinleştir',
   flashScanFailed: 'USB sürücüleri denetlenemedi.',

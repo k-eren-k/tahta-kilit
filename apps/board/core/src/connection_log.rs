@@ -76,6 +76,9 @@ impl Diagnostics {
         use std::fs::{self, OpenOptions};
         use std::io::Write;
         const MAX_LOG_BYTES: u64 = 128 * 1024;
+        if let Some(directory) = self.file.parent() {
+            fs::create_dir_all(directory)?;
+        }
         if fs::metadata(&self.file).is_ok_and(|info| info.len() >= MAX_LOG_BYTES) {
             fs::rename(&self.file, self.file.with_extension("log.1"))?;
         }

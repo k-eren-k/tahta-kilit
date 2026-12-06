@@ -120,9 +120,11 @@ impl Updater {
         Ok(())
     }
 
-    pub(crate) fn stage(&self) -> Option<&'static str> {
+    pub(crate) fn progress(&self) -> Value {
         let inner = self.inner.lock().unwrap_or_else(|error| error.into_inner());
-        inner.progress.as_ref().map(|progress| progress.stage.as_str())
+        inner.progress.as_ref().map_or(Value::Null, |progress| json!({
+            "stage": progress.stage.as_str(), "version": progress.manifest.version, "commandId": progress.command_id,
+        }))
     }
 
     fn result_path(&self) -> PathBuf {

@@ -282,8 +282,13 @@ impl Daemon {
         let mono_slept = running && rt.last_tick_mono.is_some_and(|prev| mono_now.saturating_duration_since(prev) >= gap);
         let wall_slept = running && rt.last_tick_wall.is_some_and(|prev| wall_now.duration_since(prev).is_ok_and(|elapsed| elapsed >= gap));
         let config = rt.identity.as_ref().and_then(|identity| identity.config.clone());
-        if power_event || mono_slept || wall_slept || now >= rt.unlocked_until || !trusted || should_auto_lock(config.as_ref(), rt.unlocked_at, now) {
+        let reason = if power_event || mono_slept || wall_slept { Some("power_resume") }
+            else if !trusted { Some("clock_untrusted") }
+            else if now >= rt.unlocked_until { Some("unlock_expired") }
+            else if should_auto_lock(config.as_ref(), rt.unlocked_at, now) { Some("scheduled_lock") } else { None };
+        if let Some(reason) = reason {
             lock_now(&mut rt);
+            self.core.diagnostics.event("local_lock", serde_json::json!({ "reason": reason }));
             return;
         }
         rt.last_tick_mono = Some(mono_now);

@@ -209,9 +209,8 @@ impl BoardApi {
         self.send_signed("POST", "/v1/pairing/recover", &json!({ "publicKey": identity.public_key }), identity)
     }
 
-    pub fn poll(&self, identity: &Identity, state: &str, unlocked_until: i64, wait_ms: u64, update_stage: Option<&str>, window_status: Value) -> Result<PollResponse, ApiError> {
-        let until = if unlocked_until > 0 && unlocked_until < crate::lock::NEVER_MS { json!(unlocked_until) } else { Value::Null };
-        self.send_signed("POST", POLL, &json!({ "state": state, "unlockedUntil": until, "waitMs": wait_ms, "version": env!("CARGO_PKG_VERSION"), "build": option_env!("TAHTA_BUILD_SHA"), "updateStage": update_stage, "window": window_status }), identity)
+    pub fn poll(&self, identity: &Identity, body: &Value) -> Result<PollResponse, ApiError> {
+        self.send_signed("POST", POLL, body, identity)
     }
 
     pub fn submit_code(&self, identity: &Identity, code: &str) -> Result<Value, ApiError> {

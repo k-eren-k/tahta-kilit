@@ -52,17 +52,21 @@ fn forget_identity(core: &Core) -> Result<(), ApiError> {
     Ok(())
 }
 
-fn poll_with_wait(core: &Core, wait_ms: u64) -> Result<(), ApiError> {
+fn poll_with_wait(core: &Core, wait_ms: u64, report_only: bool) -> Result<(), ApiError> {
     let (identity, state, until, window) = {
         let rt = core.runtime();
         (rt.identity.clone(), rt.state, rt.unlocked_until, rt.window_status)
     };
     let identity = identity.ok_or_else(ApiError::missing_identity)?;
     let label = if state == State::Unlocked { "unlocked" } else { "locked" };
-    let update_stage = core.updater.stage();
     let window = window.filter(|(_, _, time)| time.elapsed().as_secs() < 5)
         .map_or(Value::Null, |(screen, applied, _)| serde_json::json!({ "screen": screen, "applied": applied }));
-    match core.api.poll(&identity, label, until, wait_ms, update_stage, window) {
+    let until = (until > 0 && until < crate::lock::NEVER_MS).then_some(until);
+    let body = serde_json::json!({
+        "state": label, "unlockedUntil": until, "waitMs": wait_ms, "reportOnly": report_only,
+        "version": env!("CARGO_PKG_VERSION"), "build": option_env!("TAHTA_BUILD_SHA"), "update": core.updater.progress(), "window": window,
+    });
+    match core.api.poll(&identity, &body) {
         Ok(response) => {
             absorb(core, &response)?;
             if let Some(command) = response.command {
@@ -82,7 +86,7 @@ fn poll_with_wait(core: &Core, wait_ms: u64) -> Result<(), ApiError> {
 }
 
 pub fn sync_state_now(core: &Core) -> Result<(), ApiError> {
-    poll_with_wait(core, 0)
+    poll_with_wait(core, 0, true)
 }
 
 pub fn poll_step(core: &Core) -> Result<(), ApiError> {
@@ -92,5 +96,5 @@ pub fn poll_step(core: &Core) -> Result<(), ApiError> {
     };
     let identity = identity.ok_or_else(ApiError::missing_identity)?;
     let wait_ms = if long_poll_allowed(state, identity.config.as_ref(), core.clock.now()) { core.api.wait_ms() } else { 0 };
-    poll_with_wait(core, wait_ms)
+    poll_with_wait(core, wait_ms, false)
 }

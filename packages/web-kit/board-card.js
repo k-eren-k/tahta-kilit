@@ -39,6 +39,9 @@ export function createBoardCard({ clock, actions, tool }) {
     function drawInfo() {
       if (view.commandStatus === 'offered') return setText(note, T.commandOffered);
       if (view.commandStatus === 'scheduled') return setText(note, T.commandScheduled);
+      if (view.screen?.applied === false || (view.screen?.screen && view.status !== 'offline' && view.screen.screen !== view.status)) {
+        return setText(note, T.boardWindowPending);
+      }
       if (view.status === 'unlocked') return setText(note, T.openUntilLocked);
       const seen = `${T.lastSeen}: ${relativeTime(view.lastSeenAt, clock.now())}`;
       setText(note, view.status === 'offline' ? `${T.offlineHint} ${seen}` : seen);
