@@ -16,7 +16,7 @@ if [ -z "$PACKAGE" ]; then
   exit 1
 fi
 
-sed "s/__PACKAGE__/$PACKAGE/" tools/android-key-file-bridge.kt > "$DIR/KeyFileBridge.kt"
+sed "s/__PACKAGE__/$PACKAGE/" scripts/android/android-key-file-bridge.kt > "$DIR/KeyFileBridge.kt"
 
 USB_BRIDGE=""
 if [ -f "$DIR/UsbBridge.kt" ]; then

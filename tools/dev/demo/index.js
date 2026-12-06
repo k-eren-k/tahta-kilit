@@ -1,11 +1,11 @@
 import { resolve } from 'node:path';
 import { createServer as createViteServer } from 'vite';
-import { createApp } from '../../apps/api/src/app.js';
+import { createApp } from '../../../apps/api/src/app.js';
 import { createClient } from './client.js';
 import { createUsbBench, pairBoard, startBoard, waitFor } from './boards.js';
 import { CLASS_NAMES, PASSWORD, PORTS, TEACHERS, USB_SERIALS } from './fixtures.js';
 
-const ROOT = resolve(import.meta.dirname, '..', '..');
+const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const API_URL = `http://127.0.0.1:${PORTS.api}`;
 
 async function createTeachers(admin) {

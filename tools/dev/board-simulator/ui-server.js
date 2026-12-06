@@ -3,7 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { serveStatic } from './static.js';
 
-const UI_DIRECTORY = resolve(join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'apps', 'board', 'ui'));
+const UI_DIRECTORY = resolve(join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'apps', 'board', 'ui'));
 
 export function createUiServer({ daemon }) {
   return createServer((request, response) => {

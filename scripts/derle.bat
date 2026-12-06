@@ -1,7 +1,7 @@
 @echo off
 setlocal
 chcp 65001 >nul
-cd /d "%~dp0"
+cd /d "%~dp0.." || exit /b 1
 
 echo === Smartboard Lock: bu bilgisayarda Windows tahta uygulamasi (exe) derleme ===
 echo.

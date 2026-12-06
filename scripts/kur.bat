@@ -1,7 +1,7 @@
 @echo off
 setlocal
 chcp 65001 >nul
-cd /d "%~dp0"
+cd /d "%~dp0.." || exit /b 1
 
 where node >nul 2>nul
 if errorlevel 1 (
@@ -12,7 +12,7 @@ if errorlevel 1 (
 
 call npm install
 set "TAHTA_VERCEL_PROJECT=smkcpanadolu"
-node tools\kur\index.js
+node tools\deploy\index.js
 if errorlevel 1 (
   echo.
   echo Kurulum yarida kaldi. Yukaridaki mesaji bana gonderin.
@@ -20,4 +20,4 @@ if errorlevel 1 (
   exit /b 1
 )
 
-call yayinla.bat
+call "%~dp0yayinla.bat"

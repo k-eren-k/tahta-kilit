@@ -1,7 +1,7 @@
 @echo off
 setlocal
 chcp 65001 >nul
-cd /d "%~dp0"
+cd /d "%~dp0.." || exit /b 1
 
 where node >nul 2>nul
 if errorlevel 1 (
@@ -11,7 +11,7 @@ if errorlevel 1 (
 )
 
 call npm install
-node tools\kur\index.js --guncelle
+node tools\deploy\index.js --guncelle
 if errorlevel 1 (
   echo.
   echo Guncelleme yarida kaldi. Yukaridaki mesaji bana gonderin.
@@ -19,4 +19,4 @@ if errorlevel 1 (
   exit /b 1
 )
 
-call yayinla.bat
+call "%~dp0yayinla.bat"

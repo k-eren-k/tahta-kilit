@@ -1,5 +1,5 @@
 import { expect, test as base } from '@playwright/test';
-import { createUiServer } from '../../tools/board-simulator/ui-server.js';
+import { createUiServer } from '../../tools/dev/board-simulator/ui-server.js';
 
 const test = base.extend({
   board: async ({}, use) => {

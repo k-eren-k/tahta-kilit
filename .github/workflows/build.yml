@@ -85,14 +85,14 @@ jobs:
         run: cp -R apps/${{ matrix.app }}/src-tauri/icons/android/. apps/${{ matrix.app }}/src-tauri/gen/android/app/src/main/res/
       - name: Düz HTTP izni
         if: vars.ALLOW_CLEARTEXT == 'true'
-        run: sh tools/android-allow-cleartext.sh apps/${{ matrix.app }}/src-tauri
+        run: sh scripts/android/android-allow-cleartext.sh apps/${{ matrix.app }}/src-tauri
       - name: USB köprüsünü ekle
         if: matrix.app == 'teacher'
-        run: sh tools/android-usb-bridge.sh apps/teacher
+        run: sh scripts/android/android-usb-bridge.sh apps/teacher
       - name: Android bağımlılıklarını indir
         run: cargo fetch --manifest-path apps/${{ matrix.app }}/src-tauri/Cargo.toml --target aarch64-linux-android
       - name: Android durum çubuğu ve dosya kaydetme
-        run: sh tools/android-key-file-bridge.sh apps/${{ matrix.app }}
+        run: sh scripts/android/android-key-file-bridge.sh apps/${{ matrix.app }}
       - name: APK derle
         working-directory: apps/${{ matrix.app }}
         run: |
@@ -123,7 +123,7 @@ jobs:
           fi
           mkdir -p dist
           APK="$(find apps/${{ matrix.app }}/src-tauri/gen/android -name '*universal*release*.apk' | head -1)"
-          sh tools/sign-apk.sh "$APK" "dist/tahta-kilit-${{ matrix.app }}.apk"
+          sh scripts/android/sign-apk.sh "$APK" "dist/tahta-kilit-${{ matrix.app }}.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: apk-${{ matrix.app }}
@@ -149,7 +149,7 @@ jobs:
         run: npx tauri build --bundles deb
       - name: Deb paketi kurulum ve ekran testi
         run: |
-          node tools/ci/board-smoke.mjs serve > "$RUNNER_TEMP/board-api.log" 2>&1 &
+          node scripts/ci/board-smoke.mjs serve > "$RUNNER_TEMP/board-api.log" 2>&1 &
           API_PID=$!
           trap 'kill "$API_PID" 2>/dev/null || true' EXIT
           sudo mkdir -p /etc/systemd/system/tahtakilit-daemon.service.d
@@ -171,7 +171,7 @@ jobs:
           xprop -root _NET_SUPPORTING_WM_CHECK | grep -q 'window id'
           /usr/bin/tahta-kilit-board > "$RUNNER_TEMP/board-ui.log" 2>&1 &
           board_pid=$!
-          node tools/ci/board-smoke.mjs verify
+          node scripts/ci/board-smoke.mjs verify
           SH
       - name: Pardus test günlüğünü göster
         if: failure()
@@ -209,14 +209,14 @@ jobs:
         run: |
           $env:API_URL = "http://127.0.0.1:39187"
           $env:DATA_DIR = Join-Path $env:RUNNER_TEMP "tahta-ci-state"
-          $api = Start-Process node -ArgumentList "tools/ci/board-smoke.mjs", "serve" -PassThru
+          $api = Start-Process node -ArgumentList "scripts/ci/board-smoke.mjs", "serve" -PassThru
           try {
             $installer = Get-ChildItem "target/release/bundle/nsis/*.exe" | Select-Object -First 1
             if (!$installer) { throw "NSIS paketi bulunamadı." }
             $installed = Start-Process -FilePath $installer.FullName -ArgumentList "/S" -PassThru
             if (!$installed.WaitForExit(120000)) { throw "NSIS zaman aşımı." }
             if ($installed.ExitCode -ne 0) { throw "NSIS: $($installed.ExitCode)" }
-            node tools/ci/board-smoke.mjs verify
+            node scripts/ci/board-smoke.mjs verify
             if ($LASTEXITCODE -ne 0) { throw "Tahta kurulum veya kilit ekranı testi başarısız." }
           } finally {
             if (!$api.HasExited) { Stop-Process -Id $api.Id }

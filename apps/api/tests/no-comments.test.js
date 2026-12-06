@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { resolve } from 'node:path';
-import { findComments, scanProject } from '../../../tools/no-comments-check.js';
+import { findComments, scanProject } from '../../../tools/quality/no-comments-check.js';
 
 const PROJECT_ROOT = resolve(import.meta.dirname, '..', '..', '..');
 

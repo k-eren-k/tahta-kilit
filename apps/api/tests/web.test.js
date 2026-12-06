@@ -4,8 +4,8 @@ import { EventEmitter } from 'node:events';
 import { readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
-import { createKiosk } from '../../../tools/board-simulator/kiosk.js';
-import { createUiServer } from '../../../tools/board-simulator/ui-server.js';
+import { createKiosk } from '../../../tools/dev/board-simulator/kiosk.js';
+import { createUiServer } from '../../../tools/dev/board-simulator/ui-server.js';
 
 function collect(directory) {
   return readdirSync(directory).flatMap((name) => {

@@ -59,7 +59,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - run: node tools/ci/mongo-recovery.mjs
+      - run: node scripts/ci/mongo-recovery.mjs
         env:
           TEST_MONGO_CONTAINER: ${{ job.services.mongo.id }}
 

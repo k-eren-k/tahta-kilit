@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { createApp } from '../src/app.js';
-import { interpret, waitForHealth } from '../../../tools/kur/health.js';
-import { createState, homeStateFile, mongoUriProblem, projectUrl, randomText } from '../../../tools/kur/state.js';
+import { interpret, waitForHealth } from '../../../tools/deploy/health.js';
+import { createState, homeStateFile, mongoUriProblem, projectUrl, randomText } from '../../../tools/deploy/state.js';
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { prepareDeployDir } from '../../../tools/kur/deploy-dir.js';
-import { createVercel, parseUsername, productionEnv } from '../../../tools/kur/vercel.js';
+import { prepareDeployDir } from '../../../tools/deploy/deploy-dir.js';
+import { createVercel, parseUsername, productionEnv } from '../../../tools/deploy/vercel.js';
 
 describe('kurulum betiği', () => {
   it('üretilen durum geçerli ve üretim kipinde API açılır', async () => {

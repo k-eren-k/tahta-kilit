@@ -1,7 +1,7 @@
 import { cpSync, mkdirSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const ROOT = resolve(import.meta.dirname, '..');
+const ROOT = resolve(import.meta.dirname, '..', '..');
 const PAIRS = [
   ['apps/teacher/dist', 'apps/api/public/ogretmen'],
   ['apps/admin/dist', 'apps/api/public/idare'],

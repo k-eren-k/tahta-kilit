@@ -19,5 +19,5 @@ const vectors = {
   request: { ...request, signingString, signature: toBase64Url(signBytes(Buffer.from(signingString), board.privateKey)) },
   sha256: { input: 'merhaba', hex: sha256Hex('merhaba') },
 };
-writeFileSync(resolve(import.meta.dirname, '..', 'crates', 'common', 'tests', 'vectors.json'), `${JSON.stringify(vectors, null, 2)}\n`);
+writeFileSync(resolve(import.meta.dirname, '..', '..', 'crates', 'common', 'tests', 'vectors.json'), `${JSON.stringify(vectors, null, 2)}\n`);
 console.log('vectors.json yazıldı');
