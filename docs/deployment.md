@@ -15,6 +15,14 @@ Proje kökündeki `api-url.txt` dosyasının ilk satırı derleme için varsayı
 
 Sunucu kodunu değiştirirseniz `npm run bundle -w @tahta/api` ile `apps/api/api/index.js` yeniden üretilmelidir. Vercel bu dosyayı olduğu gibi çalıştırır, kurulum yapmaz; testlerden biri dosyanın güncel olup olmadığını denetler.
 
+## GitHub Release
+
+GitHub’da **Actions → Release → Run workflow** ile bir sürüm seçip çalıştırın. İş akışı, seçili dalın `package.json` sürümünü kullanır ve `v0.3.0` biçimindeki etiketi derlenen commit’e bağlar. Tauri paketleri ve tahta servisinin sürümü aynı olmalıdır. Yeni sürüm için bu dosyalardaki sürümü birlikte artırın. Sürüm etiketi GitHub’a gönderildiğinde de aynı akış çalışır.
+
+GitHub testleri ve kurulum kontrolleri başarılıysa iki Android APK, Windows EXE, Pardus DEB ve `kur.sh`, `SHA256SUMS.txt` ile birlikte **Releases** bölümüne yüklenir. **Paketleri derle ve doğrula, release yayımlama** seçeneği aynı dosyaları Actions çalıştırmasının `release-preview` çıktısına koyar.
+
+Android’in var olan bir kurulumu güncelleyebilmesi için önceki APK ile aynı imza anahtarı gerekir. Yayın sırasında iş akışı GitHub Actions gizli değerlerinden `ANDROID_KEYSTORE_BASE64` ve `ANDROID_KEYSTORE_PASSWORD` ayarlarını kullanır. `ANDROID_KEY_ALIAS` ve `ANDROID_KEY_PASSWORD` gerektiğinde ayrıca tanımlanabilir. İlk dağıtım için kalıcı anahtar oluşturmak veya yerel yedeği kullanmak üzere `node tools/android-key/index.js` çalıştırılabilir.
+
 ## Tahta (Pardus, X11)
 `sudo apt install ./tahta-kilit_0.3.0_amd64.deb`. Tahta servisi systemd ile, ekran masaüstü oturumunun otomatik başlatmasıyla açılır. Adresi değiştirmek için `/etc/tahtakilit/daemon.env` dosyasındaki `API_URL=` satırını güncelleyin ve `sudo systemctl restart tahtakilit-daemon.service` çalıştırın.
 Ekran, servisle `/run/tahtakilit/ui.sock` üzerinden durum ve ekran onayı paylaşır. Bu kanal aynı zamanda yerel kilitleme ve tuş takımı işlemlerini taşır.

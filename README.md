@@ -268,7 +268,7 @@ npm run bundle -w @tahta/api
 - `npm run bundle -w @tahta/api`: Vercel dağıtımı için `apps/api/api/index.js` dosyasını oluşturur.
 
 ### Üretim Paketleri (APK / EXE / DEB)
-Kök dizindeki `api-url.txt` dosyasına sunucu URL'si yazıldıktan sonra `.github/workflows/build.yml` iş akışı Android `.apk`, Windows `.exe` ve Pardus `.deb` paketlerini otomatik üretir. Yerelde Windows derleme kontrolü için:
+GitHub’da **Actions → Release → Run workflow** seçilerek üretim paketleri yayımlanır. Yapılandırma ve doğrulama seçeneği [kurulum belgesinde](docs/deployment.md#github-release) açıklanır. Yerelde Windows derlemesini şu komutla kontrol edebilirsiniz.
 
 ```bash
 cargo check --manifest-path apps/board/ui/src-tauri/Cargo.toml --features embedded
