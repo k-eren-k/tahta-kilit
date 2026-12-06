@@ -1,8 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { encodeToken } from '@tahta/protocol/token.js';
-import { DuplicateKeyError } from './db/errors.js';
-import { ApiError } from './http.js';
-import { activeSigningKey } from './seed.js';
+import { DuplicateKeyError } from '../db/errors.js';
+import { ApiError } from '../http.js';
+import { activeSigningKey } from '../seed.js';
 
 export const COMMAND_LIFETIME_SECONDS = 120;
 export const OFFLINE_AFTER_MS = 150_000;

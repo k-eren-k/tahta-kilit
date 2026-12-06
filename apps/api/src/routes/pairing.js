@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { ApiError } from '../http.js';
 import { isValidPublicKey } from '@tahta/protocol/keys.js';
-import { pairingCode } from '../security.js';
+import { pairingCode } from '../auth/security.js';
 import { text } from '../validate.js';
 import { publicSigningKeys } from '../seed.js';
 import { loadSettings } from '../settings-store.js';
-import { authenticateBoardKey } from '../authenticate.js';
+import { authenticateBoardKey } from '../auth/authenticate.js';
 
 const PAIRING_LIFETIME_MS = 10 * 60 * 1000;
 const MAX_PENDING = 200;

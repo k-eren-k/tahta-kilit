@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const URL_FILE = resolve(import.meta.dirname, '..', '..', 'api-url.txt');
+const URL_FILE = resolve(import.meta.dirname, '..', '..', '..', 'api-url.txt');
 
 function fromFile() {
   if (!existsSync(URL_FILE)) return '';

@@ -1,8 +1,8 @@
-import { h, mount } from './dom.js';
+import { h, mount } from '../dom.js';
 import { icon } from './icons.js';
-import { getServerUrl, needsServerSetup } from './server.js';
+import { getServerUrl, needsServerSetup } from '../api/server.js';
 import { closeAllSheets } from './sheet.js';
-import { T } from './tr.js';
+import { T } from '../i18n/tr.js';
 
 export function watchConnectivity() {
   const bar = h('div', { class: 'offline-bar', role: 'status' }, T.offlineBanner);

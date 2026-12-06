@@ -1,19 +1,19 @@
 import { createBoardCard } from './board-card.js';
 import { createEmptyHost } from './board-empty.js';
 import { chipOptions, commandProgress, countBoards, displayBoard, filterBoards, pendingOutcome, PENDING_MS, sortBoards } from './board-view.js';
-import { filterChips } from './choices.js';
-import { h, vibrate } from './dom.js';
-import { searchInput } from './forms.js';
-import { createServerClock } from './format.js';
-import { createKeyedList } from './list.js';
-import { createConnectionNotice } from './notices.js';
-import { startPolling } from './poller.js';
-import { confirmSheet } from './sheets.js';
-import { readSet, writeJson } from './storage.js';
-import { showError, toast } from './toast.js';
-import { T } from './tr.js';
-import { skeletons } from './widgets.js';
-import { ClientError } from './api.js';
+import { filterChips } from '../components/choices.js';
+import { h, vibrate } from '../dom.js';
+import { searchInput } from '../components/forms.js';
+import { createServerClock } from '../format.js';
+import { createKeyedList } from '../components/list.js';
+import { createConnectionNotice } from '../components/notices.js';
+import { startPolling } from '../poller.js';
+import { confirmSheet } from '../components/sheets.js';
+import { readSet, writeJson } from '../storage.js';
+import { showError, toast } from '../components/toast.js';
+import { T } from '../i18n/tr.js';
+import { skeletons } from '../components/widgets.js';
+import { ClientError } from '../api/api.js';
 
 const REFRESH_MS = 8000;
 

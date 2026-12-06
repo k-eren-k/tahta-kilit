@@ -1,11 +1,11 @@
-import { ICON_URL } from './brand.js';
-import { guarded, h, mount } from './dom.js';
-import { field, passwordInput, textInput } from './forms.js';
-import { checkServer, getServerUrl, hasBuiltInServer, isNativeApp, normalizeServerUrl, setServerUrl } from './server.js';
-import { formSheet } from './sheets.js';
-import { readJson, writeJson } from './storage.js';
-import { errorMessage, showError, toast } from './toast.js';
-import { T } from './tr.js';
+import { ICON_URL } from '../brand.js';
+import { guarded, h, mount } from '../dom.js';
+import { field, passwordInput, textInput } from '../components/forms.js';
+import { checkServer, getServerUrl, hasBuiltInServer, isNativeApp, normalizeServerUrl, setServerUrl } from '../api/server.js';
+import { formSheet } from '../components/sheets.js';
+import { readJson, writeJson } from '../storage.js';
+import { errorMessage, showError, toast } from '../components/toast.js';
+import { T } from '../i18n/tr.js';
 
 let rememberedPassword = null;
 

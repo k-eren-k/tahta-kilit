@@ -1,5 +1,5 @@
-import { ApiError } from './http.js';
-import { DuplicateKeyError } from './db/errors.js';
+import { ApiError } from '../http.js';
+import { DuplicateKeyError } from '../db/errors.js';
 import { readAccessToken } from './security.js';
 import { verifyRequestSignature } from '@tahta/protocol/request-signing.js';
 

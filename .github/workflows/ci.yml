@@ -33,6 +33,22 @@ jobs:
         env:
           TAHTA_GITHUB_REPO: " "
         run: cargo test --locked -p tahta-common -p tahta-board-core
+      - name: Windows betiklerinin çalışma dizinini doğrula
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP "Tahta Kilit yol testi"
+          $scripts = Join-Path $root "scripts"
+          New-Item -ItemType Directory -Path $scripts -Force | Out-Null
+          $probe = Join-Path $scripts "probe.cmd"
+          foreach ($name in @("kur", "guncelle", "derle", "yayinla")) {
+            $launcher = Join-Path "scripts" "$name.bat"
+            $changeDirectory = (Select-String -LiteralPath $launcher -Pattern '^cd /d ' | Select-Object -First 1).Line
+            if (!$changeDirectory) { throw "$launcher proje köküne geçmiyor." }
+            @("@echo off", $changeDirectory, "@echo %CD%") | Set-Content -LiteralPath $probe -Encoding ascii
+            $actual = & $env:ComSpec /d /c ('call "{0}"' -f $probe)
+            if ($LASTEXITCODE -ne 0 -or $actual -ne $root) { throw "$launcher yanlış dizinden çalıştı: $actual" }
+          }
       - name: Web uygulamalarını derle
         if: runner.os == 'Linux'
         run: npm run build:web

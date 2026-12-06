@@ -1,5 +1,5 @@
-import { ApiError } from './http.js';
-import { DuplicateKeyError } from './db/errors.js';
+import { ApiError } from '../http.js';
+import { DuplicateKeyError } from '../db/errors.js';
 
 const MAX_FAILURES = 5;
 const WINDOW_MS = 15 * 60 * 1000;

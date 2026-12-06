@@ -1,7 +1,7 @@
 import { ApiError } from '../http.js';
-import { commandStatus, describeBoard, queueCommand } from '../commands.js';
+import { commandStatus, describeBoard, queueCommand } from '../boards/commands.js';
 import { writeAudit } from '../audit.js';
-import { activateUsbKey, issueUsbKey } from '../usb-key-issue.js';
+import { activateUsbKey, issueUsbKey } from '../boards/usb-key-issue.js';
 
 async function visibleBoards(ctx) {
   const allowed = ctx.user.record.allowedBoardIds;

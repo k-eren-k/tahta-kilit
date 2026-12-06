@@ -1,5 +1,5 @@
-import { h } from './dom.js';
-import { T } from './tr.js';
+import { h } from '../dom.js';
+import { T } from '../i18n/tr.js';
 
 let current = null;
 let hideTimer = null;

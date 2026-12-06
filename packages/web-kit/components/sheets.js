@@ -1,7 +1,7 @@
-import { guarded, h } from './dom.js';
+import { guarded, h } from '../dom.js';
 import { icon } from './icons.js';
 import { openSheet } from './sheet.js';
-import { T } from './tr.js';
+import { T } from '../i18n/tr.js';
 
 let formCounter = 0;
 

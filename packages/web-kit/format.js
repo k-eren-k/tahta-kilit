@@ -1,4 +1,4 @@
-import { T } from './tr.js';
+import { T } from './i18n/tr.js';
 
 const SECOND_MS = 1000;
 const MINUTE_MS = 60 * SECOND_MS;

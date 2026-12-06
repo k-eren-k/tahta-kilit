@@ -1,6 +1,6 @@
-import { h } from './dom.js';
+import { h } from '../dom.js';
 import { icon } from './icons.js';
-import { T } from './tr.js';
+import { T } from '../i18n/tr.js';
 
 const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
 

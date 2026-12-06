@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { ApiError } from '../http.js';
 import { DuplicateKeyError } from '../db/errors.js';
-import { commandStatus, describeBoard, queueCommand } from '../commands.js';
+import { commandStatus, describeBoard, queueCommand } from '../boards/commands.js';
 import { writeAudit } from '../audit.js';
 import { invalidateSettingsCache, loadSettings } from '../settings-store.js';
 import { text } from '../validate.js';

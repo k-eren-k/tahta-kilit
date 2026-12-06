@@ -1,7 +1,7 @@
-import { h } from './dom.js';
+import { h } from '../dom.js';
 import { icon } from './icons.js';
 import { errorMessage } from './toast.js';
-import { T } from './tr.js';
+import { T } from '../i18n/tr.js';
 
 export function statTile({ label, tone = 'neutral', onClick }) {
   const value = h('span', { class: 'tile-value' }, '–');

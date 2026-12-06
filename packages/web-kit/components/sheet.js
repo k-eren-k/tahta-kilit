@@ -1,5 +1,5 @@
-import { h } from './dom.js';
-import { onExternalBack, popEntry, pushEntry } from './history-stack.js';
+import { h } from '../dom.js';
+import { onExternalBack, popEntry, pushEntry } from '../history-stack.js';
 
 const FOCUSABLE = 'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
 const CLOSE_DISTANCE = 90;

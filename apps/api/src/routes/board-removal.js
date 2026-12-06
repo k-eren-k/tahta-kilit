@@ -1,7 +1,7 @@
 import { ApiError } from '../http.js';
-import { describeBoard, offerCommand, queueCommand } from '../commands.js';
+import { describeBoard, offerCommand, queueCommand } from '../boards/commands.js';
 import { writeAudit } from '../audit.js';
-import { removalCode, removalMatches } from '../removal-code.js';
+import { removalCode, removalMatches } from '../boards/removal-code.js';
 
 const MAX_FAILURES = 5;
 const BLOCK_MS = 10 * 60 * 1000;

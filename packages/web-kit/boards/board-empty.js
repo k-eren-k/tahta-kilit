@@ -1,6 +1,6 @@
-import { h } from './dom.js';
-import { T } from './tr.js';
-import { emptyState, failureState } from './widgets.js';
+import { h } from '../dom.js';
+import { T } from '../i18n/tr.js';
+import { emptyState, failureState } from '../components/widgets.js';
 
 export function createEmptyHost({ renderEmpty, onRetry }) {
   const node = h('div');

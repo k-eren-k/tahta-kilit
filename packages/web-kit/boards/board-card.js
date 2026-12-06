@@ -1,7 +1,7 @@
-import { h } from './dom.js';
-import { relativeTime } from './format.js';
-import { icon } from './icons.js';
-import { T } from './tr.js';
+import { h } from '../dom.js';
+import { relativeTime } from '../format.js';
+import { icon } from '../components/icons.js';
+import { T } from '../i18n/tr.js';
 
 const STATUS_TEXT = { locked: T.statusLocked, unlocked: T.statusUnlocked, offline: T.statusOffline };
 

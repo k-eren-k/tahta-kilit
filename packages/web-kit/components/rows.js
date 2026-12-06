@@ -1,4 +1,4 @@
-import { h } from './dom.js';
+import { h } from '../dom.js';
 import { icon } from './icons.js';
 
 const TONES = ['#1f4fd8', '#0f9d58', '#e07b00', '#8e44ad', '#d6336c', '#0e8fb0'];

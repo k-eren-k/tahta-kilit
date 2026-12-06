@@ -9,7 +9,7 @@ import { STATES, transition } from '../../../tools/dev/board-simulator/machine.j
 import { inSchoolHours, shouldAutoLock } from '../../../tools/dev/board-simulator/schedule.js';
 import { nextDelayMs } from '../../../tools/dev/board-simulator/pacing.js';
 import { createAttemptLimiter } from '../../../tools/dev/board-simulator/usb-flow.js';
-import { hashPassword, verifyPassword } from '../src/security.js';
+import { hashPassword, verifyPassword } from '../src/auth/security.js';
 import { parseArguments } from '../../usb-writer/writer.js';
 
 const NOW = 1_800_000_000;

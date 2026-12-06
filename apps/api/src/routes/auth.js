@@ -1,6 +1,6 @@
 import { createHmac, randomUUID } from 'node:crypto';
 import { ApiError } from '../http.js';
-import { assertNotBlocked, clearFailures, recordFailure } from '../rate-limit.js';
+import { assertNotBlocked, clearFailures, recordFailure } from '../auth/rate-limit.js';
 import {
   REFRESH_LIFETIME_MS,
   hashPassword,
@@ -8,7 +8,7 @@ import {
   issueAccessToken,
   newRefreshToken,
   verifyPassword,
-} from '../security.js';
+} from '../auth/security.js';
 import { writeAudit } from '../audit.js';
 import { password, text } from '../validate.js';
 

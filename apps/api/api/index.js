@@ -48908,7 +48908,7 @@ function publicKeyOf(privateKeyEncoded) {
   return createPublicKey(loadPrivateKey(privateKeyEncoded)).export({ type: "spki", format: "der" }).toString("base64");
 }
 
-// src/security.js
+// src/auth/security.js
 import { createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 
 // ../../packages/protocol/token.js
@@ -48921,7 +48921,7 @@ function encodeToken(payload, privateKey) {
   return `${toBase64Url(raw)}.${toBase64Url(signBytes(raw, privateKey))}`;
 }
 
-// src/security.js
+// src/auth/security.js
 var ACCESS_LIFETIME_SECONDS = 15 * 60;
 var REFRESH_LIFETIME_MS = 30 * 24 * 60 * 60 * 1e3;
 function hashPassword(password2) {
@@ -49112,7 +49112,7 @@ function verifyRequestSignature({ method, path, body, headers, publicKey }) {
   return verifyBytes(Buffer.from(signingString), fromBase64Url(signature), publicKey);
 }
 
-// src/authenticate.js
+// src/auth/authenticate.js
 var NONCE_LIFETIME_MS = 24e4;
 var MAX_SKEW_SECONDS = 180;
 var PASSWORD_CHANGE_PATH = "/v1/auth/change-password";
@@ -49305,7 +49305,7 @@ __export(board_exports, {
   register: () => register2
 });
 
-// src/commands.js
+// src/boards/commands.js
 import { createHash as createHash2, randomUUID as randomUUID3 } from "node:crypto";
 var COMMAND_LIFETIME_SECONDS = 120;
 var OFFLINE_AFTER_MS = 15e4;
@@ -49626,7 +49626,7 @@ __export(auth_exports, {
 });
 import { createHmac as createHmac2, randomUUID as randomUUID5 } from "node:crypto";
 
-// src/rate-limit.js
+// src/auth/rate-limit.js
 var MAX_FAILURES = 5;
 var WINDOW_MS = 15 * 60 * 1e3;
 async function assertNotBlocked(db, key, nowMs) {
@@ -49761,7 +49761,7 @@ __export(teacher_exports, {
   register: () => register4
 });
 
-// src/usb-key-issue.js
+// src/boards/usb-key-issue.js
 import { randomUUID as randomUUID6 } from "node:crypto";
 var DAY_MS = 24 * 60 * 60 * 1e3;
 function buildPayload2({ teacher, signingKey, nowMs, validDays, durationMinutes }) {
@@ -49861,7 +49861,7 @@ __export(daily_code_exports, {
   register: () => register5
 });
 
-// src/daily-code.js
+// src/boards/daily-code.js
 import { createHmac as createHmac3, timingSafeEqual as timingSafeEqual2 } from "node:crypto";
 var ZONE = "Europe/Istanbul";
 var DIGITS = 4;
@@ -49920,7 +49920,7 @@ __export(board_removal_exports, {
   register: () => register6
 });
 
-// src/removal-code.js
+// src/boards/removal-code.js
 import { createHmac as createHmac4, timingSafeEqual as timingSafeEqual3 } from "node:crypto";
 var DIGITS2 = 8;
 function removalCode(school) {

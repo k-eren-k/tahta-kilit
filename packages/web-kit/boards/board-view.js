@@ -1,5 +1,5 @@
-import { matchesQuery } from './format.js';
-import { T } from './tr.js';
+import { matchesQuery } from '../format.js';
+import { T } from '../i18n/tr.js';
 
 export const PENDING_MS = 125_000;
 

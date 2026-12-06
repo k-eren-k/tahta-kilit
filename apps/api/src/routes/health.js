@@ -1,4 +1,4 @@
-import { boardStatus } from '../commands.js';
+import { boardStatus } from '../boards/commands.js';
 import { ApiError } from '../http.js';
 
 const STARTED_AT = Date.now();

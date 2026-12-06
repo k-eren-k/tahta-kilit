@@ -7,7 +7,7 @@ import { ApiError, errorBody, parseJson, readBody, sendJson } from './http.js';
 import { openDatabase } from './db/index.js';
 import { ensureSeed } from './seed.js';
 import { createRouter } from './router.js';
-import { authenticate } from './authenticate.js';
+import { authenticate } from './auth/authenticate.js';
 import { configFromEnv, originAllowed } from './config.js';
 import * as pairing from './routes/pairing.js';
 import * as board from './routes/board.js';

@@ -1,6 +1,6 @@
-import { h } from './dom.js';
+import { h } from '../dom.js';
 import { icon } from './icons.js';
-import { T } from './tr.js';
+import { T } from '../i18n/tr.js';
 
 function controlOf(node) {
   return node.matches('input, select, textarea') ? node : node.querySelector('input, select, textarea');

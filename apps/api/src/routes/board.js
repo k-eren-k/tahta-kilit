@@ -1,5 +1,5 @@
 import { ApiError } from '../http.js';
-import { nextCommand, offerCommand, queueCommand, waitForWake, wake } from '../commands.js';
+import { nextCommand, offerCommand, queueCommand, waitForWake, wake } from '../boards/commands.js';
 import { writeAudit } from '../audit.js';
 import { boardConfig } from './pairing.js';
 import { text } from '../validate.js';

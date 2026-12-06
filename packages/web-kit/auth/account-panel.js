@@ -1,10 +1,10 @@
 import { openPasswordSheet } from './auth-views.js';
-import { h } from './dom.js';
-import { getServerUrl, hasBuiltInServer } from './server.js';
-import { iconBadge, listOf, row } from './rows.js';
-import { confirmSheet } from './sheets.js';
-import { T } from './tr.js';
-import { APP_VERSION } from './version.js';
+import { h } from '../dom.js';
+import { getServerUrl, hasBuiltInServer } from '../api/server.js';
+import { iconBadge, listOf, row } from '../components/rows.js';
+import { confirmSheet } from '../components/sheets.js';
+import { T } from '../i18n/tr.js';
+import { APP_VERSION } from '../version.js';
 
 export function accountRows({ client, onLogout }) {
   const logout = async () => {

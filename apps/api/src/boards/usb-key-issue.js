@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { encodeToken } from '@tahta/protocol/token.js';
-import { activeSigningKey } from './seed.js';
-import { invalidateRevokedCache } from './routes/board.js';
-import { writeAudit } from './audit.js';
-import { ApiError } from './http.js';
+import { activeSigningKey } from '../seed.js';
+import { invalidateRevokedCache } from '../routes/board.js';
+import { writeAudit } from '../audit.js';
+import { ApiError } from '../http.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
