@@ -59,6 +59,8 @@ Elle derlemenin çıktısı `target/release/bundle/nsis/` altındadır. `embedde
 
 Android SDK, NDK, Java ve Rust hedefleri gerekir. Her panel kendi `src-tauri/` yapılandırmasını kullanır. Yerel derlemede [Build iş akışındaki](../.github/workflows/build.yml) hazırlama sırasını izleyin. İş akışı önce Tauri Android projelerini hazırlar. İki panele dosya kaydetme köprüsü, öğretmen paneline ayrıca yerel USB köprüsü ekler. ARM64 ve ARMv7 hedeflerini derler ve her panelin çıkış APK’sını imzalar. [Android betiklerinin görevleri](../scripts/android/README.md)
 
+GitHub derlemesinde iki Android işi, kendi Gradle önbellek anahtarını arar. Tam eşleşme bulunamazsa önceden başarıyla tamamlanmış bir Linux Android işinin önbelleğinden ortak Gradle bağımlılıklarını alabilir. Gradle, gerekli dosyaları mevcut sürüm ve bağımlılık tanımlarına göre seçer.
+
 ## Paketleri doğrulama
 
 Actions çıktısını ilgili çalıştırmanın **Artifacts** bölümünden, yayımlanmış paketi **Releases** bölümünden indirin. Release dosyasını açmadan önce `SHA256SUMS.txt` içindeki özeti dosyanın yerel SHA-256 değeriyle karşılaştırabilirsiniz. Linux’ta tüm yayın dosyaları aynı klasördeyse `sha256sum --check SHA256SUMS.txt`, Windows’ta tek dosya için `Get-FileHash -Algorithm SHA256 .\paket.exe` kullanılabilir. Kurulum ve uygulama davranışını doğrulamak için [test rehberine](testing.md#kurulu-paket-ve-kesinti-testleri) bakın.

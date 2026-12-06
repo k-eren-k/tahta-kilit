@@ -58,6 +58,7 @@ jobs:
           node-version: 22
           cache: npm
       - uses: actions/setup-java@v5
+        id: java
         with:
           distribution: temurin
           java-version: 17
@@ -65,6 +66,13 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             apps/${{ matrix.app }}-panel/src-tauri/tauri.conf.json
+      - name: Önceki Gradle paket önbelleğini al
+        if: steps.java.outputs.cache-hit == 'false'
+        uses: actions/cache/restore@v4
+        with:
+          path: /home/runner/.gradle/caches
+          key: ${{ steps.java.outputs.cache-primary-key }}
+          restore-keys: setup-java-Linux-x64-gradle-
       - name: Android SDK
         run: |
           SDKMANAGER="$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)"
