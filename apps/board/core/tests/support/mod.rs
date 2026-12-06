@@ -1,6 +1,5 @@
 #![allow(dead_code)]
 use serde_json::{json, Value};
-use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
@@ -16,31 +15,43 @@ fn repo_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..")
 }
 
-fn free_port() -> u16 {
-    TcpListener::bind("127.0.0.1:0").expect("port").local_addr().expect("adres").port()
-}
-
 impl ApiServer {
     pub fn start() -> Self {
-        let port = free_port();
-        let script = "const base = new Date(2026, 9, 26, 10, 0, 0).getTime() - Date.now(); const real = Date.now; Date.now = () => real() + base; await import('./apps/api/src/server.js');";
+        let directory = tempfile::tempdir().expect("geçici klasör");
+        let ready = directory.path().join("api-port");
+        let script = r#"
+            import { renameSync, writeFileSync } from 'node:fs';
+            import { createApp } from './apps/api/src/app.js';
+            const base = new Date(2026, 9, 26, 10, 0, 0).getTime() - Date.now();
+            const real = Date.now;
+            Date.now = () => real() + base;
+            const app = await createApp({ adminPass: process.env.ADMIN_PASS });
+            await new Promise((resolve) => app.server.listen(0, '127.0.0.1', resolve));
+            const ready = process.env.TAHTA_TEST_PORT_FILE;
+            writeFileSync(ready + '.tmp', String(app.server.address().port));
+            renameSync(ready + '.tmp', ready);
+        "#;
         let child = Command::new("node")
             .current_dir(repo_root())
             .args(["--input-type=module", "-e", script])
-            .env("PORT", port.to_string())
+            .env("TAHTA_TEST_PORT_FILE", &ready)
             .env("ADMIN_PASS", ADMIN_PASSWORD)
-            .env_remove("MONGODB_URI")
-            .env_remove("DATA_FILE")
             .stdout(Stdio::null())
-            .stderr(Stdio::null())
             .spawn()
             .expect("node başlatılamadı");
+        let mut server = Self { child, url: String::new() };
         let deadline = Instant::now() + Duration::from_secs(20);
-        while TcpStream::connect(("127.0.0.1", port)).is_err() {
+        loop {
+            if let Ok(port) = std::fs::read_to_string(&ready).unwrap_or_default().parse::<u16>() {
+                server.url = format!("http://127.0.0.1:{port}");
+                return server;
+            }
+            if let Some(status) = server.child.try_wait().expect("API süreci denetlenemedi") {
+                panic!("API başlamadan kapandı: {status}");
+            }
             assert!(Instant::now() < deadline, "API zamanında açılmadı");
-            std::thread::sleep(Duration::from_millis(100));
+            std::thread::sleep(Duration::from_millis(25));
         }
-        Self { child, url: format!("http://127.0.0.1:{port}") }
     }
 }
 
