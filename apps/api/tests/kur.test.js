@@ -89,16 +89,17 @@ describe('kurulum betiği', () => {
   });
 
   it('sağlık yanıtlarını anlaşılır yorumlar', () => {
-    assert.equal(interpret(200, { storage: 'mongodb' }).ok, true);
+    assert.equal(interpret(200, { storage: 'mongodb', ok: true, dbLatencyMs: 1 }).ok, true);
+    assert.equal(interpret(200, { storage: 'mongodb', ok: true, dbLatencyMs: null }).ok, false);
     assert.equal(interpret(200, { storage: 'memory' }).ok, false);
-    assert.match(interpret(503, { error: { detail: 'bad auth' } }).message, /bad auth/);
-    assert.match(interpret(401, null).message, /Deployment Protection/);
+    assert.match(interpret(503, { error: { code: 'database_unavailable', requestId: 'fixture' } }).message, /fixture/);
+    assert.match(interpret(401, null).message, /HTTP 401/);
   });
 
   it('sunucu açılana kadar yeniden dener', async () => {
     const answers = [
       { status: 503, body: { error: { detail: 'bekle' } } },
-      { status: 200, body: { storage: 'mongodb' } },
+      { status: 200, body: { storage: 'mongodb', ok: true, dbLatencyMs: 2 } },
     ];
     const fetchImpl = async () => {
       const next = answers.shift();

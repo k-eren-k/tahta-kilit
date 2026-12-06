@@ -212,7 +212,10 @@ describe('API genel davranışı', () => {
     assert.equal(body.ok, true);
     assert.ok(['memory', 'mongodb'].includes(body.storage));
     assert.equal(typeof body.dbLatencyMs, 'number');
-    assert.equal(typeof body.overview?.audits, 'number');
+    assert.equal(body.overview, undefined);
+    const admin = await adminClient(server.url);
+    const diagnostic = await admin.get('/v1/admin/diagnostics');
+    assert.equal(typeof diagnostic.json.overview?.audits, 'number');
   });
 
   it('Tauri kaynaklarına CORS izni verir, bilinmeyen kaynağa vermez', async () => {
@@ -312,6 +315,8 @@ describe('ayarlar, öğretmen izinleri ve çevrimdışı kontroller', () => {
       version: '0.3.1',
       windowsUrl: 'https://example.com/tahta-kilit-0.3.1.exe',
       linuxUrl: 'https://example.com/tahta-kilit-0.3.1.deb',
+      sha256Windows: 'a'.repeat(64),
+      sha256Linux: 'b'.repeat(64),
     });
     assert.equal(pushed.status, 200);
     assert.equal(pushed.json.count >= 1, true);
@@ -320,9 +325,11 @@ describe('ayarlar, öğretmen izinleri ve çevrimdışı kontroller', () => {
     const settings = await admin.get('/v1/admin/settings');
     assert.equal(settings.json.settings.boardUpdate.version, '0.3.1');
 
-    const single = await admin.post(`/v1/admin/boards/${board.id}/update`, { version: '0.3.2' });
+    const stale = await admin.post(`/v1/admin/boards/${board.id}/update`, { version: '0.3.2' });
+    assert.equal(stale.status, 400);
+    const single = await admin.post(`/v1/admin/boards/${board.id}/update`, { version: '0.3.1' });
     assert.equal(single.status, 200);
-    assert.equal(single.json.update.version, '0.3.2');
+    assert.equal(single.json.update.version, '0.3.1');
     assert.equal(single.json.update.windowsUrl, 'https://example.com/tahta-kilit-0.3.1.exe');
   });
 });

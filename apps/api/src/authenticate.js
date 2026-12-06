@@ -43,6 +43,11 @@ async function authenticateBoard(ctx) {
   if (!boardId) throw new ApiError(401, 'unauthorized');
   const board = await ctx.db.boards.findOne({ id: boardId });
   if (!board) throw new ApiError(410, 'board_gone');
+  await authenticateBoardKey(ctx, board);
+  ctx.board = board;
+}
+
+export async function authenticateBoardKey(ctx, board) {
   const signed = verifyRequestSignature({
     method: ctx.method,
     path: ctx.path,
@@ -54,7 +59,6 @@ async function authenticateBoard(ctx) {
   const skew = Math.abs(Math.floor(ctx.now() / 1000) - Number(ctx.headers['x-timestamp']));
   if (!(skew <= MAX_SKEW_SECONDS)) throw new ApiError(401, 'clock_skew', { serverTime: ctx.now() });
   await rememberNonce(ctx, board);
-  ctx.board = board;
 }
 
 export async function authenticate(ctx, level) {

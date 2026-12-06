@@ -45,7 +45,7 @@ export async function checkServer(value, fetchImpl = fetch) {
   if (!base) return false;
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
-      const response = await fetchImpl(`${base}/v1/health`, { cache: 'no-store' });
+      const response = await fetchImpl(`${base}/v1/health/ready`, { cache: 'no-store', signal: AbortSignal.timeout(5000) });
       const body = await response.json();
       if (response.ok && body.ok === true) return true;
       if (response.status < 500) return false;

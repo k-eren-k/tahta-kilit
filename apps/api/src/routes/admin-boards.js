@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { ApiError } from '../http.js';
 import { DuplicateKeyError } from '../db/errors.js';
-import { describeBoard, queueCommand } from '../commands.js';
+import { commandStatus, describeBoard, queueCommand } from '../commands.js';
 import { writeAudit } from '../audit.js';
 import { invalidateSettingsCache, loadSettings } from '../settings-store.js';
 import { text } from '../validate.js';
@@ -79,33 +79,36 @@ async function remove(ctx) {
 async function unlock(ctx) {
   const board = await findBoard(ctx);
   if (describeBoard(board, ctx.now()).status === 'offline') throw new ApiError(409, 'board_offline');
-  await queueCommand(ctx, { board, type: 'unlock', subject: ctx.user.id, createdBy: `admin:${ctx.user.id}` });
-  await audit(ctx, 'unlock_requested', board, {});
-  return { ok: true };
+  const command = await queueCommand(ctx, { board, type: 'unlock', subject: ctx.user.id, createdBy: `admin:${ctx.user.id}` });
+  await audit(ctx, 'unlock_requested', board, { commandId: command.id });
+  return { ok: true, commandId: command.id };
 }
 
 async function lock(ctx) {
   const board = await findBoard(ctx);
   if (describeBoard(board, ctx.now()).status === 'offline') throw new ApiError(409, 'board_offline');
-  await queueCommand(ctx, { board, type: 'lock', subject: ctx.user.id, createdBy: `admin:${ctx.user.id}` });
-  await audit(ctx, 'lock_requested', board);
-  return { ok: true };
+  const command = await queueCommand(ctx, { board, type: 'lock', subject: ctx.user.id, createdBy: `admin:${ctx.user.id}` });
+  await audit(ctx, 'lock_requested', board, { commandId: command.id });
+  return { ok: true, commandId: command.id };
 }
 
 async function lockAll(ctx) {
   const nowMs = ctx.now();
   const boards = (await ctx.db.boards.find({})).filter((board) => describeBoard(board, nowMs).status !== 'offline');
-  await Promise.all(boards.map((board) => Promise.all([
-    queueCommand(ctx, { board, type: 'lock', subject: ctx.user.id, createdBy: `admin:${ctx.user.id}` }),
-    audit(ctx, 'lock_requested', board, { bulk: true }),
-  ])));
-  return { count: boards.length };
+  const commands = await Promise.all(boards.map(async (board) => {
+    const command = await queueCommand(ctx, { board, type: 'lock', subject: ctx.user.id, createdBy: `admin:${ctx.user.id}` });
+    await audit(ctx, 'lock_requested', board, { bulk: true, commandId: command.id });
+    return { boardId: board.id, commandId: command.id };
+  }));
+  return { count: commands.length, commands };
 }
 
 function cleanOptionalUrl(value) {
   if (value === undefined || value === null || value === '') return null;
   const str = text(String(value), { max: 500 });
-  if (!/^https?:\/\//i.test(str)) throw new ApiError(400, 'validation');
+  let url;
+  try { url = new URL(str); } catch { throw new ApiError(400, 'validation'); }
+  if (url.protocol !== 'https:' || url.username || url.password) throw new ApiError(400, 'validation');
   return str;
 }
 
@@ -121,17 +124,19 @@ function parseUpdateManifest(body, fallback) {
   const version = typeof src.version === 'string' && src.version.trim()
     ? text(src.version, { max: 32 })
     : fallback?.version;
-  if (!version) throw new ApiError(400, 'validation');
+  if (!version || !/^\d+\.\d+\.\d+$/.test(version)) throw new ApiError(400, 'validation');
   const windowsUrl = src.windowsUrl !== undefined ? cleanOptionalUrl(src.windowsUrl) : (fallback?.windowsUrl || null);
   const linuxUrl = src.linuxUrl !== undefined ? cleanOptionalUrl(src.linuxUrl) : (fallback?.linuxUrl || null);
   if (!windowsUrl && !linuxUrl) throw new ApiError(400, 'validation');
-  return {
+  const manifest = {
     version,
     windowsUrl,
     linuxUrl,
-    sha256Windows: src.sha256Windows !== undefined ? cleanOptionalSha(src.sha256Windows) : (fallback?.sha256Windows || null),
-    sha256Linux: src.sha256Linux !== undefined ? cleanOptionalSha(src.sha256Linux) : (fallback?.sha256Linux || null),
+    sha256Windows: cleanOptionalSha(src.sha256Windows ?? (windowsUrl === fallback?.windowsUrl && version === fallback?.version ? fallback.sha256Windows : null)),
+    sha256Linux: cleanOptionalSha(src.sha256Linux ?? (linuxUrl === fallback?.linuxUrl && version === fallback?.version ? fallback.sha256Linux : null)),
   };
+  if ((windowsUrl && !manifest.sha256Windows) || (linuxUrl && !manifest.sha256Linux)) throw new ApiError(400, 'update_digest_required');
+  return manifest;
 }
 
 async function saveBoardUpdate(ctx, boardUpdate) {
@@ -160,23 +165,28 @@ async function fetchGithubRelease(versionHint) {
   const tag = versionHint ? `tags/v${String(versionHint).replace(/^v/, '')}` : 'latest';
   const response = await fetch(`https://api.github.com/repos/${repo}/releases/${tag}`, {
     headers: { accept: 'application/vnd.github+json', 'user-agent': 'SmartboardLock-API' },
+    signal: AbortSignal.timeout(5000),
   }).catch(() => null);
   if (!response || !response.ok) return null;
   const release = await response.json().catch(() => null);
   if (!release || typeof release.tag_name !== 'string') return null;
   const assets = Array.isArray(release.assets) ? release.assets : [];
-  const assetUrl = (suffix) => assets.find((item) => typeof item.name === 'string' && item.name.toLowerCase().endsWith(suffix))?.browser_download_url || null;
-  return {
+  const asset = (suffix) => assets.find((item) => typeof item.name === 'string' && item.name.toLowerCase().endsWith(suffix) && /^sha256:[0-9a-f]{64}$/i.test(item.digest) && item.browser_download_url?.startsWith('https://'));
+  const windows = asset('.exe');
+  const linux = asset('.deb');
+  if (!windows && !linux) return null;
+  return parseUpdateManifest({
     version: release.tag_name.trim().replace(/^v/, ''),
-    windowsUrl: assetUrl('.exe'),
-    linuxUrl: assetUrl('.deb'),
-    sha256Windows: null,
-    sha256Linux: null,
-  };
+    windowsUrl: windows?.browser_download_url,
+    linuxUrl: linux?.browser_download_url,
+    sha256Windows: windows?.digest.slice(7),
+    sha256Linux: linux?.digest.slice(7),
+  });
 }
 
 async function resolveUpdateManifest(body, fallback) {
   const src = body && typeof body === 'object' ? body : {};
+  if (src.version !== undefined && !/^\d+\.\d+\.\d+$/.test(src.version)) throw new ApiError(400, 'validation');
   if (src.windowsUrl || src.linuxUrl) return parseUpdateManifest(src, fallback);
   const fromGithub = await fetchGithubRelease(src.version);
   if (fromGithub && (fromGithub.windowsUrl || fromGithub.linuxUrl)) return fromGithub;
@@ -188,9 +198,9 @@ async function updateBoard(ctx) {
   if (describeBoard(board, ctx.now()).status === 'offline') throw new ApiError(409, 'board_offline');
   const settings = await loadSettings(ctx.db, ctx.school?.id);
   const manifest = await resolveUpdateManifest(ctx.body, settings.boardUpdate);
-  await queueCommand(ctx, { board, type: 'update', subject: ctx.user.id, createdBy: `admin:${ctx.user.id}`, meta: manifest });
-  await audit(ctx, 'update_requested', board, { version: manifest.version });
-  return { ok: true, update: manifest };
+  const command = await queueCommand(ctx, { board, type: 'update', subject: ctx.user.id, createdBy: `admin:${ctx.user.id}`, meta: manifest });
+  await audit(ctx, 'update_requested', board, { version: command.meta.version, commandId: command.id });
+  return { ok: true, commandId: command.id, update: command.meta };
 }
 
 async function updateAll(ctx) {
@@ -199,16 +209,18 @@ async function updateAll(ctx) {
   await saveBoardUpdate(ctx, manifest);
   const nowMs = ctx.now();
   const boards = (await ctx.db.boards.find({})).filter((board) => describeBoard(board, nowMs).status !== 'offline');
-  await Promise.all(boards.map((board) => Promise.all([
-    queueCommand(ctx, { board, type: 'update', subject: ctx.user.id, createdBy: `admin:${ctx.user.id}`, meta: manifest }),
-    audit(ctx, 'update_requested', board, { bulk: true, version: manifest.version }),
-  ])));
-  return { count: boards.length, update: manifest };
+  const commands = await Promise.all(boards.map(async (board) => {
+    const command = await queueCommand(ctx, { board, type: 'update', subject: ctx.user.id, createdBy: `admin:${ctx.user.id}`, meta: manifest });
+    await audit(ctx, 'update_requested', board, { bulk: true, version: command.meta.version, commandId: command.id });
+    return { boardId: board.id, commandId: command.id };
+  }));
+  return { count: commands.length, update: manifest, commands };
 }
 
 export function register(router) {
   const admin = { auth: 'admin' };
   router.add('GET', '/v1/admin/boards', list, admin);
+  router.add('GET', '/v1/admin/boards/:id/commands/:commandId', (ctx) => commandStatus(ctx, ctx.params.id), admin);
   router.add('POST', '/v1/admin/boards/pair', pair, admin);
   router.add('POST', '/v1/admin/boards/lock-all', lockAll, admin);
   router.add('POST', '/v1/admin/boards/update-all', updateAll, admin);

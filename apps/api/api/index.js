@@ -48470,6 +48470,7 @@ var require_lib3 = __commonJS({
 
 // src/app.js
 import { createServer } from "node:http";
+import { randomUUID as randomUUID10 } from "node:crypto";
 import { existsSync as existsSync2, readFileSync as readFileSync2, statSync } from "node:fs";
 import { extname, resolve as resolve2, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -48493,7 +48494,10 @@ var errors = {
   code_blocked: "\xC7ok fazla hatal\u0131 deneme, l\xFCtfen bekleyin.",
   weak_password: "Parola en az 8 karakter olmal\u0131d\u0131r.",
   too_long: "\u0130stek \xE7ok b\xFCy\xFCk.",
-  server_error: "Beklenmeyen bir hata olu\u015Ftu."
+  server_error: "Beklenmeyen bir hata olu\u015Ftu.",
+  database_unavailable: "Veritaban\u0131 ba\u011Flant\u0131s\u0131 haz\u0131r de\u011Fil.",
+  update_digest_required: "G\xFCncelleme paketi i\xE7in SHA-256 \xF6zeti gerekiyor.",
+  usb_key_superseded: "Daha yeni bir USB anahtar\u0131 etkinle\u015Ftirildi. Yeni bir anahtar haz\u0131rlay\u0131n."
 };
 var defaults = {
   schoolName: "Okul",
@@ -48582,12 +48586,15 @@ var INDEXES = [
   { collection: COLLECTIONS.pairings, keys: { expireAt: 1 }, options: { expireAfterSeconds: 0 }, ttl: true },
   { collection: COLLECTIONS.commands, keys: { id: 1 }, options: { unique: true } },
   { collection: COLLECTIONS.commands, keys: { boardId: 1, deliveredAt: 1 } },
+  { collection: COLLECTIONS.commands, keys: { boardId: 1, type: 1, sequence: -1, createdAt: -1 } },
   { collection: COLLECTIONS.commands, keys: { expireAt: 1 }, options: { expireAfterSeconds: 0 }, ttl: true },
   { collection: COLLECTIONS.usbKeys, keys: { jti: 1 }, options: { unique: true } },
   { collection: COLLECTIONS.refreshTokens, keys: { tokenHash: 1 }, options: { unique: true } },
   { collection: COLLECTIONS.refreshTokens, keys: { userId: 1 } },
+  { collection: COLLECTIONS.refreshTokens, keys: { previousTokenHashes: 1 } },
   { collection: COLLECTIONS.refreshTokens, keys: { expireAt: 1 }, options: { expireAfterSeconds: 0 }, ttl: true },
   { collection: COLLECTIONS.audit, keys: { at: -1 } },
+  { collection: COLLECTIONS.audit, keys: { id: 1 }, options: { unique: true } },
   { collection: COLLECTIONS.audit, keys: { expireAt: 1 }, options: { expireAfterSeconds: 0 }, ttl: true },
   { collection: COLLECTIONS.rateLimits, keys: { key: 1 }, options: { unique: true } },
   { collection: COLLECTIONS.rateLimits, keys: { expireAt: 1 }, options: { expireAfterSeconds: 0 }, ttl: true },
@@ -48718,6 +48725,8 @@ function createMemoryEngine({ file = null } = {}) {
   }
   return {
     kind: "memory",
+    async ping() {
+    },
     collection,
     async createIndex(name, keys, options = {}) {
       if (!options.unique) return;
@@ -48756,7 +48765,7 @@ function isTransientMongoError(error) {
   if (!error || error instanceof DuplicateKeyError || error.code === DUPLICATE_CODE) return false;
   const name = String(error.name || "");
   const message = String(error.message || "");
-  return name.startsWith("Mongo") || name.includes("Network") || name.includes("ServerSelection") || name.includes("Topology") || name.includes("NotConnected") || name.includes("PoolCleared") || name.includes("ExpiredSession") || /ECONNRESET|ETIMEDOUT|EPIPE|closed|topology|reconnect/i.test(message);
+  return name === "MongoNetworkError" || name === "MongoNetworkTimeoutError" || name.includes("ServerSelection") || name.includes("Topology") || name.includes("NotConnected") || name.includes("PoolCleared") || name.includes("ExpiredSession") || /ECONNRESET|ETIMEDOUT|EPIPE|closed|topology|reconnect/i.test(message);
 }
 async function createMongoEngine({ uri, dbName }) {
   const clientOptions = {
@@ -48794,14 +48803,14 @@ async function createMongoEngine({ uri, dbName }) {
     return connecting;
   }
   await reconnect();
-  async function withRetry(operation) {
+  async function withRetry(operation, readOnly = false) {
     for (let attempt = 0; attempt < 3; attempt += 1) {
       try {
         if (!database) await reconnect();
         return await operation();
       } catch (error) {
         if (error && error.code === DUPLICATE_CODE) throw new DuplicateKeyError();
-        if (attempt < 2 && isTransientMongoError(error)) {
+        if (readOnly && attempt < 2 && isTransientMongoError(error)) {
           await reconnect().catch(() => null);
           continue;
         }
@@ -48812,19 +48821,26 @@ async function createMongoEngine({ uri, dbName }) {
   function collection(name) {
     const target = () => database.collection(name);
     return {
-      find: (filter = {}, options = {}) => withRetry(() => applyOptions(target().find(filter, { projection: PROJECTION }), options).toArray()),
-      findOne: (filter = {}, options = {}) => withRetry(() => target().findOne(filter, { projection: PROJECTION, sort: options.sort })),
-      insert: (document) => withRetry(() => target().insertOne({ ...document }).then(() => void 0, translate)),
+      find: (filter = {}, options = {}) => withRetry(() => applyOptions(target().find(filter, { projection: PROJECTION }), options).toArray(), true),
+      findOne: (filter = {}, options = {}) => withRetry(() => target().findOne(filter, { projection: PROJECTION, sort: options.sort }), true),
+      insert: (document) => withRetry(() => target().insertOne({
+        ...document,
+        ...typeof document.id === "string" ? { _id: document.id } : {}
+      }).then(() => void 0, translate)),
       update: (filter, update2) => withRetry(() => target().updateOne(filter, update2).then((result) => ({ matched: result.matchedCount }))),
       updateMany: (filter, update2) => withRetry(() => target().updateMany(filter, update2).then((result) => ({ matched: result.matchedCount }))),
       findOneAndUpdate: (filter, update2, options = {}) => withRetry(() => target().findOneAndUpdate(filter, update2, { returnDocument: "after", sort: options.sort }).then(withoutId)),
       delete: (filter = {}) => withRetry(() => target().deleteMany(filter).then((result) => ({ deleted: result.deletedCount }))),
-      count: (filter = {}) => withRetry(() => target().countDocuments(filter))
+      count: (filter = {}) => withRetry(() => target().countDocuments(filter), true)
     };
   }
   return {
     kind: "mongodb",
     collection,
+    async ping() {
+      if (!database) await reconnect();
+      await database.command({ ping: 1 }, { timeoutMS: 1800 });
+    },
     async createIndex(name, keys, options = {}) {
       try {
         if (!database) await reconnect();
@@ -48847,7 +48863,7 @@ async function ensureIndexes(engine) {
 async function openDatabase({ mongoUri, mongoDb = "tahtakilit", dataFile = null, indexes = true } = {}) {
   const engine = mongoUri ? await createMongoEngine({ uri: mongoUri, dbName: mongoDb }) : createMemoryEngine({ file: dataFile });
   if (indexes) await ensureIndexes(engine);
-  const repository = { kind: engine.kind, close: () => engine.close() };
+  const repository = { kind: engine.kind, ping: () => engine.ping(), close: () => engine.close() };
   for (const [property, name] of Object.entries(COLLECTIONS)) repository[property] = engine.collection(name);
   return repository;
 }
@@ -49068,7 +49084,7 @@ function createRouter() {
       names.push(name);
       return "([^/]+)";
     });
-    routes.push({ method, matcher: new RegExp(`^${pattern}$`), names, handler: handler2, options });
+    routes.push({ method, path, matcher: new RegExp(`^${pattern}$`), names, handler: handler2, options });
   }
   function match(method, pathname) {
     for (const route of routes) {
@@ -49133,6 +49149,10 @@ async function authenticateBoard(ctx) {
   if (!boardId) throw new ApiError(401, "unauthorized");
   const board = await ctx.db.boards.findOne({ id: boardId });
   if (!board) throw new ApiError(410, "board_gone");
+  await authenticateBoardKey(ctx, board);
+  ctx.board = board;
+}
+async function authenticateBoardKey(ctx, board) {
   const signed = verifyRequestSignature({
     method: ctx.method,
     path: ctx.path,
@@ -49144,7 +49164,6 @@ async function authenticateBoard(ctx) {
   const skew = Math.abs(Math.floor(ctx.now() / 1e3) - Number(ctx.headers["x-timestamp"]));
   if (!(skew <= MAX_SKEW_SECONDS)) throw new ApiError(401, "clock_skew", { serverTime: ctx.now() });
   await rememberNonce(ctx, board);
-  ctx.board = board;
 }
 async function authenticate(ctx, level) {
   if (level === "public") return;
@@ -49168,7 +49187,8 @@ function configFromEnv(env = process.env) {
     schoolPrivateKey: env.SCHOOL_PRIVATE_KEY || null,
     accessTokenSecret: env.ACCESS_TOKEN_SECRET || null,
     corsOrigins: [...DEFAULT_ORIGINS, ...list(env.CORS_ORIGINS)],
-    production: env.NODE_ENV === "production"
+    production: env.NODE_ENV === "production",
+    requireMongo: env.TAHTA_REQUIRE_MONGODB === "true" || env.VERCEL === "1" && env.NODE_ENV === "production"
   };
 }
 function originAllowed(origin, allowed) {
@@ -49264,8 +49284,17 @@ async function status(ctx) {
   if (ctx.now() >= pairing.expiresAt) return { status: "expired" };
   return { status: "pending" };
 }
+async function recover(ctx) {
+  const publicKey = text(ctx.body.publicKey, { min: 20, max: 200 });
+  const board = await ctx.db.boards.findOne({ publicKey });
+  if (!board) throw new ApiError(404, "not_found");
+  await authenticateBoardKey(ctx, board);
+  ctx.log("pairing_recovered", { boardId: board.id });
+  return { status: "approved", boardId: board.id, className: board.className, config: await boardConfig(ctx, board) };
+}
 function register(router) {
   router.add("POST", "/v1/pairing/start", start, { auth: "public" });
+  router.add("POST", "/v1/pairing/recover", recover, { auth: "public" });
   router.add("GET", "/v1/pairing/:id/status", status, { auth: "public" });
 }
 
@@ -49277,10 +49306,12 @@ __export(board_exports, {
 });
 
 // src/commands.js
-import { randomUUID as randomUUID3 } from "node:crypto";
+import { createHash as createHash2, randomUUID as randomUUID3 } from "node:crypto";
 var COMMAND_LIFETIME_SECONDS = 120;
 var OFFLINE_AFTER_MS = 15e4;
 var COMMAND_RETENTION_MS = 60 * 60 * 1e3;
+var CONTROL = ["lock", "unlock"];
+var MAINTENANCE = ["update", "uninstall"];
 var sleepers = /* @__PURE__ */ new Map();
 function waitForWake(boardId, ms) {
   return new Promise((resolve3) => {
@@ -49307,11 +49338,13 @@ function describeBoard(board, nowMs) {
     className: board.className,
     status: boardStatus(board, nowMs),
     lastSeenAt: board.lastSeenAt,
+    version: board.version || null,
+    updateStage: board.updateStage || null,
     unlockedUntil: boardStatus(board, nowMs) === "unlocked" ? board.unlockedUntil || null : null,
     createdAt: board.createdAt
   };
 }
-function buildPayload({ type, board, subject, key, nowMs }) {
+function buildPayload({ type, board, subject, key, nowMs, meta }) {
   const issuedAt = Math.floor(nowMs / 1e3);
   const payload = {
     v: 1,
@@ -49324,17 +49357,27 @@ function buildPayload({ type, board, subject, key, nowMs }) {
     iat: issuedAt,
     exp: issuedAt + COMMAND_LIFETIME_SECONDS
   };
+  if (type === "update" && meta) payload.updateHash = updateHash(meta);
   return payload;
 }
-function signCommand({ school }, { board, type, subject, nowMs }) {
+function updateHash(meta) {
+  return createHash2("sha256").update(JSON.stringify([meta.version, meta.windowsUrl, meta.linuxUrl, meta.sha256Windows, meta.sha256Linux])).digest("hex");
+}
+function signCommand({ school }, { board, type, subject, nowMs, meta }) {
   const key = activeSigningKey(school);
-  return encodeToken(buildPayload({ type, board, subject, key, nowMs }), key.privateKey);
+  return encodeToken(buildPayload({ type, board, subject, key, nowMs, meta }), key.privateKey);
 }
 async function queueCommand(ctx, { board, type, subject, createdBy, meta = null }) {
   const { db, now } = ctx;
   const nowMs = now();
-  const token = signCommand(ctx, { board, type, subject, nowMs });
-  const id = randomUUID3();
+  const id = ctx.operationId ? createHash2("sha256").update(JSON.stringify([createdBy, board.id, type, ctx.operationId])).digest("hex") : randomUUID3();
+  if (ctx.operationId) {
+    const existing = await db.commands.findOne({ id });
+    if (existing) return existing;
+  }
+  const ordered = await db.boards.findOneAndUpdate({ id: board.id }, { $inc: { commandSequence: 1 } });
+  if (!ordered) throw new ApiError(404, "not_found");
+  const token = signCommand(ctx, { board, type, subject, nowMs, meta });
   const command = {
     id,
     boardId: board.id,
@@ -49342,38 +49385,84 @@ async function queueCommand(ctx, { board, type, subject, createdBy, meta = null 
     token,
     meta,
     createdBy,
+    sequence: ordered.commandSequence,
+    operationId: ctx.operationId || null,
+    requestId: ctx.requestId || null,
     createdAt: nowMs,
     deliveredAt: null,
     ackedAt: null,
     expireAt: new Date(nowMs + COMMAND_RETENTION_MS)
   };
-  await Promise.all([
-    db.commands.delete({ id: { $ne: id }, $or: [{ createdAt: { $lt: nowMs - COMMAND_RETENTION_MS } }, { boardId: board.id, deliveredAt: null }] }),
-    db.commands.insert(command)
-  ]);
+  try {
+    await db.commands.insert(command);
+  } catch (error) {
+    if (!(error instanceof DuplicateKeyError) || !ctx.operationId) throw error;
+    const existing = await db.commands.findOne({ id });
+    if (!existing) throw error;
+    return existing;
+  }
+  ctx.log?.("command_queued", { commandId: id, boardId: board.id });
   wake(board.id);
   return command;
 }
-async function takeNextCommand({ db, now }, boardId) {
+function latestCommand(db, boardId, types, nowMs) {
+  return db.commands.findOne({ boardId, type: { $in: types }, createdAt: { $gt: nowMs - COMMAND_LIFETIME_SECONDS * 1e3 } }, {
+    sort: { sequence: -1, createdAt: -1, id: -1 }
+  });
+}
+async function nextCommand({ db, now }, boardId) {
   const nowMs = now();
-  const filter = { boardId, deliveredAt: null, createdAt: { $gt: nowMs - COMMAND_LIFETIME_SECONDS * 1e3 } };
-  const next = await db.commands.findOneAndUpdate(filter, { $set: { deliveredAt: nowMs } }, { sort: { createdAt: 1 } });
-  return next ? { id: next.id, type: next.type, token: next.token } : null;
+  for (const types of [CONTROL, MAINTENANCE]) {
+    const latest = await latestCommand(db, boardId, types, nowMs);
+    if (latest && !latest.ackedAt && !latest.supersededAt) return latest;
+  }
+  return null;
+}
+async function offerCommand(ctx, command) {
+  if (!command) return null;
+  const nowMs = ctx.now();
+  const latest = await latestCommand(ctx.db, command.boardId, CONTROL.includes(command.type) ? CONTROL : MAINTENANCE, nowMs);
+  if (latest?.id !== command.id || latest.ackedAt || latest.supersededAt) return null;
+  const offered = await ctx.db.commands.findOneAndUpdate(
+    { id: command.id, ackedAt: null, supersededAt: null },
+    { $set: { offeredAt: nowMs, deliveredAt: command.deliveredAt ?? nowMs }, $inc: { offers: 1 } }
+  );
+  if (!offered) return null;
+  ctx.log?.("command_offered", { commandId: command.id, boardId: command.boardId, attempts: offered.offers });
+  return { id: command.id, type: command.type, token: command.token, meta: command.meta };
+}
+async function commandStatus(ctx, boardId) {
+  const command = await ctx.db.commands.findOne({ boardId, id: ctx.params.commandId });
+  if (!command) throw new ApiError(404, "not_found");
+  const nowMs = ctx.now();
+  const latest = await latestCommand(ctx.db, boardId, CONTROL.includes(command.type) ? CONTROL : MAINTENANCE, nowMs);
+  let status2 = "queued";
+  if (command.ackedAt) status2 = command.ackStatus || (command.accepted === false ? "rejected" : "applied");
+  else if (command.supersededAt || latest && latest.id !== command.id) status2 = "superseded";
+  else if (nowMs >= command.createdAt + COMMAND_LIFETIME_SECONDS * 1e3) status2 = "expired";
+  else if (command.offeredAt || command.deliveredAt) status2 = "offered";
+  return { commandId: command.id, status: status2, reason: command.ackReason || null, offeredAt: command.offeredAt || command.deliveredAt, ackedAt: command.ackedAt };
 }
 
 // src/audit.js
-import { randomUUID as randomUUID4 } from "node:crypto";
-async function writeAudit(db, nowMs, { actor, action, boardId = null, method = null, meta = {} }) {
-  await db.audit.insert({
-    id: randomUUID4(),
-    at: nowMs,
-    actor,
-    action,
-    boardId,
-    method,
-    meta,
-    expireAt: new Date(nowMs + AUDIT_RETENTION_SECONDS * 1e3)
-  });
+import { createHash as createHash3, randomUUID as randomUUID4 } from "node:crypto";
+async function writeAudit(db, nowMs, { actor, action, boardId = null, method = null, meta = {}, eventId }) {
+  const stable = eventId || meta.commandId;
+  const id = stable ? createHash3("sha256").update(JSON.stringify([actor, boardId, action, stable])).digest("hex") : randomUUID4();
+  try {
+    await db.audit.insert({
+      id,
+      at: nowMs,
+      actor,
+      action,
+      boardId,
+      method,
+      meta,
+      expireAt: new Date(nowMs + AUDIT_RETENTION_SECONDS * 1e3)
+    });
+  } catch (error) {
+    if (!stable || !(error instanceof DuplicateKeyError)) throw error;
+  }
 }
 
 // src/routes/board.js
@@ -49407,7 +49496,7 @@ function requestedWait(ctx) {
 async function waitForCommand(ctx, waitMs) {
   const deadline = Date.now() + waitMs;
   for (; ; ) {
-    const command = await takeNextCommand(ctx, ctx.board.id);
+    const command = await nextCommand(ctx, ctx.board.id);
     if (command || Date.now() + CHECK_EVERY_MS >= deadline) return command;
     await waitForWake(ctx.board.id, CHECK_EVERY_MS);
   }
@@ -49415,38 +49504,84 @@ async function waitForCommand(ctx, waitMs) {
 async function poll(ctx) {
   const reported = ctx.body.state === "unlocked" ? "unlocked" : "locked";
   const unlockedUntil = reported === "unlocked" ? reportedExpiry(ctx) : null;
+  const version = typeof ctx.body.version === "string" && /^\d+\.\d+\.\d+([+-][a-zA-Z0-9.\-]+)?$/.test(ctx.body.version) ? ctx.body.version : null;
+  const updateStage = ["queued", "downloading", "verified", "installing", "failed", "blocked", "restarted"].includes(ctx.body.updateStage) ? ctx.body.updateStage : null;
+  const build = typeof ctx.body.build === "string" && /^[a-f0-9]{7,64}$/.test(ctx.body.build) ? ctx.body.build : null;
+  const window = ctx.body.window;
+  const screen = window && ["locked", "unlocked", "pairing"].includes(window.screen) && typeof window.applied === "boolean" ? { screen: window.screen, applied: window.applied } : null;
   if (ctx.board.state === "unlocked" && reported === "locked") {
-    await ctx.db.commands.delete({ boardId: ctx.board.id, type: "unlock", deliveredAt: null });
+    await ctx.db.commands.updateMany({ boardId: ctx.board.id, type: "unlock", ackedAt: null, deliveredAt: null }, { $set: { supersededAt: ctx.now() } });
     wake(ctx.board.id);
   }
-  await ctx.db.boards.update({ id: ctx.board.id }, { $set: { lastSeenAt: ctx.now(), state: reported, unlockedUntil } });
-  const command = await waitForCommand(ctx, requestedWait(ctx));
-  if (command) {
-    await ctx.db.boards.update({ id: ctx.board.id }, { $set: { lastSeenAt: ctx.now() } });
+  await ctx.db.boards.update({ id: ctx.board.id }, { $set: { lastSeenAt: ctx.now(), state: reported, unlockedUntil, ...version ? { version, build, screen, updateStage } : {} } });
+  if (version) {
+    const installed = await ctx.db.commands.findOneAndUpdate(
+      { boardId: ctx.board.id, type: "update", ackStatus: "scheduled", "meta.version": version },
+      { $set: { ackStatus: "installed", installedAt: ctx.now() } },
+      { sort: { sequence: -1 } }
+    );
+    if (installed) ctx.log("update_installed", { commandId: installed.id, boardId: ctx.board.id, version });
   }
-  const [revokedJtis, config] = await Promise.all([revokedList(ctx), boardConfig(ctx, ctx.board)]);
+  const [revokedJtis, config, pending] = await Promise.all([
+    revokedList(ctx),
+    boardConfig(ctx, ctx.board),
+    waitForCommand(ctx, requestedWait(ctx))
+  ]);
+  const desired = config.update;
+  if (!pending && version && desired && isNewer(desired.version, version)) {
+    const prior = await ctx.db.commands.findOne({ boardId: ctx.board.id, type: "update" }, { sort: { sequence: -1 } });
+    if (!prior || isNewer(desired.version, prior.meta?.version)) {
+      const campaign = { ...ctx, operationId: `campaign-${desired.version}` };
+      await queueCommand(campaign, { board: ctx.board, type: "update", subject: ctx.school.id, createdBy: "system:update", meta: desired });
+    }
+  }
+  const command = await offerCommand(ctx, pending);
   return { serverTime: ctx.now(), command, revokedJtis, config };
+}
+function isNewer(next, current) {
+  const parts = (version) => /^\d+\.\d+\.\d+$/.test(version || "") ? version.split(".").map(Number) : null;
+  const target = parts(next);
+  const installed = parts(current);
+  if (!target) return false;
+  if (!installed) return true;
+  const difference = target.findIndex((part, index) => part !== installed[index]);
+  return difference >= 0 && target[difference] > installed[difference];
 }
 async function applyAcknowledged(ctx, command) {
   if (command.type === "uninstall") {
     await Promise.all([ctx.db.boards.delete({ id: ctx.board.id }), ctx.db.commands.delete({ boardId: ctx.board.id, id: { $ne: command.id } })]);
     return;
   }
-  const unlocking = command.type === "unlock";
-  await ctx.db.boards.update({ id: ctx.board.id }, { $set: { lastSeenAt: ctx.now(), state: unlocking ? "unlocked" : "locked", unlockedUntil: null } });
+  if (command.type !== "lock" && command.type !== "unlock") return;
+  const reported = command.observedState || (command.type === "unlock" ? "unlocked" : "locked");
+  const filter = { id: ctx.board.id, ...command.sequence ? { $or: [{ lastCommandSequence: { $exists: false } }, { lastCommandSequence: { $lt: command.sequence } }] } : {} };
+  await ctx.db.boards.update(filter, { $set: { lastSeenAt: ctx.now(), state: reported, unlockedUntil: null, ...command.sequence ? { lastCommandSequence: command.sequence } : {} } });
 }
 async function acknowledge(ctx) {
   const commandId = text(ctx.body.commandId, { min: 1, max: 80 });
-  const command = await ctx.db.commands.findOneAndUpdate({ id: commandId, boardId: ctx.board.id }, { $set: { ackedAt: ctx.now() } });
+  const filter = { id: commandId, boardId: ctx.board.id };
+  const command = await ctx.db.commands.findOne(filter);
   if (!command) throw new ApiError(404, "not_found");
-  if (ctx.body.ok) await applyAcknowledged(ctx, command);
-  const action = ctx.body.ok ? `command_${command.type}_applied` : `command_${command.type}_rejected`;
+  if (!command.deliveredAt || typeof ctx.body.ok !== "boolean") throw new ApiError(400, "validation");
+  if (command.ackedAt && command.accepted === void 0) return { ok: true };
+  const accepted = ctx.body.ok;
+  const ackStatus = accepted ? command.type === "update" ? "scheduled" : "applied" : "rejected";
+  const ackReason = typeof ctx.body.reason === "string" && /^[a-z0-9_]{1,64}$/.test(ctx.body.reason) ? ctx.body.reason : null;
+  const observedState = ["locked", "unlocked"].includes(ctx.body.state) ? ctx.body.state : null;
+  const stored = command.ackedAt ? command : await ctx.db.commands.findOneAndUpdate(
+    { ...filter, ackedAt: null },
+    { $set: { ackedAt: ctx.now(), accepted, ackStatus, ackReason, observedState } }
+  ) || await ctx.db.commands.findOne(filter);
+  if (!stored?.ackedAt) throw new ApiError(404, "not_found");
+  if (stored.accepted) await applyAcknowledged(ctx, stored);
+  ctx.log("command_acknowledged", { commandId, boardId: ctx.board.id, status: stored.ackStatus, reason: stored.ackReason });
+  const action = stored.accepted ? `command_${stored.type}_applied` : `command_${stored.type}_rejected`;
   await writeAudit(ctx.db, ctx.now(), {
     actor: `board:${ctx.board.id}`,
     action,
     boardId: ctx.board.id,
     method: "phone",
-    meta: { reason: String(ctx.body.reason || "").slice(0, 80) }
+    meta: { commandId, reason: stored.ackReason }
   });
   return { ok: true };
 }
@@ -49457,6 +49592,7 @@ async function events(ctx) {
     action: String(event.action || "event").slice(0, 60),
     boardId: ctx.board.id,
     method: "usb",
+    eventId: typeof event.id === "string" && /^[a-zA-Z0-9_-]{12,64}$/.test(event.id) ? event.id : null,
     meta: { at: Number(event.at) || null, jti: String(event.jti || "").slice(0, 80), reason: String(event.reason || "").slice(0, 80) }
   })));
   return { accepted: list5.length };
@@ -49472,7 +49608,7 @@ var auth_exports = {};
 __export(auth_exports, {
   register: () => register3
 });
-import { randomUUID as randomUUID5 } from "node:crypto";
+import { createHmac as createHmac2, randomUUID as randomUUID5 } from "node:crypto";
 
 // src/rate-limit.js
 var MAX_FAILURES = 5;
@@ -49521,9 +49657,12 @@ async function openSession(ctx, user, role) {
     expireAt: new Date(expiresAt),
     replacedBy: null
   });
+  return sessionResponse(ctx, user, role, refresh2.token, nowMs);
+}
+function sessionResponse(ctx, user, role, token, nowMs) {
   return {
     accessToken: issueAccessToken(ctx.school.secret, { sub: user.id, role }, Math.floor(nowMs / 1e3)),
-    refreshToken: refresh2.token,
+    refreshToken: token,
     role,
     user: summarize(user),
     mustChangePassword: Boolean(user.mustChangePassword)
@@ -49550,18 +49689,34 @@ async function refresh(ctx) {
   const presented = text(ctx.body.refreshToken, { max: 200 });
   const tokenHash = hashRefreshToken(presented);
   const nowMs = ctx.now();
-  const claimed = await ctx.db.refreshTokens.findOneAndUpdate(
-    { tokenHash, replacedBy: null, expiresAt: { $gt: nowMs } },
-    { $set: { replacedBy: "rotated" } }
-  );
-  if (!claimed) {
-    const reused = await ctx.db.refreshTokens.findOne({ tokenHash });
-    if (reused) await ctx.db.refreshTokens.delete({ userId: reused.userId });
-    throw new ApiError(401, "unauthorized");
+  const token = ctx.operationId ? createHmac2("sha256", ctx.school.secret).update(JSON.stringify(["refresh", presented, ctx.operationId])).digest("base64url") : newRefreshToken().token;
+  const nextHash = hashRefreshToken(token);
+  const current = await ctx.db.refreshTokens.findOne({ tokenHash, replacedBy: null, expiresAt: { $gt: nowMs } });
+  if (current) {
+    const user = await collectionFor(ctx.db, current.role).findOne({ id: current.userId });
+    if (!user || user.disabled) throw new ApiError(401, "unauthorized");
+    const expiresAt = nowMs + REFRESH_LIFETIME_MS;
+    const rotated = await ctx.db.refreshTokens.findOneAndUpdate({ id: current.id, tokenHash, replacedBy: null }, {
+      $set: {
+        tokenHash: nextHash,
+        previousTokenHashes: [tokenHash, ...current.previousTokenHashes || []].slice(0, 8),
+        rotationId: ctx.operationId || null,
+        expiresAt,
+        expireAt: new Date(expiresAt)
+      }
+    });
+    if (rotated) return sessionResponse(ctx, user, current.role, token, nowMs);
   }
-  const user = await collectionFor(ctx.db, claimed.role).findOne({ id: claimed.userId });
-  if (!user || user.disabled) throw new ApiError(401, "unauthorized");
-  return openSession(ctx, user, claimed.role);
+  const reused = await ctx.db.refreshTokens.findOne({ previousTokenHashes: tokenHash, expiresAt: { $gt: nowMs } });
+  if (ctx.operationId && reused?.rotationId === ctx.operationId && reused.tokenHash === nextHash) {
+    const user = await collectionFor(ctx.db, reused.role).findOne({ id: reused.userId });
+    if (user && !user.disabled) return sessionResponse(ctx, user, reused.role, token, nowMs);
+  }
+  if (reused) {
+    await ctx.db.refreshTokens.delete({ id: reused.id });
+    ctx.log("refresh_reuse", { status: "session_revoked" });
+  }
+  throw new ApiError(401, "unauthorized");
 }
 async function logout(ctx) {
   const presented = typeof ctx.body.refreshToken === "string" ? ctx.body.refreshToken : "";
@@ -49607,18 +49762,36 @@ function buildPayload2({ teacher, signingKey, nowMs, validDays, durationMinutes 
     dur: durationMinutes
   };
 }
-async function issueUsbKey(ctx, { teacher, validDays, durationMinutes, actor, replaceOld = false }) {
+async function issueUsbKey(ctx, { teacher, validDays, durationMinutes, actor, replaceOld = false, prepare = false }) {
   const signingKey = activeSigningKey(ctx.school);
   const nowMs = ctx.now();
   const payload = buildPayload2({ teacher, signingKey, nowMs, validDays, durationMinutes });
   const token = encodeToken(payload, signingKey.privateKey);
-  if (replaceOld) {
-    await ctx.db.usbKeys.updateMany({ teacherId: teacher.id, revokedAt: null }, { $set: { revokedAt: nowMs } });
-    invalidateRevokedCache(ctx.db);
-  }
-  await ctx.db.usbKeys.insert({ jti: payload.jti, teacherId: teacher.id, validFrom: nowMs, validUntil: nowMs + validDays * DAY_MS, revokedAt: null });
+  const ordered = await ctx.db.teachers.findOneAndUpdate({ id: teacher.id }, { $inc: { usbKeySequence: 1 } });
+  if (!ordered) throw new ApiError(404, "not_found");
+  const key = { jti: payload.jti, teacherId: teacher.id, sequence: ordered.usbKeySequence, validFrom: nowMs, validUntil: nowMs + validDays * DAY_MS, revokedAt: null, pending: prepare };
+  await ctx.db.usbKeys.insert(key);
+  if (replaceOld && !prepare) await activateUsbKey(ctx, teacher.id, key.jti);
   await writeAudit(ctx.db, nowMs, { actor, action: "usb_key_issued", method: "usb", meta: { jti: payload.jti, teacher: teacher.username } });
-  return { jti: payload.jti, token, fileName: "anahtar.tkk" };
+  return { jti: payload.jti, token, fileName: "anahtar.tkk", ...prepare ? { pending: true } : {} };
+}
+async function activateUsbKey(ctx, teacherId, jti) {
+  const nowMs = ctx.now();
+  const key = await ctx.db.usbKeys.findOne({ jti, teacherId, revokedAt: null, validUntil: { $gt: nowMs } });
+  if (!key || !key.sequence) throw new ApiError(404, "not_found");
+  const teacher = await ctx.db.teachers.findOneAndUpdate({ id: teacherId, $or: [
+    { activeUsbKeySequence: { $exists: false } },
+    { activeUsbKeySequence: { $lte: key.sequence } }
+  ] }, { $set: { activeUsbKeySequence: key.sequence } });
+  if (!teacher) throw new ApiError(409, "usb_key_superseded");
+  await ctx.db.usbKeys.update({ jti, revokedAt: null }, { $set: { pending: false } });
+  await ctx.db.usbKeys.updateMany({ teacherId, revokedAt: null, pending: { $ne: true }, $or: [
+    { sequence: { $exists: false } },
+    { sequence: { $lt: key.sequence } }
+  ] }, { $set: { revokedAt: nowMs } });
+  invalidateRevokedCache(ctx.db);
+  ctx.log("usb_key_activated");
+  return { ok: true };
 }
 
 // src/routes/teacher.js
@@ -49643,24 +49816,25 @@ async function findBoard(ctx) {
 async function issue(ctx, type) {
   const board = await findBoard(ctx);
   if (describeBoard(board, ctx.now()).status === "offline") throw new ApiError(409, "board_offline");
-  const [command] = await Promise.all([
-    queueCommand(ctx, { board, type, subject: ctx.user.record.id, createdBy: `teacher:${ctx.user.record.id}` }),
-    writeAudit(ctx.db, ctx.now(), {
-      actor: `teacher:${ctx.user.record.id}`,
-      action: `${type}_requested`,
-      boardId: board.id,
-      method: "phone"
-    })
-  ]);
+  const command = await queueCommand(ctx, { board, type, subject: ctx.user.record.id, createdBy: `teacher:${ctx.user.record.id}` });
+  await writeAudit(ctx.db, ctx.now(), {
+    actor: `teacher:${ctx.user.record.id}`,
+    action: `${type}_requested`,
+    boardId: board.id,
+    method: "phone",
+    meta: { commandId: command.id }
+  });
   return { commandId: command.id };
 }
 async function issueOwnKey(ctx) {
   const teacher = ctx.user.record;
-  return issueUsbKey(ctx, { teacher, validDays: 365, durationMinutes: 0, actor: `teacher:${teacher.id}`, replaceOld: true });
+  return issueUsbKey(ctx, { teacher, validDays: 365, durationMinutes: 0, actor: `teacher:${teacher.id}`, replaceOld: true, prepare: ctx.body.prepare === true });
 }
 function register4(router) {
   router.add("POST", "/v1/teacher/usb-keys/issue", issueOwnKey, { auth: "teacher" });
+  router.add("POST", "/v1/teacher/usb-keys/:jti/activate", (ctx) => activateUsbKey(ctx, ctx.user.id, ctx.params.jti), { auth: "teacher" });
   router.add("GET", "/v1/teacher/boards", listBoards, { auth: "teacher" });
+  router.add("GET", "/v1/teacher/boards/:id/commands/:commandId", async (ctx) => commandStatus(ctx, (await findBoard(ctx)).id), { auth: "teacher" });
   router.add("POST", "/v1/teacher/boards/:id/unlock", (ctx) => issue(ctx, "unlock"), { auth: "teacher" });
   router.add("POST", "/v1/teacher/boards/:id/lock", (ctx) => issue(ctx, "lock"), { auth: "teacher" });
 }
@@ -49672,7 +49846,7 @@ __export(daily_code_exports, {
 });
 
 // src/daily-code.js
-import { createHmac as createHmac2, timingSafeEqual as timingSafeEqual2 } from "node:crypto";
+import { createHmac as createHmac3, timingSafeEqual as timingSafeEqual2 } from "node:crypto";
 var ZONE = "Europe/Istanbul";
 var DIGITS = 4;
 var SPACE = 10 ** DIGITS;
@@ -49681,7 +49855,7 @@ function dayKey(nowMs) {
   return formatter.format(new Date(nowMs));
 }
 function dailyCode(school, nowMs) {
-  const digest = createHmac2("sha256", school.secret).update(`daily-code:${dayKey(nowMs)}`).digest();
+  const digest = createHmac3("sha256", school.secret).update(`daily-code:${dayKey(nowMs)}`).digest();
   return String(digest.readUInt32BE(0) % SPACE).padStart(DIGITS, "0");
 }
 function codeMatches(school, nowMs, candidate) {
@@ -49729,13 +49903,12 @@ var board_removal_exports = {};
 __export(board_removal_exports, {
   register: () => register6
 });
-import { randomUUID as randomUUID8 } from "node:crypto";
 
 // src/removal-code.js
-import { createHmac as createHmac3, timingSafeEqual as timingSafeEqual3 } from "node:crypto";
+import { createHmac as createHmac4, timingSafeEqual as timingSafeEqual3 } from "node:crypto";
 var DIGITS2 = 8;
 function removalCode(school) {
-  const digest = createHmac3("sha256", school.secret).update("removal-code").digest();
+  const digest = createHmac4("sha256", school.secret).update("removal-code").digest();
   return String(digest.readUInt32BE(0) * 100 + digest[4] % 100).slice(-DIGITS2).padStart(DIGITS2, "0");
 }
 function removalMatches(school, candidate) {
@@ -49763,25 +49936,21 @@ async function uninstall(ctx) {
   if ((board.removeBlockedUntil || 0) > nowMs) throw new ApiError(429, "code_blocked");
   if (!removalMatches(ctx.school, ctx.body.code)) return rejectWrongCode(ctx, board, nowMs);
   if (describeBoard(board, nowMs).status === "offline") throw new ApiError(409, "board_offline");
-  await Promise.all([
-    ctx.db.boards.update({ id: board.id }, { $set: { removeFailures: 0, removeBlockedUntil: 0 } }),
-    queueCommand(ctx, { board, type: "uninstall", subject: ctx.user.id, createdBy: `admin:${ctx.user.id}` }),
-    writeAudit(ctx.db, nowMs, { actor: `admin:${ctx.user.id}`, action: "uninstall_requested", boardId: board.id, method: "phone", meta: { className: board.className } })
-  ]);
-  return { ok: true };
+  const command = await queueCommand(ctx, { board, type: "uninstall", subject: ctx.user.id, createdBy: `admin:${ctx.user.id}` });
+  await ctx.db.boards.update({ id: board.id }, { $set: { removeFailures: 0, removeBlockedUntil: 0 } });
+  await writeAudit(ctx.db, nowMs, { actor: `admin:${ctx.user.id}`, action: "uninstall_requested", boardId: board.id, method: "phone", meta: { commandId: command.id } });
+  return { ok: true, commandId: command.id };
 }
 async function uninstallFromBoard(ctx) {
   const nowMs = ctx.now();
   const board = ctx.board;
   if ((board.removeBlockedUntil || 0) > nowMs) throw new ApiError(429, "code_blocked");
   if (!/^\d{8}$/.test(String(ctx.body.code || "")) || !removalMatches(ctx.school, ctx.body.code)) return rejectWrongCode(ctx, board, nowMs);
-  const token = signCommand(ctx, { type: "uninstall", board, subject: "removal-code", nowMs });
-  await Promise.all([
-    ctx.db.boards.delete({ id: board.id }),
-    ctx.db.commands.delete({ boardId: board.id }),
-    writeAudit(ctx.db, nowMs, { actor: `board:${board.id}`, action: "uninstall_by_code", boardId: board.id, method: "code", meta: { className: board.className } })
-  ]);
-  return { command: { id: randomUUID8(), type: "uninstall", token } };
+  const requested = await queueCommand(ctx, { type: "uninstall", board, subject: "removal-code", createdBy: `board:${board.id}` });
+  await writeAudit(ctx.db, nowMs, { actor: `board:${board.id}`, action: "uninstall_by_code", boardId: board.id, method: "code", meta: { commandId: requested.id } });
+  const command = await offerCommand(ctx, requested);
+  if (!command) throw new ApiError(409, "conflict");
+  return { command };
 }
 function register6(router) {
   router.add("POST", "/v1/board/removal", uninstallFromBoard, { auth: "board" });
@@ -49794,7 +49963,7 @@ var admin_teachers_exports = {};
 __export(admin_teachers_exports, {
   register: () => register7
 });
-import { randomUUID as randomUUID9 } from "node:crypto";
+import { randomUUID as randomUUID8 } from "node:crypto";
 function boardIds(value) {
   if (!Array.isArray(value)) throw new ApiError(400, "validation");
   return [...new Set(value.map((id) => text(id, { max: 100 })))];
@@ -49824,7 +49993,7 @@ async function list2(ctx) {
 async function create(ctx) {
   const plain = temporaryPassword();
   const teacher = {
-    id: randomUUID9(),
+    id: randomUUID8(),
     schoolId: ctx.school.id,
     fullName: text(ctx.body.fullName, { max: 100 }),
     username: username(ctx.body.username),
@@ -49883,7 +50052,7 @@ var admin_boards_exports = {};
 __export(admin_boards_exports, {
   register: () => register8
 });
-import { randomUUID as randomUUID10 } from "node:crypto";
+import { randomUUID as randomUUID9 } from "node:crypto";
 async function findBoard2(ctx) {
   const board = await ctx.db.boards.findOne({ id: ctx.params.id });
   if (!board) throw new ApiError(404, "not_found");
@@ -49911,7 +50080,7 @@ async function pair(ctx) {
   const className = text(ctx.body.className, { max: 60 });
   const pairing = await findOpenPairing(ctx);
   const board = {
-    id: randomUUID10(),
+    id: randomUUID9(),
     schoolId: ctx.school.id,
     className,
     publicKey: pairing.boardPublicKey,
@@ -49949,30 +50118,37 @@ async function remove2(ctx) {
 async function unlock(ctx) {
   const board = await findBoard2(ctx);
   if (describeBoard(board, ctx.now()).status === "offline") throw new ApiError(409, "board_offline");
-  await queueCommand(ctx, { board, type: "unlock", subject: ctx.user.id, createdBy: `admin:${ctx.user.id}` });
-  await audit2(ctx, "unlock_requested", board, {});
-  return { ok: true };
+  const command = await queueCommand(ctx, { board, type: "unlock", subject: ctx.user.id, createdBy: `admin:${ctx.user.id}` });
+  await audit2(ctx, "unlock_requested", board, { commandId: command.id });
+  return { ok: true, commandId: command.id };
 }
 async function lock(ctx) {
   const board = await findBoard2(ctx);
   if (describeBoard(board, ctx.now()).status === "offline") throw new ApiError(409, "board_offline");
-  await queueCommand(ctx, { board, type: "lock", subject: ctx.user.id, createdBy: `admin:${ctx.user.id}` });
-  await audit2(ctx, "lock_requested", board);
-  return { ok: true };
+  const command = await queueCommand(ctx, { board, type: "lock", subject: ctx.user.id, createdBy: `admin:${ctx.user.id}` });
+  await audit2(ctx, "lock_requested", board, { commandId: command.id });
+  return { ok: true, commandId: command.id };
 }
 async function lockAll(ctx) {
   const nowMs = ctx.now();
   const boards = (await ctx.db.boards.find({})).filter((board) => describeBoard(board, nowMs).status !== "offline");
-  await Promise.all(boards.map((board) => Promise.all([
-    queueCommand(ctx, { board, type: "lock", subject: ctx.user.id, createdBy: `admin:${ctx.user.id}` }),
-    audit2(ctx, "lock_requested", board, { bulk: true })
-  ])));
-  return { count: boards.length };
+  const commands = await Promise.all(boards.map(async (board) => {
+    const command = await queueCommand(ctx, { board, type: "lock", subject: ctx.user.id, createdBy: `admin:${ctx.user.id}` });
+    await audit2(ctx, "lock_requested", board, { bulk: true, commandId: command.id });
+    return { boardId: board.id, commandId: command.id };
+  }));
+  return { count: commands.length, commands };
 }
 function cleanOptionalUrl(value) {
   if (value === void 0 || value === null || value === "") return null;
   const str = text(String(value), { max: 500 });
-  if (!/^https?:\/\//i.test(str)) throw new ApiError(400, "validation");
+  let url;
+  try {
+    url = new URL(str);
+  } catch {
+    throw new ApiError(400, "validation");
+  }
+  if (url.protocol !== "https:" || url.username || url.password) throw new ApiError(400, "validation");
   return str;
 }
 function cleanOptionalSha(value) {
@@ -49984,17 +50160,19 @@ function cleanOptionalSha(value) {
 function parseUpdateManifest(body, fallback) {
   const src = body && typeof body === "object" ? body : {};
   const version = typeof src.version === "string" && src.version.trim() ? text(src.version, { max: 32 }) : fallback?.version;
-  if (!version) throw new ApiError(400, "validation");
+  if (!version || !/^\d+\.\d+\.\d+$/.test(version)) throw new ApiError(400, "validation");
   const windowsUrl = src.windowsUrl !== void 0 ? cleanOptionalUrl(src.windowsUrl) : fallback?.windowsUrl || null;
   const linuxUrl = src.linuxUrl !== void 0 ? cleanOptionalUrl(src.linuxUrl) : fallback?.linuxUrl || null;
   if (!windowsUrl && !linuxUrl) throw new ApiError(400, "validation");
-  return {
+  const manifest = {
     version,
     windowsUrl,
     linuxUrl,
-    sha256Windows: src.sha256Windows !== void 0 ? cleanOptionalSha(src.sha256Windows) : fallback?.sha256Windows || null,
-    sha256Linux: src.sha256Linux !== void 0 ? cleanOptionalSha(src.sha256Linux) : fallback?.sha256Linux || null
+    sha256Windows: cleanOptionalSha(src.sha256Windows ?? (windowsUrl === fallback?.windowsUrl && version === fallback?.version ? fallback.sha256Windows : null)),
+    sha256Linux: cleanOptionalSha(src.sha256Linux ?? (linuxUrl === fallback?.linuxUrl && version === fallback?.version ? fallback.sha256Linux : null))
   };
+  if (windowsUrl && !manifest.sha256Windows || linuxUrl && !manifest.sha256Linux) throw new ApiError(400, "update_digest_required");
+  return manifest;
 }
 async function saveBoardUpdate(ctx, boardUpdate) {
   const schoolId = ctx.school?.id || ctx.user?.schoolId || "default";
@@ -50019,23 +50197,28 @@ async function fetchGithubRelease(versionHint) {
   if (!repo) return null;
   const tag = versionHint ? `tags/v${String(versionHint).replace(/^v/, "")}` : "latest";
   const response = await fetch(`https://api.github.com/repos/${repo}/releases/${tag}`, {
-    headers: { accept: "application/vnd.github+json", "user-agent": "SmartboardLock-API" }
+    headers: { accept: "application/vnd.github+json", "user-agent": "SmartboardLock-API" },
+    signal: AbortSignal.timeout(5e3)
   }).catch(() => null);
   if (!response || !response.ok) return null;
   const release = await response.json().catch(() => null);
   if (!release || typeof release.tag_name !== "string") return null;
   const assets = Array.isArray(release.assets) ? release.assets : [];
-  const assetUrl = (suffix) => assets.find((item) => typeof item.name === "string" && item.name.toLowerCase().endsWith(suffix))?.browser_download_url || null;
-  return {
+  const asset = (suffix) => assets.find((item) => typeof item.name === "string" && item.name.toLowerCase().endsWith(suffix) && /^sha256:[0-9a-f]{64}$/i.test(item.digest) && item.browser_download_url?.startsWith("https://"));
+  const windows = asset(".exe");
+  const linux = asset(".deb");
+  if (!windows && !linux) return null;
+  return parseUpdateManifest({
     version: release.tag_name.trim().replace(/^v/, ""),
-    windowsUrl: assetUrl(".exe"),
-    linuxUrl: assetUrl(".deb"),
-    sha256Windows: null,
-    sha256Linux: null
-  };
+    windowsUrl: windows?.browser_download_url,
+    linuxUrl: linux?.browser_download_url,
+    sha256Windows: windows?.digest.slice(7),
+    sha256Linux: linux?.digest.slice(7)
+  });
 }
 async function resolveUpdateManifest(body, fallback) {
   const src = body && typeof body === "object" ? body : {};
+  if (src.version !== void 0 && !/^\d+\.\d+\.\d+$/.test(src.version)) throw new ApiError(400, "validation");
   if (src.windowsUrl || src.linuxUrl) return parseUpdateManifest(src, fallback);
   const fromGithub = await fetchGithubRelease(src.version);
   if (fromGithub && (fromGithub.windowsUrl || fromGithub.linuxUrl)) return fromGithub;
@@ -50046,9 +50229,9 @@ async function updateBoard(ctx) {
   if (describeBoard(board, ctx.now()).status === "offline") throw new ApiError(409, "board_offline");
   const settings = await loadSettings(ctx.db, ctx.school?.id);
   const manifest = await resolveUpdateManifest(ctx.body, settings.boardUpdate);
-  await queueCommand(ctx, { board, type: "update", subject: ctx.user.id, createdBy: `admin:${ctx.user.id}`, meta: manifest });
-  await audit2(ctx, "update_requested", board, { version: manifest.version });
-  return { ok: true, update: manifest };
+  const command = await queueCommand(ctx, { board, type: "update", subject: ctx.user.id, createdBy: `admin:${ctx.user.id}`, meta: manifest });
+  await audit2(ctx, "update_requested", board, { version: command.meta.version, commandId: command.id });
+  return { ok: true, commandId: command.id, update: command.meta };
 }
 async function updateAll(ctx) {
   const settings = await loadSettings(ctx.db, ctx.school?.id);
@@ -50056,15 +50239,17 @@ async function updateAll(ctx) {
   await saveBoardUpdate(ctx, manifest);
   const nowMs = ctx.now();
   const boards = (await ctx.db.boards.find({})).filter((board) => describeBoard(board, nowMs).status !== "offline");
-  await Promise.all(boards.map((board) => Promise.all([
-    queueCommand(ctx, { board, type: "update", subject: ctx.user.id, createdBy: `admin:${ctx.user.id}`, meta: manifest }),
-    audit2(ctx, "update_requested", board, { bulk: true, version: manifest.version })
-  ])));
-  return { count: boards.length, update: manifest };
+  const commands = await Promise.all(boards.map(async (board) => {
+    const command = await queueCommand(ctx, { board, type: "update", subject: ctx.user.id, createdBy: `admin:${ctx.user.id}`, meta: manifest });
+    await audit2(ctx, "update_requested", board, { bulk: true, version: command.meta.version, commandId: command.id });
+    return { boardId: board.id, commandId: command.id };
+  }));
+  return { count: commands.length, update: manifest, commands };
 }
 function register8(router) {
   const admin = { auth: "admin" };
   router.add("GET", "/v1/admin/boards", list3, admin);
+  router.add("GET", "/v1/admin/boards/:id/commands/:commandId", (ctx) => commandStatus(ctx, ctx.params.id), admin);
   router.add("POST", "/v1/admin/boards/pair", pair, admin);
   router.add("POST", "/v1/admin/boards/lock-all", lockAll, admin);
   router.add("POST", "/v1/admin/boards/update-all", updateAll, admin);
@@ -50221,105 +50406,66 @@ __export(health_exports, {
   register: () => register12
 });
 var STARTED_AT = Date.now();
-var SUMMARY_TTL_MS = 2e3;
-var KEEPALIVE_INTERVAL_MS = 15 * 60 * 1e3;
-var summaryCache = /* @__PURE__ */ new WeakMap();
-var keepaliveCache = /* @__PURE__ */ new WeakMap();
-async function touchKeepalive(ctx, nowMs) {
-  const lastAt = keepaliveCache.get(ctx.db) || 0;
-  if (nowMs - lastAt < KEEPALIVE_INTERVAL_MS) return;
-  keepaliveCache.set(ctx.db, nowMs);
-  await ctx.db.rateLimits.delete({ key: "system:keepalive" }).catch(() => null);
-  await ctx.db.rateLimits.insert({
-    key: "system:keepalive",
-    count: 1,
-    resetAt: nowMs + 864e5,
-    expireAt: new Date(nowMs + 864e5)
-  }).catch(() => null);
-}
-async function collectOverview(ctx) {
-  const nowMs = ctx.now();
-  await touchKeepalive(ctx, nowMs);
-  const cached = summaryCache.get(ctx.db);
-  if (cached && nowMs - cached.at < SUMMARY_TTL_MS) {
-    return cached.value;
-  }
-  const dbStart = Date.now();
+var PROBE_TIMEOUT_MS = 2e3;
+async function probe(ctx) {
+  const start2 = Date.now();
+  let timeout;
   try {
-    const [boards, teachers, activeKeys, pendingPairings, audits] = await Promise.all([
-      ctx.db.boards.find({}),
-      ctx.db.teachers.count({ disabled: { $ne: true } }),
-      ctx.db.usbKeys.count({ revokedAt: null, validUntil: { $gt: nowMs } }),
-      ctx.db.pairings.count({ status: "pending", expiresAt: { $gt: nowMs } }),
-      ctx.db.audit.count({})
+    await Promise.race([
+      ctx.db.ping(),
+      new Promise((_, reject) => {
+        timeout = setTimeout(() => reject(new Error("database_probe_timeout")), PROBE_TIMEOUT_MS);
+      })
     ]);
-    const dbLatencyMs = Math.max(1, Date.now() - dbStart);
-    const counts = { total: boards.length, unlocked: 0, locked: 0, offline: 0 };
-    for (const board of boards) {
-      const state = boardStatus(board, nowMs);
-      counts[state] = (counts[state] || 0) + 1;
-    }
-    const value = {
-      dbLatencyMs,
-      boards: counts,
-      teachers,
-      activeKeys,
-      pendingPairings,
-      audits
-    };
-    summaryCache.set(ctx.db, { at: nowMs, value });
-    return value;
+    return { ok: true, storage: ctx.db.kind, serverTime: ctx.now(), dbLatencyMs: Math.max(1, Date.now() - start2) };
   } catch {
-    return null;
+    throw new ApiError(503, "database_unavailable", { storage: ctx.db.kind });
+  } finally {
+    clearTimeout(timeout);
   }
+}
+async function diagnostics(ctx) {
+  const ready = await probe(ctx);
+  const nowMs = ctx.now();
+  const [boards, teachers, activeKeys, pendingPairings, audits] = await Promise.all([
+    ctx.db.boards.find({}),
+    ctx.db.teachers.count({ disabled: { $ne: true } }),
+    ctx.db.usbKeys.count({ revokedAt: null, validUntil: { $gt: nowMs } }),
+    ctx.db.pairings.count({ status: "pending", expiresAt: { $gt: nowMs } }),
+    ctx.db.audit.count({})
+  ]);
+  const counts = { total: boards.length, unlocked: 0, locked: 0, offline: 0 };
+  for (const board of boards) counts[boardStatus(board, nowMs)] += 1;
+  const devices = boards.map(({ id, className, version, build, updateStage, state, screen, lastSeenAt }) => ({ id, className, version, build, updateStage, state, screen, lastSeenAt }));
+  const mem = process.memoryUsage();
+  const requests = ctx.stats.requests;
+  const errors2 = ctx.stats.errors;
+  return {
+    ...ready,
+    startedAt: STARTED_AT,
+    uptimeSeconds: Math.floor(process.uptime()),
+    version: process.env.TAHTA_BUILD_SHA || process.env.VERCEL_GIT_COMMIT_SHA || process.env.npm_package_version || "local",
+    region: process.env.VERCEL_REGION || null,
+    node: process.version,
+    platform: process.platform,
+    arch: process.arch,
+    memory: { rssMb: Math.round(mem.rss / 1048576), heapMb: Math.round(mem.heapUsed / 1048576) },
+    stats: { ...ctx.stats, successRate: requests ? Math.max(0, Math.round(100 * (requests - errors2) / requests)) : 100 },
+    overview: { boards: counts, teachers, activeKeys, pendingPairings, audits },
+    devices
+  };
 }
 function register12(router) {
-  router.add("GET", "/v1/health", async (ctx) => {
-    const mem = process.memoryUsage();
-    const overview2 = await collectOverview(ctx);
-    const uptimeSeconds = Math.floor(process.uptime());
-    const requests = ctx.stats ? ctx.stats.requests : 0;
-    const errors2 = ctx.stats ? ctx.stats.errors : 0;
-    const successRate = requests > 0 ? Math.max(0, Math.min(100, Number(((requests - errors2) / requests * 100).toFixed(1)))) : 100;
-    return {
-      ok: true,
-      storage: ctx.db.kind,
-      serverTime: ctx.now(),
-      startedAt: STARTED_AT,
-      version: process.env.npm_package_version || "0.3.0",
-      node: process.version.replace(/^v/, ""),
-      platform: process.platform,
-      arch: process.arch,
-      region: process.env.VERCEL_REGION || null,
-      uptimeSeconds,
-      dbLatencyMs: overview2 ? overview2.dbLatencyMs : null,
-      memory: {
-        rssMb: Math.round(mem.rss / 1048576),
-        heapMb: Math.round(mem.heapUsed / 1048576),
-        heapTotalMb: Math.round(mem.heapTotal / 1048576),
-        externalMb: Math.round((mem.external || 0) / 1048576)
-      },
-      stats: ctx.stats ? {
-        requests,
-        errors: errors2,
-        lastErrorAt: ctx.stats.lastErrorAt,
-        successRate
-      } : null,
-      overview: overview2 ? {
-        boards: overview2.boards,
-        teachers: overview2.teachers,
-        activeKeys: overview2.activeKeys,
-        pendingPairings: overview2.pendingPairings,
-        audits: overview2.audits
-      } : null
-    };
-  }, { auth: "public" });
+  router.add("GET", "/v1/health/live", (ctx) => ({ ok: true, serverTime: ctx.now() }), { auth: "public" });
+  router.add("GET", "/v1/health/ready", probe, { auth: "public" });
+  router.add("GET", "/v1/health", probe, { auth: "public" });
+  router.add("GET", "/v1/admin/diagnostics", diagnostics, { auth: "admin" });
 }
 
 // src/app.js
 var ROUTE_MODULES = [health_exports, pairing_exports, board_exports, auth_exports, teacher_exports, daily_code_exports, board_removal_exports, admin_teachers_exports, admin_boards_exports, admin_usb_keys_exports, admin_settings_exports, admin_overview_exports];
 var PLATFORM_PREFIX = /^\/api(?=\/v1\/)/;
-function buildContext(request, url, rawBody, state) {
+function buildContext(request, url, rawBody, state, trace) {
   return {
     db: state.db,
     school: state.school,
@@ -50334,18 +50480,36 @@ function buildContext(request, url, rawBody, state) {
     params: {},
     user: null,
     board: null,
-    stats: state.stats
+    stats: state.stats,
+    requestId: trace.requestId,
+    operationId: trace.operationId,
+    log: (event, fields = {}) => writeTrace(trace, event, fields)
   };
 }
-async function handleApi(request, response, url, state) {
+function writeTrace(trace, event, fields = {}) {
+  if (trace.enabled === false) return;
+  console.info(JSON.stringify({
+    time: (/* @__PURE__ */ new Date()).toISOString(),
+    component: "api",
+    release: process.env.TAHTA_BUILD_SHA || process.env.VERCEL_GIT_COMMIT_SHA || "local",
+    requestId: trace.requestId,
+    operationId: trace.operationId,
+    route: trace.route,
+    event,
+    ...fields
+  }));
+}
+async function handleApi(request, response, url, state, trace) {
   state.stats.requests += 1;
   const found = state.router.match(request.method, url.pathname);
   if (!found) throw new ApiError(404, "not_found");
+  trace.route = found.route.path;
   const rawBody = await readBody(request);
-  const ctx = buildContext(request, url, rawBody, state);
+  const ctx = buildContext(request, url, rawBody, state, trace);
   ctx.params = found.params;
   await authenticate(ctx, found.route.options.auth);
   ctx.body = parseJson(rawBody);
+  trace.boardId = ctx.board?.id;
   sendJson(response, 200, await found.route.handler(ctx));
 }
 function applyCors(request, response, state) {
@@ -50353,7 +50517,8 @@ function applyCors(request, response, state) {
   if (!origin || !originAllowed(origin, state.corsOrigins)) return;
   response.setHeader("access-control-allow-origin", origin);
   response.setHeader("vary", "Origin");
-  response.setHeader("access-control-allow-headers", "authorization, content-type");
+  response.setHeader("access-control-allow-headers", "authorization, content-type, x-operation-id");
+  response.setHeader("access-control-expose-headers", "x-request-id");
   response.setHeader("access-control-allow-methods", "GET, POST, PATCH, DELETE, OPTIONS");
   response.setHeader("access-control-max-age", "86400");
 }
@@ -50411,7 +50576,7 @@ function serveStaticFile(pathname, response) {
   }
   return false;
 }
-async function handleRequest(request, response, state) {
+async function handleRequest(request, response, state, trace) {
   const url = new URL(request.url, "http://localhost");
   url.pathname = url.pathname.replace(PLATFORM_PREFIX, "");
   applyCors(request, response, state);
@@ -50423,22 +50588,32 @@ async function handleRequest(request, response, state) {
     if (serveStaticFile(url.pathname, response)) return;
   }
   if (!url.pathname.startsWith("/v1/")) throw new ApiError(404, "not_found");
-  return handleApi(request, response, url, state);
+  return handleApi(request, response, url, state, trace);
 }
-function failure(response, error, statsRef) {
+function failure(response, error, statsRef, trace) {
   if (statsRef) {
     statsRef.errors += 1;
     statsRef.lastErrorAt = Date.now();
   }
   const known = error instanceof ApiError;
-  if (!known) console.error(error);
   const apiError = known ? error : new ApiError(500, "server_error");
+  writeTrace(trace, "request_failed", {
+    method: trace.method,
+    status: apiError.status,
+    code: apiError.code,
+    boardId: trace.boardId,
+    durationMs: Date.now() - trace.start,
+    ...known ? {} : { category: error?.constructor?.name || "Error" }
+  });
   if (response.writableEnded || response.destroyed) return;
   if (response.headersSent) return response.end();
-  return sendJson(response, apiError.status, errorBody(apiError));
+  const body = errorBody(apiError);
+  body.error.requestId = trace.requestId;
+  return sendJson(response, apiError.status, body);
 }
 async function createApp(options = {}) {
   const config = { ...configFromEnv({}), ...options };
+  if (config.requireMongo && !config.mongoUri && options.db?.kind !== "mongodb") throw new Error("MongoDB configuration required");
   const now = options.now || Date.now;
   const db = options.db || await openDatabase(config);
   const seed = await ensureSeed(db, config);
@@ -50447,11 +50622,15 @@ async function createApp(options = {}) {
   const stats = { requests: 0, errors: 0, lastErrorAt: null };
   const state = { db, now, router, school: seed.school, corsOrigins: config.corsOrigins, stats };
   const handler2 = (request, response) => {
+    const requestedOperationId = request.headers["x-operation-id"];
+    const operationId = typeof requestedOperationId === "string" && /^[a-zA-Z0-9_-]{12,80}$/.test(requestedOperationId) ? requestedOperationId : null;
+    const trace = { requestId: randomUUID10(), operationId, method: request.method, route: null, start: Date.now(), enabled: options.diagnostics ?? config.production };
+    response.setHeader("x-request-id", trace.requestId);
     request.on?.("error", () => {
     });
     response.on?.("error", () => {
     });
-    return handleRequest(request, response, state).catch((error) => failure(response, error, state.stats));
+    return handleRequest(request, response, state, trace).catch((error) => failure(response, error, state.stats, trace));
   };
   const server = createServer(handler2);
   server.keepAliveTimeout = 65e3;
@@ -50472,13 +50651,12 @@ async function createApp(options = {}) {
 }
 
 // src/vercel-handler.js
-var MAX_DETAIL = 200;
+import { randomUUID as randomUUID11 } from "node:crypto";
 var appPromise = null;
-function startupBody(error) {
-  const detail = String(error && error.message || error).slice(0, MAX_DETAIL);
-  return { error: { code: "startup_failed", message: "Sunucu ba\u015Flat\u0131lamad\u0131", detail } };
-}
 async function handler(request, response) {
+  if (request.method === "GET" && /^\/(?:api\/)?v1\/health\/live(?:\?|$)/.test(request.url)) {
+    return sendJson(response, 200, { ok: true, serverTime: Date.now() });
+  }
   for (let attempt = 0; attempt < 2; attempt += 1) {
     appPromise ||= createApp({ ...configFromEnv(), indexes: false });
     try {
@@ -50487,8 +50665,10 @@ async function handler(request, response) {
     } catch (error) {
       appPromise = null;
       if (attempt === 1) {
-        console.error(error);
-        return sendJson(response, 503, startupBody(error));
+        const requestId = randomUUID11();
+        response.setHeader("x-request-id", requestId);
+        console.error(JSON.stringify({ component: "api", event: "startup_failed", requestId, category: error?.constructor?.name || "Error" }));
+        return sendJson(response, 503, { ok: false, error: { code: "startup_failed", message: "Sunucu ba\u015Flat\u0131lamad\u0131", requestId } });
       }
     }
   }

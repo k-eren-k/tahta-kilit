@@ -7,7 +7,7 @@ export function createRouter() {
       names.push(name);
       return '([^/]+)';
     });
-    routes.push({ method, matcher: new RegExp(`^${pattern}$`), names, handler, options });
+    routes.push({ method, path, matcher: new RegExp(`^${pattern}$`), names, handler, options });
   }
 
   function match(method, pathname) {

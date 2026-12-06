@@ -62,14 +62,24 @@ fn mark_processed(core: &Core, entry: &Entry) {
 }
 
 fn record(core: &Core, action: &str, jti: &str, reason: &str) {
-    core.events.push(BoardEvent { action: action.into(), at: core.clock.now(), jti: jti.into(), reason: reason.into() });
+    match core.events.push(BoardEvent { action: action.into(), at: core.clock.now(), jti: jti.into(), reason: reason.into() }) {
+        Ok(0) => {}
+        Ok(dropped) => core.diagnostics.failure("audit_queue_full", "capacity", serde_json::json!({ "dropped": dropped })),
+        Err(error) => core.diagnostics.failure("audit_enqueue_failed", &format!("{:?}", error.kind()), serde_json::json!({})),
+    }
 }
 
 fn try_drive(core: &Core, entry: &Entry, content: &str) {
     let mut rt = core.runtime();
     let Some(config) = rt.identity.as_ref().and_then(|identity| identity.config.clone()) else {
+        core.diagnostics.failure("usb_denied", "no_config", serde_json::json!({}));
         return;
     };
+    if !rt.revocations_ready {
+        core.diagnostics.failure("usb_denied", "revocations_unavailable", serde_json::json!({}));
+        set_notice(&mut rt, &core.clock, "usb_denied");
+        return;
+    }
     let board_id = rt.identity.as_ref().and_then(|identity| identity.board_id.clone()).unwrap_or_default();
     let serial_hash = sha256_hex(normalize_serial(&entry.serial).as_bytes());
     let context = Context {
@@ -95,6 +105,7 @@ fn try_drive(core: &Core, entry: &Entry, content: &str) {
             }
             let jti = payload.map(|item| item.jti).unwrap_or_default();
             record(core, "usb_unlock_failed", &jti, reason);
+            core.diagnostics.failure("usb_denied", reason, serde_json::json!({}));
             set_notice(&mut rt, &core.clock, "usb_denied");
         }
     }

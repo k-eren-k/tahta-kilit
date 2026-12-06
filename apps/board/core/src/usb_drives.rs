@@ -135,18 +135,16 @@ pub struct LsblkProvider;
 
 impl UsbProvider for LsblkProvider {
     fn list(&self) -> Vec<UsbDrive> {
-        let mut drives = match Command::new("lsblk")
-            .args(["-J", "-o", "NAME,SERIAL,MOUNTPOINT,TRAN"])
+        let mut drives = match Command::new("timeout")
+            .args(["3s", "lsblk", "-J", "-o", "NAME,SERIAL,MOUNTPOINT,TRAN"])
             .output()
         {
             Ok(output) if output.status.success() => {
                 parse_lsblk(&String::from_utf8_lossy(&output.stdout))
             }
             Ok(output) => {
-                eprintln!(
-                    "lsblk USB taraması başarısız: {}",
-                    String::from_utf8_lossy(&output.stderr).trim()
-                );
+                let reason = if output.status.code() == Some(124) { "timeout" } else { "command_failed" };
+                eprintln!("USB taraması: {reason}");
                 Vec::new()
             }
             Err(error) => {

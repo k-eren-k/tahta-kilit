@@ -1,4 +1,4 @@
-import { countBoards, displayBoard, pendingOutcome, PENDING_MS } from '@tahta/web-kit/board-view.js';
+import { commandProgress, countBoards, displayBoard, pendingOutcome, PENDING_MS } from '@tahta/web-kit/board-view.js';
 import { h } from '@tahta/web-kit/dom.js';
 import { createServerClock } from '@tahta/web-kit/format.js';
 import { icon } from '@tahta/web-kit/icons.js';
@@ -40,6 +40,22 @@ export function renderOverview(screen, { client, context, onSessionEnd }) {
   const openEmpty = h('p', { class: 'muted' }, A.nothingOpen);
   const openLabel = sectionLabel(A.openNow, lockAllButton);
   const sections = h('div', { class: 'stack', hidden: true }, openLabel, openList.node, openEmpty);
+  const diagnosticsBody = h('div', { class: 'stack', 'aria-live': 'polite' });
+  const diagnostics = h('details', { class: 'stack' }, h('summary', {}, 'Bağlantı ve sürüm teşhisi'), diagnosticsBody);
+  diagnostics.addEventListener('toggle', () => { if (diagnostics.open) loadDiagnostics(); });
+
+  async function loadDiagnostics() {
+    try {
+      const data = await client.getFresh('/v1/admin/diagnostics');
+      const items = (data.devices || []).map((device) => {
+        const seen = device.lastSeenAt ? new Date(device.lastSeenAt).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul' }) : 'henüz bağlanmadı';
+        return h('li', {}, `${device.className} · ${device.version || 'sürüm bilinmiyor'} · ${device.updateStage || 'güncelleme yok'} · ${seen}`);
+      });
+      diagnosticsBody.replaceChildren(h('p', {}, `API ${data.version} · ${data.storage} · DB ${data.dbLatencyMs} ms`), h('ul', {}, ...items));
+    } catch (error) {
+      diagnosticsBody.replaceChildren(h('p', {}, `Teşhis verisi alınamadı (${error.code || 'server_error'}).${error.requestId ? ` İstek ${error.requestId}` : ''}`));
+    }
+  }
 
   function drawStatus(counts) {
     const key = counts.all === 0 ? 'none' : counts.offline > 0 ? `offline:${counts.offline}` : 'ok';
@@ -73,18 +89,24 @@ export function renderOverview(screen, { client, context, onSessionEnd }) {
     sections.hidden = false;
   }
 
-  function settle() {
+  async function settle() {
+    await Promise.all([...state.pending].map(async ([id, pending]) => {
+      try { await commandProgress(client, BOARDS_PATH, id, pending); } catch (error) {
+        if (error.status === 401) throw error;
+      }
+    }));
     const now = clock.now();
     for (const [id, pending] of [...state.pending]) {
       const outcome = pendingOutcome(state.boards.find((board) => board.id === id), pending, now);
       if (outcome === 'waiting') continue;
       state.pending.delete(id);
       if (outcome === 'expired') toast(T.noResponse, 'error');
+      if (outcome === 'rejected' || outcome === 'superseded') toast(T.commandRejected, 'error');
     }
   }
 
-  function expectLock(ids) {
-    for (const id of ids) state.pending.set(id, { kind: 'lock', expiresAt: clock.now() + PENDING_MS });
+  function expectLock(commands) {
+    for (const { boardId, commandId } of commands) state.pending.set(boardId, { kind: 'lock', commandId, expiresAt: clock.now() + PENDING_MS });
     state.detailAt = 0;
     draw();
     poller.nudge();
@@ -92,15 +114,13 @@ export function renderOverview(screen, { client, context, onSessionEnd }) {
 
   async function lockOne(view) {
     if (!(await confirmSheet({ title: view.className, message: T.confirmLock, confirmLabel: T.lock, danger: true }))) return;
-    expectLock([view.id]);
-    if (await actions.lock(view.id)) return;
-    state.pending.delete(view.id);
-    draw();
+    const result = await actions.lock(view.id);
+    if (result) expectLock([{ boardId: view.id, commandId: result.commandId }]);
   }
 
   async function lockAll() {
-    const ids = state.open.map((view) => view.id);
-    if (await actions.lockAll()) expectLock(ids);
+    const result = await actions.lockAll();
+    if (result) expectLock(result.commands || []);
   }
 
   async function fetchDetail() {
@@ -133,12 +153,12 @@ export function renderOverview(screen, { client, context, onSessionEnd }) {
       const [data] = await Promise.all([client.get(BOARDS_PATH), stale ? fetchDetail() : null]);
       clock.update(data.serverTime);
       state.boards = data.boards;
-      settle();
+      await settle();
       draw();
     });
   }
 
-  screen.append(connection.node, h('div', { class: 'tiles' }, ...Object.values(tiles).map((tile) => tile.node)), statusHost, sections);
+  screen.append(connection.node, h('div', { class: 'tiles' }, ...Object.values(tiles).map((tile) => tile.node)), statusHost, sections, diagnostics);
   if (state.boards) {
     draw();
     drawDetail();

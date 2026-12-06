@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,7 +25,7 @@ import * as health from './routes/health.js';
 const ROUTE_MODULES = [health, pairing, board, auth, teacher, dailyCode, boardRemoval, adminTeachers, adminBoards, adminUsbKeys, adminSettings, adminOverview];
 const PLATFORM_PREFIX = /^\/api(?=\/v1\/)/;
 
-function buildContext(request, url, rawBody, state) {
+function buildContext(request, url, rawBody, state, trace) {
   return {
     db: state.db,
     school: state.school,
@@ -40,18 +41,31 @@ function buildContext(request, url, rawBody, state) {
     user: null,
     board: null,
     stats: state.stats,
+    requestId: trace.requestId,
+    operationId: trace.operationId,
+    log: (event, fields = {}) => writeTrace(trace, event, fields),
   };
 }
 
-async function handleApi(request, response, url, state) {
+function writeTrace(trace, event, fields = {}) {
+  if (trace.enabled === false) return;
+  console.info(JSON.stringify({
+    time: new Date().toISOString(), component: 'api', release: process.env.TAHTA_BUILD_SHA || process.env.VERCEL_GIT_COMMIT_SHA || 'local',
+    requestId: trace.requestId, operationId: trace.operationId, route: trace.route, event, ...fields,
+  }));
+}
+
+async function handleApi(request, response, url, state, trace) {
   state.stats.requests += 1;
   const found = state.router.match(request.method, url.pathname);
   if (!found) throw new ApiError(404, 'not_found');
+  trace.route = found.route.path;
   const rawBody = await readBody(request);
-  const ctx = buildContext(request, url, rawBody, state);
+  const ctx = buildContext(request, url, rawBody, state, trace);
   ctx.params = found.params;
   await authenticate(ctx, found.route.options.auth);
   ctx.body = parseJson(rawBody);
+  trace.boardId = ctx.board?.id;
   sendJson(response, 200, await found.route.handler(ctx));
 }
 
@@ -60,7 +74,8 @@ function applyCors(request, response, state) {
   if (!origin || !originAllowed(origin, state.corsOrigins)) return;
   response.setHeader('access-control-allow-origin', origin);
   response.setHeader('vary', 'Origin');
-  response.setHeader('access-control-allow-headers', 'authorization, content-type');
+  response.setHeader('access-control-allow-headers', 'authorization, content-type, x-operation-id');
+  response.setHeader('access-control-expose-headers', 'x-request-id');
   response.setHeader('access-control-allow-methods', 'GET, POST, PATCH, DELETE, OPTIONS');
   response.setHeader('access-control-max-age', '86400');
 }
@@ -125,7 +140,7 @@ function serveStaticFile(pathname, response) {
   return false;
 }
 
-async function handleRequest(request, response, state) {
+async function handleRequest(request, response, state, trace) {
   const url = new URL(request.url, 'http://localhost');
   url.pathname = url.pathname.replace(PLATFORM_PREFIX, '');
   applyCors(request, response, state);
@@ -137,21 +152,28 @@ async function handleRequest(request, response, state) {
     if (serveStaticFile(url.pathname, response)) return;
   }
   if (!url.pathname.startsWith('/v1/')) throw new ApiError(404, 'not_found');
-  return handleApi(request, response, url, state);
+  return handleApi(request, response, url, state, trace);
 }
 
-function failure(response, error, statsRef) {
+function failure(response, error, statsRef, trace) {
   if (statsRef) { statsRef.errors += 1; statsRef.lastErrorAt = Date.now(); }
   const known = error instanceof ApiError;
-  if (!known) console.error(error);
   const apiError = known ? error : new ApiError(500, 'server_error');
+  writeTrace(trace, 'request_failed', {
+    method: trace.method, status: apiError.status, code: apiError.code,
+    boardId: trace.boardId, durationMs: Date.now() - trace.start,
+    ...(known ? {} : { category: error?.constructor?.name || 'Error' }),
+  });
   if (response.writableEnded || response.destroyed) return;
   if (response.headersSent) return response.end();
-  return sendJson(response, apiError.status, errorBody(apiError));
+  const body = errorBody(apiError);
+  body.error.requestId = trace.requestId;
+  return sendJson(response, apiError.status, body);
 }
 
 export async function createApp(options = {}) {
   const config = { ...configFromEnv({}), ...options };
+  if (config.requireMongo && !config.mongoUri && options.db?.kind !== 'mongodb') throw new Error('MongoDB configuration required');
   const now = options.now || Date.now;
   const db = options.db || (await openDatabase(config));
   const seed = await ensureSeed(db, config);
@@ -160,9 +182,13 @@ export async function createApp(options = {}) {
   const stats = { requests: 0, errors: 0, lastErrorAt: null };
   const state = { db, now, router, school: seed.school, corsOrigins: config.corsOrigins, stats };
   const handler = (request, response) => {
+    const requestedOperationId = request.headers['x-operation-id'];
+    const operationId = typeof requestedOperationId === 'string' && /^[a-zA-Z0-9_-]{12,80}$/.test(requestedOperationId) ? requestedOperationId : null;
+    const trace = { requestId: randomUUID(), operationId, method: request.method, route: null, start: Date.now(), enabled: options.diagnostics ?? config.production };
+    response.setHeader('x-request-id', trace.requestId);
     request.on?.('error', () => {});
     response.on?.('error', () => {});
-    return handleRequest(request, response, state).catch((error) => failure(response, error, state.stats));
+    return handleRequest(request, response, state, trace).catch((error) => failure(response, error, state.stats, trace));
   };
   const server = createServer(handler);
   server.keepAliveTimeout = 65_000;

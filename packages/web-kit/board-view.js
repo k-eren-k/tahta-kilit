@@ -1,21 +1,29 @@
 import { matchesQuery } from './format.js';
 import { T } from './tr.js';
 
-export const PENDING_MS = 40_000;
+export const PENDING_MS = 125_000;
 
-export function pendingOutcome(board, pending, nowMs) {
+export function pendingOutcome(_board, pending, nowMs) {
   if (!pending) return 'none';
-  const status = board ? board.status : 'gone';
-  const done = pending.kind === 'unlock' ? status === 'unlocked' : status !== 'unlocked';
-  if (done) return 'done';
+  if (pending.status === 'applied' || pending.status === 'installed') return 'done';
+  if (pending.status === 'rejected' || pending.status === 'superseded' || pending.status === 'expired') return pending.status;
   return nowMs > pending.expiresAt ? 'expired' : 'waiting';
 }
 
+export async function commandProgress(client, listPath, boardId, pending) {
+  if (!pending.commandId) return;
+  const path = `${listPath}/${encodeURIComponent(boardId)}/commands/${encodeURIComponent(pending.commandId)}`;
+  const result = await client.getFresh(path);
+  if (result.status === 'scheduled' && pending.status !== 'scheduled') pending.expiresAt += 15 * 60_000;
+  pending.status = result.status;
+  pending.reason = result.reason;
+}
+
 export function displayBoard(board, pending, nowMs) {
-  const base = { id: board.id, className: board.className, status: board.status, busy: null, lastSeenAt: board.lastSeenAt };
+  const base = { ...board, busy: null, commandStatus: pending?.status, commandId: pending?.commandId };
   if (pendingOutcome(board, pending, nowMs) !== 'waiting') return base;
-  if (pending.kind === 'unlock') return { ...base, status: 'unlocked', busy: 'opening' };
-  return { ...base, status: 'locked', busy: 'closing' };
+  const busy = { unlock: 'opening', lock: 'closing', update: 'updating', uninstall: 'removing' }[pending.kind];
+  return { ...base, busy };
 }
 
 export function sortBoards(views) {

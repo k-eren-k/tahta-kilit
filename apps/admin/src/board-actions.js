@@ -13,17 +13,17 @@ export function createBoardActions({ client, onSessionEnd }) {
     if (!(await confirmSheet(options))) return false;
     const done = await attempt(task);
     if (done && doneText) toast(doneText);
-    return Boolean(done);
+    return done;
   }
 
   return {
-    lock: (id) => attempt(() => client.post(`${BOARDS_PATH}/${id}/lock`, {})),
-    lockAll: () => confirmed({ title: A.lockAllAsk, confirmLabel: T.lock, danger: true }, () => client.post(`${BOARDS_PATH}/lock-all`, {}), A.lockAllDone),
+    lock: (id) => attempt(() => client.postCommand(`${BOARDS_PATH}/${id}/lock`, {})),
+    lockAll: () => confirmed({ title: A.lockAllAsk, confirmLabel: T.lock, danger: true }, () => client.postCommand(`${BOARDS_PATH}/lock-all`, {}), A.lockAllDone),
     rename: (id, className) => attempt(() => client.patch(`${BOARDS_PATH}/${id}`, { className })),
     pair: (code, className) => client.post(`${BOARDS_PATH}/pair`, { code, className }),
-    uninstall: (id, code) => client.post(`${BOARDS_PATH}/${id}/uninstall`, { code }),
-    update: (id, payload) => client.post(`${BOARDS_PATH}/${id}/update`, payload),
-    updateAll: (payload) => client.post(`${BOARDS_PATH}/update-all`, payload),
+    uninstall: (id, code) => client.postCommand(`${BOARDS_PATH}/${id}/uninstall`, { code }),
+    update: (id, payload) => client.postCommand(`${BOARDS_PATH}/${id}/update`, payload),
+    updateAll: (payload) => client.postCommand(`${BOARDS_PATH}/update-all`, payload),
     remove: (board) => confirmed({ title: A.deleteBoardTitle, message: `${board.className}. ${A.deleteBoardText}`, confirmLabel: T.delete, danger: true }, () => client.remove(`${BOARDS_PATH}/${board.id}`), A.boardDeleted),
   };
 }

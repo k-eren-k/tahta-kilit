@@ -1,5 +1,5 @@
 import { ApiError } from '../http.js';
-import { takeNextCommand, waitForWake, wake } from '../commands.js';
+import { nextCommand, offerCommand, queueCommand, waitForWake, wake } from '../commands.js';
 import { writeAudit } from '../audit.js';
 import { boardConfig } from './pairing.js';
 import { text } from '../validate.js';
@@ -39,7 +39,7 @@ function requestedWait(ctx) {
 async function waitForCommand(ctx, waitMs) {
   const deadline = Date.now() + waitMs;
   for (;;) {
-    const command = await takeNextCommand(ctx, ctx.board.id);
+    const command = await nextCommand(ctx, ctx.board.id);
     if (command || Date.now() + CHECK_EVERY_MS >= deadline) return command;
     await waitForWake(ctx.board.id, CHECK_EVERY_MS);
   }
@@ -48,17 +48,49 @@ async function waitForCommand(ctx, waitMs) {
 async function poll(ctx) {
   const reported = ctx.body.state === 'unlocked' ? 'unlocked' : 'locked';
   const unlockedUntil = reported === 'unlocked' ? reportedExpiry(ctx) : null;
+  const version = typeof ctx.body.version === 'string' && /^\d+\.\d+\.\d+([+-][a-zA-Z0-9.\-]+)?$/.test(ctx.body.version) ? ctx.body.version : null;
+  const updateStage = ['queued', 'downloading', 'verified', 'installing', 'failed', 'blocked', 'restarted'].includes(ctx.body.updateStage) ? ctx.body.updateStage : null;
+  const build = typeof ctx.body.build === 'string' && /^[a-f0-9]{7,64}$/.test(ctx.body.build) ? ctx.body.build : null;
+  const window = ctx.body.window;
+  const screen = window && ['locked', 'unlocked', 'pairing'].includes(window.screen) && typeof window.applied === 'boolean' ? { screen: window.screen, applied: window.applied } : null;
   if (ctx.board.state === 'unlocked' && reported === 'locked') {
-    await ctx.db.commands.delete({ boardId: ctx.board.id, type: 'unlock', deliveredAt: null });
+    await ctx.db.commands.updateMany({ boardId: ctx.board.id, type: 'unlock', ackedAt: null, deliveredAt: null }, { $set: { supersededAt: ctx.now() } });
     wake(ctx.board.id);
   }
-  await ctx.db.boards.update({ id: ctx.board.id }, { $set: { lastSeenAt: ctx.now(), state: reported, unlockedUntil } });
-  const command = await waitForCommand(ctx, requestedWait(ctx));
-  if (command) {
-    await ctx.db.boards.update({ id: ctx.board.id }, { $set: { lastSeenAt: ctx.now() } });
+  await ctx.db.boards.update({ id: ctx.board.id }, { $set: { lastSeenAt: ctx.now(), state: reported, unlockedUntil, ...(version ? { version, build, screen, updateStage } : {}) } });
+  if (version) {
+    const installed = await ctx.db.commands.findOneAndUpdate(
+      { boardId: ctx.board.id, type: 'update', ackStatus: 'scheduled', 'meta.version': version },
+      { $set: { ackStatus: 'installed', installedAt: ctx.now() } },
+      { sort: { sequence: -1 } },
+    );
+    if (installed) ctx.log('update_installed', { commandId: installed.id, boardId: ctx.board.id, version });
   }
-  const [revokedJtis, config] = await Promise.all([revokedList(ctx), boardConfig(ctx, ctx.board)]);
+  const [revokedJtis, config, pending] = await Promise.all([
+    revokedList(ctx),
+    boardConfig(ctx, ctx.board),
+    waitForCommand(ctx, requestedWait(ctx)),
+  ]);
+  const desired = config.update;
+  if (!pending && version && desired && isNewer(desired.version, version)) {
+    const prior = await ctx.db.commands.findOne({ boardId: ctx.board.id, type: 'update' }, { sort: { sequence: -1 } });
+    if (!prior || isNewer(desired.version, prior.meta?.version)) {
+      const campaign = { ...ctx, operationId: `campaign-${desired.version}` };
+      await queueCommand(campaign, { board: ctx.board, type: 'update', subject: ctx.school.id, createdBy: 'system:update', meta: desired });
+    }
+  }
+  const command = await offerCommand(ctx, pending);
   return { serverTime: ctx.now(), command, revokedJtis, config };
+}
+
+function isNewer(next, current) {
+  const parts = (version) => /^\d+\.\d+\.\d+$/.test(version || '') ? version.split('.').map(Number) : null;
+  const target = parts(next);
+  const installed = parts(current);
+  if (!target) return false;
+  if (!installed) return true;
+  const difference = target.findIndex((part, index) => part !== installed[index]);
+  return difference >= 0 && target[difference] > installed[difference];
 }
 
 async function applyAcknowledged(ctx, command) {
@@ -66,22 +98,32 @@ async function applyAcknowledged(ctx, command) {
     await Promise.all([ctx.db.boards.delete({ id: ctx.board.id }), ctx.db.commands.delete({ boardId: ctx.board.id, id: { $ne: command.id } })]);
     return;
   }
-  const unlocking = command.type === 'unlock';
-  await ctx.db.boards.update({ id: ctx.board.id }, { $set: { lastSeenAt: ctx.now(), state: unlocking ? 'unlocked' : 'locked', unlockedUntil: null } });
+  if (command.type !== 'lock' && command.type !== 'unlock') return;
+  const reported = command.observedState || (command.type === 'unlock' ? 'unlocked' : 'locked');
+  const filter = { id: ctx.board.id, ...(command.sequence ? { $or: [{ lastCommandSequence: { $exists: false } }, { lastCommandSequence: { $lt: command.sequence } }] } : {}) };
+  await ctx.db.boards.update(filter, { $set: { lastSeenAt: ctx.now(), state: reported, unlockedUntil: null, ...(command.sequence ? { lastCommandSequence: command.sequence } : {}) } });
 }
 
 async function acknowledge(ctx) {
   const commandId = text(ctx.body.commandId, { min: 1, max: 80 });
-  const command = await ctx.db.commands.findOneAndUpdate({ id: commandId, boardId: ctx.board.id }, { $set: { ackedAt: ctx.now() } });
+  const filter = { id: commandId, boardId: ctx.board.id };
+  const command = await ctx.db.commands.findOne(filter);
   if (!command) throw new ApiError(404, 'not_found');
-  if (ctx.body.ok) await applyAcknowledged(ctx, command);
-  const action = ctx.body.ok ? `command_${command.type}_applied` : `command_${command.type}_rejected`;
+  if (!command.deliveredAt || typeof ctx.body.ok !== 'boolean') throw new ApiError(400, 'validation');
+  if (command.ackedAt && command.accepted === undefined) return { ok: true };
+  const accepted = ctx.body.ok;
+  const ackStatus = accepted ? (command.type === 'update' ? 'scheduled' : 'applied') : 'rejected';
+  const ackReason = typeof ctx.body.reason === 'string' && /^[a-z0-9_]{1,64}$/.test(ctx.body.reason) ? ctx.body.reason : null;
+  const observedState = ['locked', 'unlocked'].includes(ctx.body.state) ? ctx.body.state : null;
+  const stored = command.ackedAt ? command : await ctx.db.commands.findOneAndUpdate(
+    { ...filter, ackedAt: null }, { $set: { ackedAt: ctx.now(), accepted, ackStatus, ackReason, observedState } },
+  ) || await ctx.db.commands.findOne(filter);
+  if (!stored?.ackedAt) throw new ApiError(404, 'not_found');
+  if (stored.accepted) await applyAcknowledged(ctx, stored);
+  ctx.log('command_acknowledged', { commandId, boardId: ctx.board.id, status: stored.ackStatus, reason: stored.ackReason });
+  const action = stored.accepted ? `command_${stored.type}_applied` : `command_${stored.type}_rejected`;
   await writeAudit(ctx.db, ctx.now(), {
-    actor: `board:${ctx.board.id}`,
-    action,
-    boardId: ctx.board.id,
-    method: 'phone',
-    meta: { reason: String(ctx.body.reason || '').slice(0, 80) },
+    actor: `board:${ctx.board.id}`, action, boardId: ctx.board.id, method: 'phone', meta: { commandId, reason: stored.ackReason },
   });
   return { ok: true };
 }
@@ -94,6 +136,7 @@ async function events(ctx) {
       action: String(event.action || 'event').slice(0, 60),
       boardId: ctx.board.id,
       method: 'usb',
+      eventId: typeof event.id === 'string' && /^[a-zA-Z0-9_-]{12,64}$/.test(event.id) ? event.id : null,
       meta: { at: Number(event.at) || null, jti: String(event.jti || '').slice(0, 80), reason: String(event.reason || '').slice(0, 80) },
     })));
   return { accepted: list.length };

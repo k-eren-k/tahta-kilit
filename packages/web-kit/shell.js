@@ -14,26 +14,21 @@ export function watchConnectivity() {
   };
   const verifyOnline = () => {
     if (needsServerSetup()) return;
-    fetch(`${getServerUrl()}/v1/health`, { cache: 'no-store' })
-      .then((res) => {
-        if (res && res.ok) setOffline(false);
+    fetch(`${getServerUrl()}/v1/health/ready`, { cache: 'no-store', signal: AbortSignal.timeout(5000) })
+      .then(async (res) => {
+        const data = await res.json();
+        setOffline(!res.ok || data?.ok !== true);
       })
-      .catch(() => null);
+      .catch(() => setOffline(true));
   };
-  window.addEventListener('online', () => setOffline(false));
+  window.addEventListener('online', verifyOnline);
   window.addEventListener('offline', () => {
     setOffline(true);
     clearTimeout(verifyTimer);
     verifyTimer = setTimeout(verifyOnline, 1500);
   });
   window.addEventListener('tahta:network', (event) => {
-    if (event.detail === true) setOffline(false);
-  });
-  window.addEventListener('unhandledrejection', (event) => {
-    event.preventDefault();
-  });
-  window.addEventListener('error', (event) => {
-    event.preventDefault();
+    setOffline(event.detail !== true);
   });
 }
 

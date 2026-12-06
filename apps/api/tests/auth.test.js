@@ -59,15 +59,31 @@ describe('kimlik doğrulama ve yetkiler', () => {
     assert.equal((await teacher.get('/v1/teacher/boards')).status, 200);
   });
 
-  it('yenileme jetonu döner ve eski jeton tekrar kullanılırsa tüm oturumlar kapanır', async () => {
+  it('eski yenileme jetonu tekrar kullanılırsa sadece o oturum silsilesi kapanır', async () => {
     const client = createApiClient(server.url);
     const login = await client.login('admin', 'mudur', ADMIN_PASSWORD);
     const first = login.json.refreshToken;
+    const separate = await createApiClient(server.url).login('admin', 'mudur', ADMIN_PASSWORD);
     const rotated = await client.post('/v1/auth/refresh', { refreshToken: first });
     assert.equal(rotated.status, 200);
     assert.notEqual(rotated.json.refreshToken, first);
     assert.equal((await client.post('/v1/auth/refresh', { refreshToken: first })).status, 401);
     assert.equal((await client.post('/v1/auth/refresh', { refreshToken: rotated.json.refreshToken })).status, 401);
+    assert.equal((await client.post('/v1/auth/refresh', { refreshToken: separate.json.refreshToken })).status, 200);
+  });
+
+  it('aynı mantıksal yenilemenin kayıp yanıtı güvenle yeniden alınabilir', async () => {
+    const login = await createApiClient(server.url).login('admin', 'mudur', ADMIN_PASSWORD);
+    const send = () => fetch(`${server.url}/v1/auth/refresh`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-operation-id': 'refresh-test-operation' },
+      body: JSON.stringify({ refreshToken: login.json.refreshToken }),
+    });
+    const first = await send();
+    const retry = await send();
+    assert.equal(first.status, 200);
+    assert.equal(retry.status, 200);
+    assert.equal((await first.json()).refreshToken, (await retry.json()).refreshToken);
   });
 
   it('erişim jetonu 15 dakika sonra geçersiz olur, yenileme jetonu yenisini verir', async () => {

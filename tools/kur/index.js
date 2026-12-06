@@ -16,7 +16,7 @@ const CONFIGURED_PROJECT = (process.env.TAHTA_VERCEL_PROJECT || '').trim().toLow
 
 function fail(message, output = '') {
   console.error(`\nHATA: ${message}`);
-  if (output) console.error(output.split('\n').slice(-15).join('\n'));
+  if (output) console.error(output.replace(/mongodb(?:\+srv)?:\/\/\S+/gi, '[MongoDB adresi]').split('\n').slice(-15).join('\n'));
   process.exit(1);
 }
 
@@ -38,7 +38,7 @@ async function askMongoUri(state) {
 function checkDatabase(state) {
   console.log('\nVeritabanı bağlantısı deneniyor ve indeksler oluşturuluyor...');
   const result = run('node', ['apps/api/src/scripts/create-indexes.js'], { cwd: ROOT, env: { MONGODB_URI: state.mongoUri, MONGODB_DB: 'tahtakilit' } });
-  if (!result.ok) fail('Veritabanına bağlanılamadı. Parolayı, kullanıcı adını ve Atlas > Network Access > 0.0.0.0/0 ayarını kontrol edin.', result.output);
+  if (!result.ok) fail('Veritabanına bağlanılamadı. Kimlik bilgilerini ve Atlas ağ erişim ayarlarını kontrol edin.', result.output);
 }
 
 function linkFile(directory) {
@@ -69,7 +69,7 @@ function firstSetup(vercel, directory, state) {
 }
 
 async function deploy(state) {
-  if (!run('npm', ['run', 'build:web'], { cwd: ROOT, inherit: true }).ok) fail('Web arayüzü derlenemedi.');
+  if (!run('npm', ['run', 'build:web'], { cwd: ROOT, inherit: true, env: { TAHTA_API_URL: projectUrl(state) } }).ok) fail('Web arayüzü derlenemedi.');
   if (!run('npm', ['run', 'bundle', '-w', '@tahta/api'], { cwd: ROOT, inherit: true }).ok) fail('API paketi derlenemedi.');
   const directory = prepareDeployDir(ROOT);
   const vercel = createVercel(run, directory);

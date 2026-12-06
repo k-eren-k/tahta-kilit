@@ -6,6 +6,8 @@ import { T } from './tr.js';
 const STATUS_TEXT = { locked: T.statusLocked, unlocked: T.statusUnlocked, offline: T.statusOffline };
 
 function statusInfo(view) {
+  if (view.busy === 'updating') return { text: T.statusUpdating, tone: 'busy' };
+  if (view.busy === 'removing') return { text: T.statusRemoving, tone: 'busy' };
   if (view.busy === 'opening') return { text: T.statusOpening, tone: 'busy' };
   if (view.busy === 'closing') return { text: T.statusClosing, tone: 'busy' };
   return { text: STATUS_TEXT[view.status], tone: view.status };
@@ -35,6 +37,8 @@ export function createBoardCard({ clock, actions, tool }) {
     }
 
     function drawInfo() {
+      if (view.commandStatus === 'offered') return setText(note, T.commandOffered);
+      if (view.commandStatus === 'scheduled') return setText(note, T.commandScheduled);
       if (view.status === 'unlocked') return setText(note, T.openUntilLocked);
       const seen = `${T.lastSeen}: ${relativeTime(view.lastSeenAt, clock.now())}`;
       setText(note, view.status === 'offline' ? `${T.offlineHint} ${seen}` : seen);

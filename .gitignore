@@ -10,3 +10,5 @@ gen/
 .vercel/
 cikti/
 .vercel-deploy
+test-results/
+playwright-report/

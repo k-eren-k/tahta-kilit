@@ -4,10 +4,11 @@ const REQUEST_TIMEOUT_MS = 12_000;
 const RETRY_DELAYS_MS = [350, 900];
 
 export class ClientError extends Error {
-  constructor(code, status, message) {
+  constructor(code, status, message, requestId = null) {
     super(message || code);
     this.code = code;
     this.status = status;
+    this.requestId = requestId;
   }
 }
 
@@ -40,12 +41,13 @@ export function warmServer() {
     if (typeof document !== 'undefined' && document.hidden) return Promise.resolve(null);
     if (needsServerSetup()) return Promise.resolve(null);
     const url = getServerUrl();
-    return fetch(`${url}/v1/health`, { cache: 'no-store' })
-      .then((res) => {
-        if (res && res.ok) notifyNetwork(true);
+    return fetch(`${url}/v1/health/ready`, { cache: 'no-store', signal: AbortSignal.timeout(5000) })
+      .then(async (res) => {
+        const json = await res.json();
+        notifyNetwork(res.ok && json?.ok === true);
         return res;
       })
-      .catch(() => null);
+      .catch(() => notifyNetwork(false));
   };
   ping();
   if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
@@ -63,6 +65,7 @@ export function warmServer() {
 export function createClient(storageKey) {
   let session = readSession();
   let refreshing = null;
+  let refreshOperation = null;
 
   function readSession() {
     try {
@@ -82,14 +85,19 @@ export function createClient(storageKey) {
     }
   }
 
-  async function sendOnce(method, path, body, token) {
+  function operationId() {
+    return Array.from(globalThis.crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
+  }
+
+  async function sendOnce(method, path, body, token, operation) {
     const headers = {};
     if (body !== undefined) headers['content-type'] = 'application/json';
     if (token) headers.authorization = `Bearer ${token}`;
+    if (operation) headers['x-operation-id'] = operation;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
     let response;
-    let json = {};
+    let json = null;
     try {
       response = await fetch(`${getServerUrl()}${path}`, {
         method,
@@ -103,22 +111,28 @@ export function createClient(storageKey) {
         if (error && error.name === 'AbortError') throw error;
       }
     } catch (error) {
+      notifyNetwork(false);
       throw new ClientError(error && error.name === 'AbortError' ? 'timeout' : 'offline', 0);
     } finally {
       clearTimeout(timer);
     }
-    notifyNetwork(true);
-    if (response.ok) return json;
-    const error = json.error || {};
-    throw new ClientError(error.code || 'server_error', response.status, error.message);
+    const requestId = response.headers?.get('x-request-id') || null;
+    const valid = json !== null && typeof json === 'object' && !Array.isArray(json);
+    notifyNetwork(valid && response.status < 500);
+    if (response.ok) {
+      if (!valid) throw new ClientError('invalid_response', response.status, undefined, requestId);
+      return json;
+    }
+    const error = valid ? (json.error || {}) : {};
+    throw new ClientError(error.code || 'server_error', response.status, error.message, requestId);
   }
 
-  async function send(method, path, body, token) {
-    const attempts = RETRY_DELAYS_MS.length + 1;
+  async function send(method, path, body, token, operation) {
+    const attempts = method === 'GET' || operation ? RETRY_DELAYS_MS.length + 1 : 1;
     let lastError;
     for (let index = 0; index < attempts; index += 1) {
       try {
-        return await sendOnce(method, path, body, token);
+        return await sendOnce(method, path, body, token, operation);
       } catch (error) {
         lastError = error;
         const transient = error.code === 'offline' || error.code === 'timeout' || error.status === 502 || error.status === 503 || error.status === 504;
@@ -135,11 +149,17 @@ export function createClient(storageKey) {
       return Promise.reject(new ClientError('unauthorized', 401));
     }
     if (!refreshing) {
-      refreshing = sendOnce('POST', '/v1/auth/refresh', { refreshToken: session.refreshToken })
-        .then(setSession)
+      refreshOperation ||= operationId();
+      const previous = session;
+      refreshing = send('POST', '/v1/auth/refresh', { refreshToken: previous.refreshToken }, null, refreshOperation)
+        .then((next) => {
+          if (session === previous) setSession(next);
+          refreshOperation = null;
+        })
         .catch((error) => {
           if (error.status === 400 || error.status === 401 || error.status === 403) {
             setSession(null);
+            refreshOperation = null;
             if (error.status !== 401) throw new ClientError('unauthorized', 401, error.message);
           }
           throw error;
@@ -178,7 +198,7 @@ export function createClient(storageKey) {
     }
   }
 
-  async function call(method, path, body) {
+  async function call(method, path, body, operation) {
     if (session && session.accessToken && session.refreshToken && isTokenExpired(session.accessToken)) {
       try {
         await refresh();
@@ -188,7 +208,7 @@ export function createClient(storageKey) {
     }
     const usedToken = session && session.accessToken;
     try {
-      return await send(method, path, body, usedToken);
+      return await send(method, path, body, usedToken, operation);
     } catch (error) {
       const expired = error.status === 401 && error.code === 'unauthorized' && session && session.refreshToken;
       if (!expired) throw error;
@@ -196,13 +216,14 @@ export function createClient(storageKey) {
         await refresh();
       }
       if (!session || !session.accessToken) throw new ClientError('unauthorized', 401);
-      return send(method, path, body, session.accessToken);
+      return send(method, path, body, session.accessToken, operation);
     }
   }
 
   return {
     session: () => session,
     peek,
+    getFresh: (path) => call('GET', path),
     get(path) {
       if (!inflight.has(path)) {
         const request = call('GET', path)
@@ -216,6 +237,7 @@ export function createClient(storageKey) {
       return inflight.get(path);
     },
     post: (path, body = {}) => call('POST', path, body),
+    postCommand: (path, body = {}) => call('POST', path, body, operationId()),
     patch: (path, body = {}) => call('PATCH', path, body),
     remove: (path) => call('DELETE', path),
     async login(role, username, password) {
@@ -229,6 +251,7 @@ export function createClient(storageKey) {
     async logout() {
       const refreshToken = session && session.refreshToken;
       setSession(null);
+      refreshOperation = null;
       forgetCache();
       if (refreshToken) await sendOnce('POST', '/v1/auth/logout', { refreshToken }).catch(() => null);
     },

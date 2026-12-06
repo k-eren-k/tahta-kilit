@@ -29,8 +29,8 @@ function isTransientMongoError(error) {
   const name = String(error.name || '');
   const message = String(error.message || '');
   return (
-    name.startsWith('Mongo') ||
-    name.includes('Network') ||
+    name === 'MongoNetworkError' ||
+    name === 'MongoNetworkTimeoutError' ||
     name.includes('ServerSelection') ||
     name.includes('Topology') ||
     name.includes('NotConnected') ||
@@ -79,14 +79,14 @@ export async function createMongoEngine({ uri, dbName }) {
 
   await reconnect();
 
-  async function withRetry(operation) {
+  async function withRetry(operation, readOnly = false) {
     for (let attempt = 0; attempt < 3; attempt += 1) {
       try {
         if (!database) await reconnect();
         return await operation();
       } catch (error) {
         if (error && error.code === DUPLICATE_CODE) throw new DuplicateKeyError();
-        if (attempt < 2 && isTransientMongoError(error)) {
+        if (readOnly && attempt < 2 && isTransientMongoError(error)) {
           await reconnect().catch(() => null);
           continue;
         }
@@ -98,21 +98,27 @@ export async function createMongoEngine({ uri, dbName }) {
   function collection(name) {
     const target = () => database.collection(name);
     return {
-      find: (filter = {}, options = {}) => withRetry(() => applyOptions(target().find(filter, { projection: PROJECTION }), options).toArray()),
-      findOne: (filter = {}, options = {}) => withRetry(() => target().findOne(filter, { projection: PROJECTION, sort: options.sort })),
-      insert: (document) => withRetry(() => target().insertOne({ ...document }).then(() => undefined, translate)),
+      find: (filter = {}, options = {}) => withRetry(() => applyOptions(target().find(filter, { projection: PROJECTION }), options).toArray(), true),
+      findOne: (filter = {}, options = {}) => withRetry(() => target().findOne(filter, { projection: PROJECTION, sort: options.sort }), true),
+      insert: (document) => withRetry(() => target().insertOne({
+        ...document, ...(typeof document.id === 'string' ? { _id: document.id } : {}),
+      }).then(() => undefined, translate)),
       update: (filter, update) => withRetry(() => target().updateOne(filter, update).then((result) => ({ matched: result.matchedCount }))),
       updateMany: (filter, update) => withRetry(() => target().updateMany(filter, update).then((result) => ({ matched: result.matchedCount }))),
       findOneAndUpdate: (filter, update, options = {}) =>
         withRetry(() => target().findOneAndUpdate(filter, update, { returnDocument: 'after', sort: options.sort }).then(withoutId)),
       delete: (filter = {}) => withRetry(() => target().deleteMany(filter).then((result) => ({ deleted: result.deletedCount }))),
-      count: (filter = {}) => withRetry(() => target().countDocuments(filter)),
+      count: (filter = {}) => withRetry(() => target().countDocuments(filter), true),
     };
   }
 
   return {
     kind: 'mongodb',
     collection,
+    async ping() {
+      if (!database) await reconnect();
+      await database.command({ ping: 1 }, { timeoutMS: 1800 });
+    },
     async createIndex(name, keys, options = {}) {
       try {
         if (!database) await reconnect();

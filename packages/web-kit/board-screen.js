@@ -1,6 +1,6 @@
 import { createBoardCard } from './board-card.js';
 import { createEmptyHost } from './board-empty.js';
-import { chipOptions, countBoards, displayBoard, filterBoards, pendingOutcome, PENDING_MS, sortBoards } from './board-view.js';
+import { chipOptions, commandProgress, countBoards, displayBoard, filterBoards, pendingOutcome, PENDING_MS, sortBoards } from './board-view.js';
 import { filterChips } from './choices.js';
 import { h, vibrate } from './dom.js';
 import { searchInput } from './forms.js';
@@ -13,6 +13,7 @@ import { readSet, writeJson } from './storage.js';
 import { showError, toast } from './toast.js';
 import { T } from './tr.js';
 import { skeletons } from './widgets.js';
+import { ClientError } from './api.js';
 
 const REFRESH_MS = 8000;
 
@@ -64,7 +65,9 @@ export function createBoardScreen(screen, options) {
 
   async function send(id, type, body) {
     try {
-      await client.post(commandPath(id, type), body);
+      const pending = state.pending.get(id);
+      const result = await client.postCommand(commandPath(id, type), body);
+      if (state.pending.get(id) === pending) pending.commandId = result.commandId;
       poller.nudge();
     } catch (error) {
       state.pending.delete(id);
@@ -116,20 +119,26 @@ export function createBoardScreen(screen, options) {
     if (onDraw) onDraw(all, counts);
   }
 
-  function settlePending() {
+  async function settlePending() {
+    await Promise.all([...state.pending].map(async ([id, pending]) => {
+      try { await commandProgress(client, listPath, id, pending); } catch (error) {
+        if (error.status === 401) throw error;
+      }
+    }));
     const now = clock.now();
     for (const [id, pending] of [...state.pending]) {
       const outcome = pendingOutcome(state.boards.find((board) => board.id === id), pending, now);
       if (outcome === 'waiting') continue;
       state.pending.delete(id);
       if (outcome === 'expired') toast(T.noResponse, 'error');
+      if (outcome === 'rejected' || outcome === 'superseded') toast(T.commandRejected, 'error');
     }
   }
 
   function accept(data, fresh) {
+    if (!Array.isArray(data.boards)) throw new ClientError('invalid_response', 200);
     if (fresh) clock.update(data.serverTime);
-    state.boards = Array.isArray(data.boards) ? data.boards : [];
-    if (fresh) settlePending();
+    state.boards = data.boards;
     draw();
   }
 
@@ -144,6 +153,8 @@ export function createBoardScreen(screen, options) {
   async function load() {
     try {
       accept(await fetchData(), true);
+      await settlePending();
+      draw();
       consecutiveFailures = 0;
       notice.show(null);
     } catch (error) {
@@ -173,8 +184,8 @@ export function createBoardScreen(screen, options) {
       state.filter = id;
       draw();
     },
-    markLocking(ids) {
-      for (const id of ids) state.pending.set(id, { kind: 'lock', expiresAt: clock.now() + PENDING_MS });
+    track(commands, kind) {
+      for (const { boardId, commandId } of commands) state.pending.set(boardId, { kind, commandId, expiresAt: clock.now() + PENDING_MS });
       draw();
       poller.nudge();
     },

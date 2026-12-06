@@ -1,6 +1,6 @@
 use crate::api::{ApiError, BoardApi};
 use crate::clock::{wall_clock, Clock, NowFn};
-use crate::connection_log::ConnectionLog;
+use crate::Diagnostics;
 use crate::events::EventQueue;
 use crate::http::{Transport, UreqTransport};
 use crate::identity::IdentityStore;
@@ -94,22 +94,42 @@ pub struct Daemon {
     running: Arc<AtomicBool>,
     nudge: Arc<AtomicBool>,
     power_event: AtomicBool,
-    connection_log: Mutex<ConnectionLog>,
+    network_lock: Mutex<()>,
     handles: Mutex<Vec<JoinHandle<()>>>,
 }
 
 impl Daemon {
     pub fn new(options: DaemonOptions) -> Self {
-        let clock = Clock::new(options.data_dir.join("clock.json"), options.system_now);
+        let diagnostics = Arc::new(Diagnostics::new(&options.data_dir));
+        let api_origin = url::Url::parse(&options.api_url).ok()
+            .filter(|url| matches!(url.scheme(), "http" | "https") && url.has_host())
+            .map(|url| url.origin().ascii_serialization());
+        diagnostics.event("startup", serde_json::json!({
+            "apiOrigin": api_origin,
+            "apiAddressSource": if std::env::var("API_URL").is_ok_and(|value| !value.trim().is_empty()) { "runtime" } else { "build_default" },
+        }));
+        let clock = Clock::with_diagnostics(options.data_dir.join("clock.json"), options.system_now, diagnostics.clone());
         let installed_at = load_or_record_installed_at(&options.data_dir, clock.now());
         let identity_store = IdentityStore::new(&options.data_dir);
         let revoked = identity_store.load_revoked();
+        if let Err(ref error) = revoked {
+            diagnostics.failure("revocations_read", &format!("{:?}", error.kind()), serde_json::json!({}));
+        }
+        let revocations_ready = revoked.is_ok();
+        let receipts = crate::store::read_json_checked(&options.data_dir.join("command-receipts.json"));
+        if let Err(ref error) = receipts {
+            diagnostics.failure("receipts_read", &format!("{:?}", error.kind()), serde_json::json!({}));
+        }
         let core = Core {
-            rt: Mutex::new(fresh_runtime(revoked)),
+            rt: Mutex::new(fresh_runtime(revoked.unwrap_or_default(), revocations_ready)),
             api: BoardApi::new(&options.api_url, options.transport, clock.clone(), options.long_poll_ms),
             clock,
             identity_store,
             events: EventQueue::new(&options.data_dir),
+            receipts: Mutex::new(receipts.ok().map(Option::unwrap_or_default)),
+            updater: crate::update::Updater::new(&options.data_dir, diagnostics.clone()),
+            diagnostics,
+            data_dir: options.data_dir,
             hostname: options.hostname,
             usb_provider: options.usb_provider,
             read_key: options.read_key_file,
@@ -121,7 +141,7 @@ impl Daemon {
             running: Arc::new(AtomicBool::new(false)),
             nudge: Arc::new(AtomicBool::new(false)),
             power_event: AtomicBool::new(false),
-            connection_log: Mutex::new(ConnectionLog::new(&options.data_dir)),
+            network_lock: Mutex::new(()),
             handles: Mutex::new(Vec::new()),
         }
     }
@@ -150,12 +170,21 @@ impl Daemon {
         };
         if changed {
             self.nudge.store(true, Ordering::SeqCst);
+            let _network = self.network_lock.lock().unwrap_or_else(|error| error.into_inner());
             self.record_network_result(sync_state_now(&self.core));
         }
     }
 
     pub fn state(&self) -> State {
         self.core.runtime().state
+    }
+
+    pub fn report_window(&self, screen: &str, applied: bool) {
+        let screen = match screen {
+            "locked" => "locked", "unlocked" => "unlocked", "pairing" => "pairing", _ => return,
+        };
+        let mut rt = self.core.runtime();
+        rt.window_status = Some((screen, applied, Instant::now()));
     }
 
     pub fn view(&self) -> View {
@@ -184,12 +213,20 @@ impl Daemon {
         rt.unlocked_until = 0;
         rt.last_tick_mono = None;
         rt.last_tick_wall = None;
-        rt.identity = self.core.identity_store.load();
+        match self.core.identity_store.load() {
+            Ok(identity) => rt.identity = identity,
+            Err(error) => {
+                rt.identity = None;
+                let failure = ApiError::storage("identity/load", error);
+                self.core.diagnostics.failure("identity_load", &failure.to_string(), failure.diagnostic_fields());
+            }
+        }
         let paired = rt.identity.as_ref().is_some_and(|identity| identity.is_paired());
         rt.dispatch(if paired { Event::IdentityPresent } else { Event::IdentityMissing });
     }
 
     pub fn network_step(&self) {
+        let _network = self.network_lock.lock().unwrap_or_else(|error| error.into_inner());
         let state = self.core.runtime().state;
         let outcome = match state {
             State::Boot => {
@@ -203,15 +240,14 @@ impl Daemon {
     }
 
     fn record_network_result(&self, outcome: Result<(), ApiError>) {
-        let mut log = self.connection_log.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         if let Err(error) = outcome {
             let mut rt = self.core.runtime();
             rt.online = false;
             rt.failures = rt.failures.saturating_add(1);
             drop(rt);
-            log.failed(&error);
+            self.core.diagnostics.network_failure(&error);
         } else if self.core.runtime().online {
-            log.recovered();
+            self.core.diagnostics.network_recovered();
         }
     }
 
@@ -283,21 +319,25 @@ impl Daemon {
         let mut handles = self.handles.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         handles.push(thread::spawn(move || {
             while local.running.load(Ordering::SeqCst) {
-                let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                     local.local_step();
-                }));
+                })).is_err() {
+                    local.core.diagnostics.failure("worker_panic", "local", serde_json::json!({}));
+                }
                 sleep_while_running(&local.running, None, LOCAL_TICK_MS);
             }
         }));
         handles.push(thread::spawn(move || {
             while network.running.load(Ordering::SeqCst) {
                 let mut delay = 1000;
-                let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                     network.nudge.store(false, Ordering::SeqCst);
                     let before = network.state();
                     network.network_step();
                     delay = if network.state() == before { network.delay() } else { 0 };
-                }));
+                })).is_err() {
+                    network.core.diagnostics.failure("worker_panic", "network", serde_json::json!({}));
+                }
                 sleep_while_running(&network.running, Some(&network.nudge), delay);
             }
         }));

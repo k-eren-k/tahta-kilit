@@ -9,7 +9,8 @@ export function errorMessage(error) {
   if (error && error.code === 'offline') return T.offlineError;
   if (error && error.code === 'timeout') return T.timeoutError;
   const message = error && error.message;
-  return message && message !== error.code ? message : T.genericError;
+  const text = error?.code === 'invalid_response' ? 'Sunucu beklenen yanıtı vermedi.' : (message && message !== error.code ? message : T.genericError);
+  return error?.requestId ? `${text} İstek ${error.requestId}` : text;
 }
 
 function dismiss(node) {

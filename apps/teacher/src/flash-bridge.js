@@ -16,7 +16,7 @@ export function flashSupported() {
 function call(start) {
   counter += 1;
   const id = `u${counter}`;
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       waiting.delete(id);
       resolve({ error: 'timeout' });
@@ -25,12 +25,17 @@ function call(start) {
       clearTimeout(timer);
       resolve(body);
     });
-    start(id);
+    try { start(id); } catch (error) {
+      clearTimeout(timer);
+      waiting.delete(id);
+      reject(error);
+    }
   });
 }
 
 export async function listDrives() {
   const body = await call((id) => window.TahtaUsb.list(id));
+  if (body.error) throw Object.assign(new Error(body.error), { code: body.error });
   return Array.isArray(body.drives) ? body.drives : [];
 }
 

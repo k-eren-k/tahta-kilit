@@ -51,6 +51,8 @@ function noticeFor(kind) {
   if (kind === 'usb_denied') return { text: tr.usbDenied, tone: 'notice-danger' };
   if (kind === 'usb_blocked') return { text: tr.usbBlocked, tone: 'notice-warning' };
   if (kind === 'code_wrong') return { text: tr.codeWrong, tone: 'notice-danger' };
+  if (kind === 'code_connection_error') return { text: tr.codeConnectionError, tone: 'notice-warning' };
+  if (kind === 'code_response_error') return { text: tr.codeResponseError, tone: 'notice-warning' };
   if (kind === 'code_blocked') return { text: tr.codeBlocked, tone: 'notice-warning' };
   return null;
 }

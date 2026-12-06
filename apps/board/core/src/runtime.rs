@@ -1,10 +1,12 @@
 use crate::api::BoardApi;
 use crate::clock::Clock;
 use crate::events::EventQueue;
+use crate::Diagnostics;
 use crate::identity::{Identity, IdentityStore};
 use crate::machine::{transition, Event, State};
 use crate::usb_drives::UsbProvider;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Instant, SystemTime};
 
@@ -38,11 +40,13 @@ pub struct Runtime {
     pub failures: u32,
     pub notice: Option<Notice>,
     pub revoked: HashSet<String>,
+    pub revocations_ready: bool,
     pub seen_jtis: HashSet<String>,
     pub usb: UsbState,
     pub last_tick_mono: Option<Instant>,
     pub last_tick_wall: Option<SystemTime>,
     pub locked_since: Option<Instant>,
+    pub window_status: Option<(&'static str, bool, Instant)>,
 }
 
 impl Runtime {
@@ -61,6 +65,10 @@ pub struct Core {
     pub api: BoardApi,
     pub identity_store: IdentityStore,
     pub events: EventQueue,
+    pub diagnostics: std::sync::Arc<Diagnostics>,
+    pub receipts: Mutex<Option<HashMap<String, crate::command::Receipt>>>,
+    pub data_dir: PathBuf,
+    pub(crate) updater: std::sync::Arc<crate::update::Updater>,
     pub hostname: String,
     pub usb_provider: Box<dyn UsbProvider>,
     pub read_key: KeyReader,
@@ -73,7 +81,7 @@ impl Core {
     }
 }
 
-pub fn fresh_runtime(revoked: HashSet<String>) -> Runtime {
+pub fn fresh_runtime(revoked: HashSet<String>, revocations_ready: bool) -> Runtime {
     Runtime {
         state: State::Boot,
         identity: None,
@@ -84,10 +92,12 @@ pub fn fresh_runtime(revoked: HashSet<String>) -> Runtime {
         failures: 0,
         notice: None,
         revoked,
+        revocations_ready,
         seen_jtis: HashSet::new(),
         usb: UsbState::default(),
         last_tick_mono: None,
         last_tick_wall: None,
         locked_since: Some(Instant::now()),
+        window_status: None,
     }
 }

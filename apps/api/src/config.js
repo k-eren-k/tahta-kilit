@@ -15,6 +15,7 @@ export function configFromEnv(env = process.env) {
     accessTokenSecret: env.ACCESS_TOKEN_SECRET || null,
     corsOrigins: [...DEFAULT_ORIGINS, ...list(env.CORS_ORIGINS)],
     production: env.NODE_ENV === 'production',
+    requireMongo: env.TAHTA_REQUIRE_MONGODB === 'true' || (env.VERCEL === '1' && env.NODE_ENV === 'production'),
   };
 }
 

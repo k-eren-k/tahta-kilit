@@ -16,5 +16,6 @@ export function shouldAutoLock(config, unlockedAtMs, nowMs) {
   const limit = new Date(unlockedAtMs);
   const [hours, minutes] = config.autoLockAt.split(':').map(Number);
   limit.setHours(hours, minutes, 0, 0);
-  return unlockedAtMs < limit.getTime() && nowMs >= limit.getTime();
+  if (unlockedAtMs >= limit.getTime()) limit.setDate(limit.getDate() + 1);
+  return nowMs >= limit.getTime();
 }

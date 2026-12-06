@@ -19,7 +19,8 @@ describe('tahta görünümü', () => {
     const pending = { kind: 'unlock', expiresAt: NOW + PENDING_MS };
     assert.equal(pendingOutcome(lockedBoard, undefined, NOW), 'none');
     assert.equal(pendingOutcome(lockedBoard, pending, NOW + 1000), 'waiting');
-    assert.equal(pendingOutcome(unlockedBoard, pending, NOW + 1000), 'done');
+    assert.equal(pendingOutcome(unlockedBoard, pending, NOW + 1000), 'waiting');
+    assert.equal(pendingOutcome(unlockedBoard, { ...pending, status: 'applied' }, NOW + 1000), 'done');
     assert.equal(pendingOutcome(lockedBoard, pending, NOW + PENDING_MS + 1), 'expired');
   });
 
@@ -27,17 +28,18 @@ describe('tahta görünümü', () => {
     const pending = { kind: 'lock', expiresAt: NOW + PENDING_MS };
     assert.equal(pendingOutcome(unlockedBoard, pending, NOW + 1000), 'waiting');
     assert.equal(pendingOutcome(unlockedBoard, pending, NOW + PENDING_MS + 1), 'expired');
-    assert.equal(pendingOutcome(lockedBoard, pending, NOW + 1000), 'done');
-    assert.equal(pendingOutcome(offlineBoard, pending, NOW + 1000), 'done');
-    assert.equal(pendingOutcome(undefined, pending, NOW + 1000), 'done');
+    assert.equal(pendingOutcome(lockedBoard, pending, NOW + 1000), 'waiting');
+    assert.equal(pendingOutcome(offlineBoard, pending, NOW + 1000), 'waiting');
+    assert.equal(pendingOutcome(undefined, pending, NOW + 1000), 'waiting');
+    assert.equal(pendingOutcome(offlineBoard, { ...pending, status: 'rejected' }, NOW + 1000), 'rejected');
   });
 
   it('bekleyen işlemi ara durum olarak gösterir', () => {
     const opening = displayBoard(lockedBoard, { kind: 'unlock', expiresAt: NOW + PENDING_MS }, NOW);
-    assert.deepEqual([opening.status, opening.busy], ['unlocked', 'opening']);
+    assert.deepEqual([opening.status, opening.busy], ['locked', 'opening']);
     const closing = displayBoard(unlockedBoard, { kind: 'lock', expiresAt: NOW + PENDING_MS }, NOW);
-    assert.deepEqual([closing.status, closing.busy], ['locked', 'closing']);
-    assert.equal(displayBoard(lockedBoard, { kind: 'lock', expiresAt: NOW + PENDING_MS }, NOW).busy, null);
+    assert.deepEqual([closing.status, closing.busy], ['unlocked', 'closing']);
+    assert.equal(displayBoard(lockedBoard, { kind: 'lock', status: 'applied', expiresAt: NOW + PENDING_MS }, NOW).busy, null);
   });
 
   it('favorileri öne alır, sırayı bozmaz', () => {

@@ -32,6 +32,8 @@ pub struct Payload {
     pub exp: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dur: Option<i64>,
+    #[serde(default, rename = "updateHash", skip_serializing_if = "Option::is_none")]
+    pub update_hash: Option<String>,
 }
 
 pub struct Context<'a> {

@@ -469,7 +469,7 @@
     <div class="glass-card kpi">
       <div class="kpi-top"><span>API Servisi</span><span id="apiDot" class="dot warn"></span></div>
       <div id="apiState" class="kpi-val">Bekleniyor</div>
-      <div class="kpi-sub"><span>Başarım</span><b id="successRate">%100</b></div>
+      <div class="kpi-sub"><span>Hazır olma</span><b id="readyState">—</b></div>
     </div>
     <div class="glass-card kpi">
       <div class="kpi-top"><span>Veri Deposu</span><span id="dbDot" class="dot warn"></span></div>
@@ -481,37 +481,13 @@
       <div id="netLatency" class="kpi-val">—</div>
       <div class="kpi-sub"><span>Ortalama</span><b id="netAvg">—</b></div>
     </div>
-    <div class="glass-card kpi">
-      <div class="kpi-top"><span>Çalışma Süresi</span><span class="dot ok"></span></div>
-      <div id="uptimeMain" class="kpi-val">—</div>
-      <div class="kpi-sub"><span>Bellek</span><b id="memMain">—</b></div>
-    </div>
   </section>
 
   <section class="bento">
     <div class="glass-card panel">
       <div class="panel-head">
-        <h2 class="panel-title">Okul ve Tahta Dağılımı</h2>
+        <h2 class="panel-title">Yanıt Süresi</h2>
         <span id="syncTime" class="panel-meta">Son kontrol: —</span>
-      </div>
-      <div class="donut-wrap">
-        <div class="donut-box">
-          <svg class="donut-svg" viewBox="0 0 120 120">
-            <circle cx="60" cy="60" r="46" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="12" />
-            <circle id="ringUnlocked" cx="60" cy="60" r="46" fill="none" stroke="#34d399" stroke-width="12" stroke-linecap="round" stroke-dasharray="0 289" />
-            <circle id="ringLocked" cx="60" cy="60" r="46" fill="none" stroke="#22d3ee" stroke-width="12" stroke-linecap="round" stroke-dasharray="0 289" />
-          </svg>
-          <div class="donut-center">
-            <div id="boardTotal" class="donut-num">0</div>
-            <div class="donut-lbl">Tahta</div>
-          </div>
-        </div>
-        <div class="mini-grid">
-          <div class="mini-stat"><div class="mini-name">Açık Tahta</div><div id="boardUnlocked" class="mini-val ok">—</div></div>
-          <div class="mini-stat"><div class="mini-name">Kilitli Tahta</div><div id="boardLocked" class="mini-val cyan">—</div></div>
-          <div class="mini-stat"><div class="mini-name">Çevrimdışı</div><div id="boardOffline" class="mini-val">—</div></div>
-          <div class="mini-stat"><div class="mini-name">Öğretmen / USB</div><div id="teacherUsb" class="mini-val">—</div></div>
-        </div>
       </div>
       <div class="spark-box">
         <div class="spark-head">
@@ -533,20 +509,12 @@
 
     <div class="glass-card panel">
       <div class="panel-head">
-        <h2 class="panel-title">Sunucu ve Uç Noktalar</h2>
-        <span id="regionInfo" class="panel-meta">—</span>
+        <h2 class="panel-title">Servis Teşhisi</h2>
       </div>
       <div class="kv-list">
-        <div class="kv-row"><span class="kv-k">Sunucu Saati</span><span id="serverTime" class="kv-v">—</span></div>
-        <div class="kv-row"><span class="kv-k">Çalışma Ortamı</span><span id="runtimeInfo" class="kv-v">—</span></div>
-        <div class="kv-row"><span class="kv-k">İşlenen İstek</span><span id="reqInfo" class="kv-v">—</span></div>
-        <div class="kv-row"><span class="kv-k">Eşleşme / Denetim</span><span id="auditInfo" class="kv-v">—</span></div>
-      </div>
-      <div class="ep-grid">
-        <div class="ep-item"><span class="ep-path">GET /v1/health</span><span class="ep-badge" data-ep>Aktif</span></div>
-        <div class="ep-item"><span class="ep-path">POST /v1/board/poll</span><span class="ep-badge" data-ep>Aktif</span></div>
-        <div class="ep-item"><span class="ep-path">POST /v1/auth/login</span><span class="ep-badge" data-ep>Aktif</span></div>
-        <div class="ep-item"><span class="ep-path">GET /v1/teacher/daily-code</span><span class="ep-badge" data-ep>Aktif</span></div>
+        <div class="kv-row"><span class="kv-k">Sunucu saati</span><span id="serverTime" class="kv-v">—</span></div>
+        <div class="kv-row"><span class="kv-k">İstek kimliği</span><span id="requestId" class="kv-v">—</span></div>
+        <div class="kv-row"><span class="kv-k">Ayrıntılar</span><a href="/idare/">Yönetici paneli</a></div>
       </div>
     </div>
   </section>
@@ -620,35 +588,19 @@
     $('sparkArea').setAttribute('d', area);
   }
 
-  function renderOverview(overview) {
-    if (!overview || !overview.boards) return;
-    const b = overview.boards;
-    const total = Number(b.total) || 0;
-    const unlocked = Number(b.unlocked) || 0;
-    const locked = Number(b.locked) || 0;
-    const offline = Number(b.offline) || 0;
-
-    $('boardTotal').textContent = String(total);
-    $('boardUnlocked').textContent = String(unlocked);
-    $('boardLocked').textContent = String(locked);
-    $('boardOffline').textContent = String(offline);
-    $('teacherUsb').textContent = String(overview.teachers ?? 0) + ' / ' + String(overview.activeKeys ?? 0);
-    $('auditInfo').textContent = (overview.pendingPairings ?? 0) + ' eşleşme · ' + (overview.audits ?? 0) + ' kayıt';
-
-    const unlockedLen = total > 0 ? (unlocked / total) * CIRCUMFERENCE : 0;
-    const lockedLen = total > 0 ? (locked / total) * CIRCUMFERENCE : 0;
-    $('ringUnlocked').setAttribute('stroke-dasharray', unlockedLen + ' ' + CIRCUMFERENCE);
-    $('ringLocked').setAttribute('stroke-dasharray', lockedLen + ' ' + CIRCUMFERENCE);
-    $('ringLocked').setAttribute('stroke-dashoffset', String(-unlockedLen));
-  }
-
   async function checkHealth() {
     const t0 = performance.now();
     const nowLabel = new Date().toLocaleTimeString('tr-TR');
+    let live = false;
     try {
-      const res = await fetch('/v1/health', { cache: 'no-store', headers: { accept: 'application/json' } });
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const data = await res.json();
+      const options = { cache: 'no-store', headers: { accept: 'application/json' }, signal: AbortSignal.timeout(7000) };
+      const [liveness, res] = await Promise.allSettled([fetch('/v1/health/live', options), fetch('/v1/health/ready', options)]);
+      live = liveness.status === 'fulfilled' && liveness.value.ok && (await liveness.value.json().catch(() => null))?.ok === true;
+      if (res.status !== 'fulfilled') throw new Error('Ağ hatası');
+      $('requestId').textContent = res.value.headers.get('x-request-id') || '—';
+      const data = await res.value.json();
+      if (!res.value.ok || data.ok !== true || typeof data.dbLatencyMs !== 'number') throw new Error(data?.error?.code || 'Geçersiz sağlık yanıtı');
+
       const rtt = Math.max(1, Math.round(performance.now() - t0));
       latestJson = data;
 
@@ -670,34 +622,25 @@
       const isMongo = data.storage === 'mongodb';
       $('dbDot').className = isMongo ? 'dot ok' : 'dot warn';
       $('dbState').textContent = isMongo ? 'MongoDB' : data.storage === 'memory' ? 'Bellek' : String(data.storage || '—');
-      $('dbLatency').textContent = data.dbLatencyMs != null ? data.dbLatencyMs + ' ms' : '< 1 ms';
+      $('dbLatency').textContent = data.dbLatencyMs + ' ms';
+      $('readyState').textContent = 'Hazır';
 
       $('netLatency').textContent = rtt + ' ms';
       $('netAvg').textContent = avg + ' ms';
-      $('uptimeMain').textContent = formatUptime(data.uptimeSeconds);
-      $('memMain').textContent = data.memory ? data.memory.rssMb + ' MB' : '—';
-
-      if (data.version) $('versionTag').textContent = 'v' + data.version;
       $('syncTime').textContent = 'Son kontrol: ' + nowLabel;
       $('serverTime').textContent = data.serverTime ? new Date(data.serverTime).toLocaleString('tr-TR') : '—';
-      $('runtimeInfo').textContent = [data.version && 'v' + data.version, data.node && 'Node ' + data.node].filter(Boolean).join(' · ') || '—';
-      $('regionInfo').textContent = [data.region || 'yerel', data.platform].filter(Boolean).join(' · ') || '—';
-
-      if (data.stats) {
-        $('successRate').textContent = '%' + (data.stats.successRate ?? 100);
-        $('reqInfo').textContent = data.stats.requests + ' istek · ' + data.stats.errors + ' hata';
-      }
-
-      renderOverview(data.overview);
-      setEndpoints(true);
     } catch (err) {
       $('heroCard').className = 'glass-card hero state-bad';
-      $('heroTitle').textContent = 'Bağlantı Kesintisi';
+      $('heroTitle').textContent = live ? 'Servis hazır değil' : 'Bağlantı kesintisi';
       $('heroSub').textContent = 'Sunucu yanıt vermedi (' + (err && err.message ? err.message : 'ağ hatası') + ')';
       $('apiDot').className = 'dot bad';
-      $('apiState').textContent = 'Çevrimdışı';
+      $('apiState').textContent = live ? 'İşlem çalışıyor' : 'Çevrimdışı';
+      $('readyState').textContent = 'Hazır değil';
+      $('dbDot').className = 'dot bad';
+      $('dbState').textContent = 'Doğrulanamadı';
+      $('dbLatency').textContent = '—';
       $('alertBox').hidden = false;
-      setEndpoints(false);
+
     }
   }
 

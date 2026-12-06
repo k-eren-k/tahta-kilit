@@ -41,8 +41,30 @@ pub fn should_auto_lock(config: Option<&BoardConfig>, unlocked_at_ms: i64, now_m
         .and_then(|date| date.with_minute(minutes % 60))
         .and_then(|date| date.with_second(0))
         .and_then(|date| date.with_nanosecond(0));
-    match limit {
-        Some(limit) => unlocked_at_ms < limit.timestamp_millis() && now_ms >= limit.timestamp_millis(),
-        None => false,
+    let Some(limit) = limit else { return false; };
+    if unlocked_at_ms < limit.timestamp_millis() {
+        return now_ms >= limit.timestamp_millis();
+    }
+    let next = start.date_naive().succ_opt()
+        .and_then(|date| date.and_hms_opt(minutes / 60, minutes % 60, 0))
+        .and_then(|date| Local.from_local_datetime(&date).earliest());
+    next.is_some_and(|date| now_ms >= date.timestamp_millis())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tahta_common::SchoolHours;
+
+    #[test]
+    fn after_hours_opening_locks_at_next_deadline() {
+        let config = BoardConfig {
+            class_name: "Fixture".into(),
+            school_hours: SchoolHours { start: "07:00".into(), end: "17:00".into(), days: (0..7).collect() },
+            auto_lock_at: Some("17:00".into()), signing_keys: Vec::new(), update: None,
+        };
+        let time = |day, hour, minute| Local.with_ymd_and_hms(2026, 12, day, hour, minute, 0).single().unwrap().timestamp_millis();
+        assert!(!should_auto_lock(Some(&config), time(6, 18, 0), time(7, 16, 59)));
+        assert!(should_auto_lock(Some(&config), time(6, 18, 0), time(7, 17, 0)));
     }
 }

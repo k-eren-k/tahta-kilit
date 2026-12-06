@@ -1,9 +1,9 @@
 import { h } from '@tahta/web-kit/dom.js';
 import { iconBadge, listOf, row } from '@tahta/web-kit/rows.js';
-import { infoSheet } from '@tahta/web-kit/sheets.js';
+import { confirmSheet, infoSheet } from '@tahta/web-kit/sheets.js';
 import { showError, toast } from '@tahta/web-kit/toast.js';
 import { T } from '@tahta/web-kit/tr.js';
-import { canShareKeyFile, downloadKeyFile, shareKeyFile } from '@tahta/web-kit/key-file.js';
+import { canShareKeyFile, canVerifyKeySave, downloadKeyFile, shareKeyFile } from '@tahta/web-kit/key-file.js';
 import { flashSupported, listDrives, writeKey } from './flash-bridge.js';
 
 const CACHE_PREFIX = 'tahtakilit.teacher.usbKey.';
@@ -34,20 +34,22 @@ function writeCachedKey(client, issued) {
   } catch {}
 }
 
-export async function warmFlashKey(client) {
-  if (readCachedKey(client)) return;
-  try {
-    const issued = await client.post('/v1/teacher/usb-keys/issue', {});
-    writeCachedKey(client, issued);
-  } catch {}
-}
-
 async function resolveKey(client) {
   const cached = readCachedKey(client);
   if (cached) return cached;
-  const issued = await client.post('/v1/teacher/usb-keys/issue', {});
+  const issued = await client.post('/v1/teacher/usb-keys/issue', { prepare: true });
   writeCachedKey(client, issued);
   return issued;
+}
+
+async function activate(client, issued, verified) {
+  if (!issued.pending) return true;
+  if (!verified && !(await confirmSheet({
+    title: T.flashTitle, message: T.flashConfirmSaved, confirmLabel: T.flashActivate,
+  }))) return false;
+  await client.post(`/v1/teacher/usb-keys/${encodeURIComponent(issued.jti)}/activate`, {});
+  writeCachedKey(client, { ...issued, pending: false });
+  return true;
 }
 
 function failureText(code) {
@@ -57,18 +59,21 @@ function failureText(code) {
 }
 
 async function issueAndWrite(client, drive, handle) {
-  let issued;
   try {
-    issued = await resolveKey(client);
+    const issued = await resolveKey(client);
+    const result = await writeKey(drive.id, issued.token);
+    if (!result.ok) {
+      toast(failureText(result.error), 'error');
+      return false;
+    }
+    if (!(await activate(client, issued, true))) return false;
+    handle.close();
+    toast(T.flashWritten(drive.name), 'success');
+    return true;
   } catch (error) {
     showError(error);
     return false;
   }
-  const result = await writeKey(drive.id, issued.token);
-  if (!result.ok) return toast(failureText(result.error), 'error') || false;
-  handle.close();
-  toast(T.flashWritten(drive.name), 'success');
-  return true;
 }
 
 function driveRows(drives, onPick) {
@@ -87,7 +92,7 @@ export function openFlashSheet(client) {
     busy = true;
     try {
       const issued = await resolveKey(client);
-      if (await downloadKeyFile(issued)) {
+      if ((await downloadKeyFile(issued)) && (await activate(client, issued, canVerifyKeySave()))) {
         handle.close();
         toast(T.flashDownloadSaved, 'success');
       }
@@ -103,9 +108,9 @@ export function openFlashSheet(client) {
     busy = true;
     try {
       const issued = await resolveKey(client);
-      if (canShareKeyFile(issued) && (await shareKeyFile(issued))) {
+      if (canShareKeyFile(issued) && (await shareKeyFile(issued)) && (await activate(client, issued, false))) {
         handle.close();
-      } else if (await downloadKeyFile(issued)) {
+      } else if (!canShareKeyFile(issued) && (await downloadKeyFile(issued)) && (await activate(client, issued, canVerifyKeySave()))) {
         handle.close();
         toast(T.flashDownloadSaved, 'success');
       }
@@ -131,7 +136,11 @@ export function openFlashSheet(client) {
       return;
     }
     show(h('div', { class: 'stack' }, actionButtons(), h('p', { class: 'muted' }, T.flashSearching)));
-    const drives = await listDrives();
+    let drives;
+    try { drives = await listDrives(); } catch (error) {
+      return show(h('div', { class: 'stack' }, actionButtons(), h('p', { role: 'alert' }, error.code === 'timeout' ? T.flashTimeout : T.flashScanFailed),
+        h('button', { type: 'button', class: 'btn btn-tonal', onClick: scan }, T.flashRescan)));
+    }
     if (drives.length === 0) {
       return show(
         h(

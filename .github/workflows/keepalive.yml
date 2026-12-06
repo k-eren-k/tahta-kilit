@@ -14,13 +14,9 @@ jobs:
         env:
           CONFIGURED_URL: ${{ vars.API_URL }}
         run: |
-          URL=""
-          if [ -f api-url.txt ]; then
+          URL="$CONFIGURED_URL"
+          if [ -z "$URL" ] && [ -f api-url.txt ]; then
             URL="$(head -n 1 api-url.txt | tr -d '\r\n ')"
           fi
-          if [ -z "$URL" ]; then
-            URL="$CONFIGURED_URL"
-          fi
-          if [ -n "$URL" ]; then
-            curl -fsS --max-time 20 "${URL%/}/v1/health" > /dev/null || true
-          fi
+          test -n "$URL"
+          curl -fsS --max-time 10 "${URL%/}/v1/health/ready" | jq -e '.ok == true and .storage == "mongodb" and (.dbLatencyMs | type == "number")'

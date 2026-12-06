@@ -16,6 +16,7 @@ pub struct Request {
 pub struct Response {
     pub status: u16,
     pub body: String,
+    pub request_id: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -96,7 +97,10 @@ impl Transport for UreqTransport {
         let outcome = if request.body.is_empty() { call.call() } else { call.send_string(&request.body) };
         let response = outcome.or_any_status().map_err(TransportError::from_ureq)?;
         let status = response.status();
+        let request_id = response.header("x-request-id")
+            .filter(|value| value.len() <= 64 && value.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-'))
+            .map(str::to_string);
         let body = response.into_string().map_err(|error| TransportError::from_io(&error))?;
-        Ok(Response { status, body })
+        Ok(Response { status, body, request_id })
     }
 }

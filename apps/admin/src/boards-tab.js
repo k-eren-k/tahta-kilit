@@ -26,7 +26,7 @@ export function renderBoards(screen, { client, context, onSessionEnd }) {
           const done = await actions.updateAll({});
           if (done) {
             toast(A.updateAllDone);
-            controller.refresh();
+            controller.track(done.commands || [], 'update');
           }
         } catch (error) {
           if (error.status === 401) onSessionEnd();
@@ -42,7 +42,7 @@ export function renderBoards(screen, { client, context, onSessionEnd }) {
       onPair: async (code, className) => {
         const result = await actions.pair(code, className);
         toast(A.boardAdded);
-        controller.refresh();
+        controller.track([{ boardId: view.id, commandId: done.commandId }], 'uninstall');
         return result;
       },
     });
@@ -68,7 +68,7 @@ export function renderBoards(screen, { client, context, onSessionEnd }) {
         const done = await actions.update(view.id, {});
         if (done) {
           toast(A.updateSent);
-          controller.refresh();
+          controller.track([{ boardId: view.id, commandId: done.commandId }], 'update');
         }
       } catch (error) {
         if (error.status === 401) onSessionEnd();

@@ -39,6 +39,7 @@ export async function submitCode(rt, code) {
     const removal = code.length === 8;
     const response = await (removal ? rt.api.submitRemoval(code) : rt.api.submitCode(code));
     if (response.command.type === (removal ? 'uninstall' : 'unlock') && decide(rt, response.command).accepted) {
+      if (removal) await rt.api.acknowledge(response.command.id, true, '');
       if (removal && rt.onUninstall) rt.onUninstall();
       return true;
     }

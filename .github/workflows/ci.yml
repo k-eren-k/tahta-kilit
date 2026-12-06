@@ -36,3 +36,49 @@ jobs:
       - name: Web uygulamalarını derle
         if: runner.os == 'Linux'
         run: npm run build:web
+
+  mongo:
+    name: MongoDB ve arıza toparlanması
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    services:
+      mongo:
+        image: mongo:8.0
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand({ping:1}).ok' localhost:27017/test"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      TEST_MONGODB_URI: mongodb://127.0.0.1:27017
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: node tools/ci/mongo-recovery.mjs
+        env:
+          TEST_MONGO_CONTAINER: ${{ job.services.mongo.id }}
+
+  browser:
+    name: Tarayıcı ve Android köprü senaryoları
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:web
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test tests/browser --workers=1
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-failures
+          path: test-results

@@ -24,15 +24,20 @@ export async function shareKeyFile(issued) {
   try {
     await navigator.share({ files: [asFile(issued)], title: issued.fileName });
     return true;
-  } catch (error) {
-    return Boolean(error) && error.name === 'AbortError';
+  } catch {
+    return false;
   }
 }
 
 function saveWithAndroid(issued) {
   const id = `f${++counter}`;
   return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      waiting.delete(id);
+      reject(Object.assign(new Error('timeout'), { code: 'timeout' }));
+    }, 30_000);
     waiting.set(id, (body) => {
+      clearTimeout(timer);
       if (body.ok) resolve(true);
       else if (body.cancelled) resolve(false);
       else reject(new Error(body.error || 'File save failed'));
@@ -40,14 +45,19 @@ function saveWithAndroid(issued) {
     try {
       window.TahtaKeyFile.save(id, issued.fileName, issued.token);
     } catch (error) {
+      clearTimeout(timer);
       waiting.delete(id);
       reject(error);
     }
   });
 }
 
+export function canVerifyKeySave() {
+  return typeof window.TahtaKeyFile === 'object' && window.TahtaKeyFile !== null;
+}
+
 export function downloadKeyFile(issued) {
-  if (typeof window.TahtaKeyFile === 'object' && window.TahtaKeyFile !== null) return saveWithAndroid(issued);
+  if (canVerifyKeySave()) return saveWithAndroid(issued);
   const url = URL.createObjectURL(new Blob([issued.token], { type: 'application/octet-stream' }));
   const link = document.createElement('a');
   link.href = url;

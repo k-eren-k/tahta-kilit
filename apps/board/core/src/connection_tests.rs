@@ -14,7 +14,7 @@ struct Reply(u16, &'static str);
 
 impl Transport for Reply {
     fn send(&self, _: &Request) -> Result<Response, TransportError> {
-        Ok(Response { status: self.0, body: self.1.into() })
+        Ok(Response { status: self.0, body: self.1.into(), request_id: None })
     }
 }
 
@@ -51,7 +51,7 @@ fn html_200_keeps_unpaired_board_offline_and_without_a_code() {
     {
         daemon.network_step();
         let log = std::fs::read_to_string(directory.path().join("connection.log")).unwrap();
-        assert_eq!(log.lines().count(), 1);
+        assert_eq!(log.lines().filter(|line| line.contains("network_failure")).count(), 1);
         assert!(log.contains("/v1/pairing/start invalid_response HTTP 200"));
         assert!(!log.contains("Filtre sayfası"));
     }
@@ -94,11 +94,11 @@ fn stalled_http_request_reports_timeout() {
 fn invalid_poll_responses_preserve_identity_and_revocations() {
     let directory = tempfile::tempdir().unwrap();
     let store = IdentityStore::new(directory.path());
-    let mut identity = store.create_keys();
+    let mut identity = store.create_keys().unwrap();
     identity.board_id = Some("test-board".into());
-    store.save(&identity);
+    store.save(&identity).unwrap();
     let revocations = HashSet::from(["revoked-key".into()]);
-    store.save_revoked(&revocations);
+    store.save_revoked(&revocations).unwrap();
 
     for reply in [Reply(200, r#"{"serverTime": 1000}"#), Reply(410, "<html>Gone</html>")] {
         let mut options = DaemonOptions::new("http://unused.invalid", directory.path().to_path_buf());
@@ -109,7 +109,7 @@ fn invalid_poll_responses_preserve_identity_and_revocations() {
 
         assert_eq!(daemon.state(), State::Locked);
         assert!(!daemon.view().online);
-        assert_eq!(store.load().unwrap().board_id, identity.board_id);
-        assert_eq!(store.load_revoked(), revocations);
+        assert_eq!(store.load().unwrap().unwrap().board_id, identity.board_id);
+        assert_eq!(store.load_revoked().unwrap(), revocations);
     }
 }

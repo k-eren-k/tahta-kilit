@@ -8,7 +8,10 @@ rm -f /etc/lightdm/lightdm.conf.d/50-tahtakilit.conf /usr/lib/tahtakilit/grant-d
 rm -f /etc/systemd/logind.conf.d/50-tahtakilit.conf
 rm -f /etc/X11/xorg.conf.d/10-tahtakilit.conf /etc/sysctl.d/50-tahtakilit.conf
 systemctl unmask ctrl-alt-del.target 2>/dev/null || true
-systemctl daemon-reload || true
-systemctl enable tahtakilit-daemon.service || true
-systemctl restart tahtakilit-daemon.service || true
+systemctl daemon-reload
+systemctl enable tahtakilit-daemon.service
+if ! systemctl restart tahtakilit-daemon.service || ! systemctl is-active --quiet tahtakilit-daemon.service; then
+    printf '%s\n' 'TahtaKilit servisi başlatılamadı. journalctl -u tahtakilit-daemon.service ile inceleyin.' >&2
+    exit 1
+fi
 exit 0

@@ -4,11 +4,24 @@ mod source;
 mod winlock;
 
 use serde_json::{json, Value};
+#[cfg(feature = "embedded")]
+use std::path::PathBuf;
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager};
 
 pub struct Shared {
     view: Mutex<Value>,
+    #[cfg(feature = "embedded")]
+    diagnostics: tahta_board_core::Diagnostics,
+}
+
+impl Shared {
+    fn failure(&self, event: &'static str, reason: &str) {
+        #[cfg(feature = "embedded")]
+        self.diagnostics.failure(event, reason, json!({}));
+        #[cfg(not(feature = "embedded"))]
+        eprintln!("{}", json!({ "component": "board-ui", "version": env!("CARGO_PKG_VERSION"), "event": event, "reason": reason }));
+    }
 }
 
 pub fn locked_offline() -> Value {
@@ -27,9 +40,20 @@ fn submit_code(code: String) {
 
 pub fn publish(app: &AppHandle, view: Value) {
     let shared = app.state::<Shared>();
-    *shared.view.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = view.clone();
-    guard::apply(app, &view);
-    let _ = app.emit("view", view);
+    let screen = view["screen"].as_str().unwrap_or("locked");
+    let applied = guard::apply(app, screen).unwrap_or(false);
+    if !applied {
+        shared.failure("window_apply_failed", screen);
+    }
+    source::report_window(screen, applied);
+    let mut previous = shared.view.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    if *previous != view {
+        *previous = view.clone();
+        drop(previous);
+        if app.emit("view", view).is_err() {
+            shared.failure("window_publish_failed", "webview");
+        }
+    }
 }
 
 pub fn run() {
@@ -70,8 +94,12 @@ pub fn run() {
             return;
         }
     }
+    #[cfg(feature = "embedded")]
+    let directory = std::env::var_os("DATA_DIR").map(PathBuf::from).unwrap_or_else(|| {
+        PathBuf::from(std::env::var_os("PROGRAMDATA").unwrap_or_default()).join("TahtaKilit")
+    });
     tauri::Builder::default()
-        .manage(Shared { view: Mutex::new(locked_offline()) })
+        .manage(Shared { view: Mutex::new(locked_offline()), #[cfg(feature = "embedded")] diagnostics: tahta_board_core::Diagnostics::new(&directory) })
         .invoke_handler(tauri::generate_handler![current_view, submit_code])
         .setup(|app| {
             guard::prepare(app.handle());

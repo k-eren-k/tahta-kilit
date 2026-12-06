@@ -52,12 +52,23 @@ class KeyFileBridge(private val activity: MainActivity, private val webView: Web
         }
 
         try {
-            val output = activity.contentResolver.openOutputStream(uri)
+            val expected = token.toByteArray(Charsets.UTF_8)
+            val output = activity.contentResolver.openOutputStream(uri, "wt")
                 ?: throw IllegalStateException("Could not open the selected file")
-            output.use { it.write(token.toByteArray(Charsets.UTF_8)) }
-            reply(id, JSONObject().put("ok", true))
+            output.use { it.write(expected) }
+            val actual = ByteArray(expected.size)
+            val verified = activity.contentResolver.openInputStream(uri)?.use { input ->
+                var offset = 0
+                while (offset < actual.size) {
+                    val read = input.read(actual, offset, actual.size - offset)
+                    if (read <= 0) break
+                    offset += read
+                }
+                offset == actual.size && actual.contentEquals(expected) && input.read() == -1
+            } ?: false
+            reply(id, if (verified) JSONObject().put("ok", true) else JSONObject().put("error", "verify_failed"))
         } catch (error: Exception) {
-            reply(id, JSONObject().put("error", error.message ?: "file_save_failed"))
+            reply(id, JSONObject().put("error", "file_save_failed"))
         }
     }
 

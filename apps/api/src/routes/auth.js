@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 import { ApiError } from '../http.js';
 import { assertNotBlocked, clearFailures, recordFailure } from '../rate-limit.js';
 import {
@@ -38,9 +38,13 @@ async function openSession(ctx, user, role) {
     expireAt: new Date(expiresAt),
     replacedBy: null,
   });
+  return sessionResponse(ctx, user, role, refresh.token, nowMs);
+}
+
+function sessionResponse(ctx, user, role, token, nowMs) {
   return {
     accessToken: issueAccessToken(ctx.school.secret, { sub: user.id, role }, Math.floor(nowMs / 1000)),
-    refreshToken: refresh.token,
+    refreshToken: token,
     role,
     user: summarize(user),
     mustChangePassword: Boolean(user.mustChangePassword),
@@ -69,18 +73,31 @@ async function refresh(ctx) {
   const presented = text(ctx.body.refreshToken, { max: 200 });
   const tokenHash = hashRefreshToken(presented);
   const nowMs = ctx.now();
-  const claimed = await ctx.db.refreshTokens.findOneAndUpdate(
-    { tokenHash, replacedBy: null, expiresAt: { $gt: nowMs } },
-    { $set: { replacedBy: 'rotated' } },
-  );
-  if (!claimed) {
-    const reused = await ctx.db.refreshTokens.findOne({ tokenHash });
-    if (reused) await ctx.db.refreshTokens.delete({ userId: reused.userId });
-    throw new ApiError(401, 'unauthorized');
+  const token = ctx.operationId
+    ? createHmac('sha256', ctx.school.secret).update(JSON.stringify(['refresh', presented, ctx.operationId])).digest('base64url')
+    : newRefreshToken().token;
+  const nextHash = hashRefreshToken(token);
+  const current = await ctx.db.refreshTokens.findOne({ tokenHash, replacedBy: null, expiresAt: { $gt: nowMs } });
+  if (current) {
+    const user = await collectionFor(ctx.db, current.role).findOne({ id: current.userId });
+    if (!user || user.disabled) throw new ApiError(401, 'unauthorized');
+    const expiresAt = nowMs + REFRESH_LIFETIME_MS;
+    const rotated = await ctx.db.refreshTokens.findOneAndUpdate({ id: current.id, tokenHash, replacedBy: null }, {
+      $set: { tokenHash: nextHash, previousTokenHashes: [tokenHash, ...(current.previousTokenHashes || [])].slice(0, 8),
+        rotationId: ctx.operationId || null, expiresAt, expireAt: new Date(expiresAt) },
+    });
+    if (rotated) return sessionResponse(ctx, user, current.role, token, nowMs);
   }
-  const user = await collectionFor(ctx.db, claimed.role).findOne({ id: claimed.userId });
-  if (!user || user.disabled) throw new ApiError(401, 'unauthorized');
-  return openSession(ctx, user, claimed.role);
+  const reused = await ctx.db.refreshTokens.findOne({ previousTokenHashes: tokenHash, expiresAt: { $gt: nowMs } });
+  if (ctx.operationId && reused?.rotationId === ctx.operationId && reused.tokenHash === nextHash) {
+    const user = await collectionFor(ctx.db, reused.role).findOne({ id: reused.userId });
+    if (user && !user.disabled) return sessionResponse(ctx, user, reused.role, token, nowMs);
+  }
+  if (reused) {
+    await ctx.db.refreshTokens.delete({ id: reused.id });
+    ctx.log('refresh_reuse', { status: 'session_revoked' });
+  }
+  throw new ApiError(401, 'unauthorized');
 }
 
 async function logout(ctx) {

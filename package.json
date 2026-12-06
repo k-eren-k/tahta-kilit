@@ -23,6 +23,7 @@
     "demo": "node tools/demo/index.js"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.2",
     "@tauri-apps/cli": "^2.12.4",
     "vite": "^8.3.5"
   }

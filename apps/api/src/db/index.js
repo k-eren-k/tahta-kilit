@@ -11,7 +11,7 @@ export async function ensureIndexes(engine) {
 export async function openDatabase({ mongoUri, mongoDb = 'tahtakilit', dataFile = null, indexes = true } = {}) {
   const engine = mongoUri ? await createMongoEngine({ uri: mongoUri, dbName: mongoDb }) : createMemoryEngine({ file: dataFile });
   if (indexes) await ensureIndexes(engine);
-  const repository = { kind: engine.kind, close: () => engine.close() };
+  const repository = { kind: engine.kind, ping: () => engine.ping(), close: () => engine.close() };
   for (const [property, name] of Object.entries(COLLECTIONS)) repository[property] = engine.collection(name);
   return repository;
 }

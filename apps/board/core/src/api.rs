@@ -21,16 +21,30 @@ pub struct ApiError {
     pub server_time: Option<i64>,
     path: String,
     reason: &'static str,
+    request_id: Option<String>,
 }
 
 impl ApiError {
     fn new(path: &str, status: u16, reason: &'static str) -> Self {
         let path = if path.starts_with("/v1/pairing/") && path.ends_with("/status") { PAIRING_STATUS } else { path };
-        Self { status, code: None, server_time: None, path: path.to_string(), reason }
+        Self { status, code: None, server_time: None, path: path.to_string(), reason, request_id: None }
     }
 
     pub(crate) fn missing_identity() -> Self {
         Self::new(POLL, 0, "missing_identity")
+    }
+
+    pub(crate) fn storage(path: &str, error: std::io::Error) -> Self {
+        let reason = match error.kind() {
+            std::io::ErrorKind::InvalidData => "storage_corrupt",
+            std::io::ErrorKind::PermissionDenied => "storage_permission",
+            _ => "storage_io",
+        };
+        Self::new(path, 0, reason)
+    }
+
+    pub(crate) fn diagnostic_fields(&self) -> Value {
+        json!({ "endpoint": self.path, "status": self.status, "reason": self.reason, "requestId": self.request_id })
     }
 }
 
@@ -146,11 +160,17 @@ impl BoardApi {
                 failure.code = json["error"]["code"].as_str().map(str::to_string);
                 failure.server_time = json["error"]["serverTime"].as_i64().filter(|time| valid_server_time(*time));
             }
+            failure.request_id = response.request_id;
             return Err(failure);
         }
+        let invalid = || {
+            let mut failure = ApiError::new(path, response.status, "invalid_response");
+            failure.request_id = response.request_id.clone();
+            failure
+        };
         let json = serde_json::from_str::<serde_json::Map<String, Value>>(&response.body)
-            .map_err(|_| ApiError::new(path, response.status, "invalid_response"))?;
-        serde_json::from_value(Value::Object(json)).map_err(|_| ApiError::new(path, response.status, "invalid_response"))
+            .map_err(|_| invalid())?;
+        serde_json::from_value(Value::Object(json)).map_err(|_| invalid())
     }
 
     fn send_signed<T: DeserializeOwned>(&self, method: &str, path: &str, body: &Value, identity: &Identity) -> Result<T, ApiError> {
@@ -175,16 +195,23 @@ impl BoardApi {
     }
 
     pub fn pairing_status(&self, pairing_id: &str) -> Result<PairingStatus, ApiError> {
-        let status = self.send("GET", &format!("/v1/pairing/{pairing_id}/status"), None, None)?;
+        let status = match self.send("GET", &format!("/v1/pairing/{pairing_id}/status"), None, None) {
+            Err(error) if error.status == 404 && error.code.as_deref() == Some("not_found") => PairingStatus::Expired,
+            result => result?,
+        };
         if matches!(&status, PairingStatus::Approved { board_id, .. } if board_id.trim().is_empty()) {
             return Err(ApiError::new(PAIRING_STATUS, 0, "invalid_response"));
         }
         Ok(status)
     }
 
-    pub fn poll(&self, identity: &Identity, state: &str, unlocked_until: i64, wait_ms: u64) -> Result<PollResponse, ApiError> {
+    pub(crate) fn pairing_recover(&self, identity: &Identity) -> Result<PairingStatus, ApiError> {
+        self.send_signed("POST", "/v1/pairing/recover", &json!({ "publicKey": identity.public_key }), identity)
+    }
+
+    pub fn poll(&self, identity: &Identity, state: &str, unlocked_until: i64, wait_ms: u64, update_stage: Option<&str>, window_status: Value) -> Result<PollResponse, ApiError> {
         let until = if unlocked_until > 0 && unlocked_until < crate::lock::NEVER_MS { json!(unlocked_until) } else { Value::Null };
-        self.send_signed("POST", POLL, &json!({ "state": state, "unlockedUntil": until, "waitMs": wait_ms }), identity)
+        self.send_signed("POST", POLL, &json!({ "state": state, "unlockedUntil": until, "waitMs": wait_ms, "version": env!("CARGO_PKG_VERSION"), "build": option_env!("TAHTA_BUILD_SHA"), "updateStage": update_stage, "window": window_status }), identity)
     }
 
     pub fn submit_code(&self, identity: &Identity, code: &str) -> Result<Value, ApiError> {
@@ -195,8 +222,8 @@ impl BoardApi {
         self.send_signed("POST", "/v1/board/removal", &json!({ "code": code }), identity)
     }
 
-    pub fn acknowledge(&self, identity: &Identity, command_id: &str, ok: bool, reason: &str) -> Result<(), ApiError> {
-        let body = json!({ "commandId": command_id, "ok": ok, "reason": reason });
+    pub fn acknowledge(&self, identity: &Identity, command_id: &str, ok: bool, reason: &str, state: &str) -> Result<(), ApiError> {
+        let body = json!({ "commandId": command_id, "ok": ok, "reason": reason, "state": state });
         let response: Value = self.send_signed("POST", COMMAND_ACK, &body, identity)?;
         if response["ok"].as_bool() != Some(true) {
             return Err(ApiError::new(COMMAND_ACK, 0, "invalid_response"));
@@ -204,11 +231,10 @@ impl BoardApi {
         Ok(())
     }
 
-    pub fn send_events(&self, identity: &Identity, events: &Value) -> Result<(), ApiError> {
+    pub fn send_events(&self, identity: &Identity, events: &Value) -> Result<usize, ApiError> {
         let response: Value = self.send_signed("POST", EVENTS, &json!({ "events": events }), identity)?;
-        if response["accepted"].as_u64().is_none() {
-            return Err(ApiError::new(EVENTS, 0, "invalid_response"));
-        }
-        Ok(())
+        let length = events.as_array().map_or(0, |events| events.len() as u64);
+        response["accepted"].as_u64().filter(|count| *count > 0 && *count <= length)
+            .map(|count| count as usize).ok_or_else(|| ApiError::new(EVENTS, 0, "invalid_response"))
     }
 }
