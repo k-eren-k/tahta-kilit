@@ -64,7 +64,7 @@ jobs:
           TEST_MONGO_CONTAINER: ${{ job.services.mongo.id }}
 
   browser:
-    name: Tarayıcı ve Android köprü senaryoları
+    name: Tahta ekranı, web arayüzleri ve Android köprüsü
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:

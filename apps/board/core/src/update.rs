@@ -223,3 +223,65 @@ fn apply_package(package: &Path, result_path: &Path) -> Result<(), &'static str>
 fn apply_package(_: &Path, _: &Path) -> Result<(), &'static str> {
     Err("installer_platform_unsupported")
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn manifest(version: &str) -> UpdateManifest {
+        let digest = sha256_hex(b"test fixture");
+        UpdateManifest {
+            version: version.into(),
+            windows_url: Some("https://example.invalid/board.exe".into()),
+            linux_url: Some("https://example.invalid/board.deb".into()),
+            sha256_windows: Some(digest.clone()),
+            sha256_linux: Some(digest),
+        }
+    }
+
+    fn prepare(stage: Stage, version: &str) -> (tempfile::TempDir, Arc<Updater>) {
+        let directory = tempfile::tempdir().unwrap();
+        let progress = Progress { manifest: manifest(version), command_id: Some("test-update".into()), stage };
+        write_json(&directory.path().join("update-status.json"), &progress).unwrap();
+        let updater = Updater::new(directory.path(), Arc::new(Diagnostics::new(directory.path())));
+        (directory, updater)
+    }
+
+    #[test]
+    fn rejects_missing_verification_data_before_scheduling() {
+        let directory = tempfile::tempdir().unwrap();
+        let updater = Updater::new(directory.path(), Arc::new(Diagnostics::new(directory.path())));
+        let mut missing = manifest("999.0.0");
+        missing.sha256_windows = None;
+        missing.sha256_linux = None;
+        assert_eq!(updater.schedule(missing, Some("test-update")), Err("update_digest_required"));
+
+        let mut insecure = manifest("999.0.0");
+        insecure.windows_url = Some("http://example.invalid/board.exe".into());
+        insecure.linux_url = Some("http://example.invalid/board.deb".into());
+        assert_eq!(updater.schedule(insecure, Some("test-update")), Err("update_https_required"));
+        assert_eq!(updater.progress(), Value::Null);
+        assert!(!directory.path().join("update-status.json").exists());
+    }
+
+    #[test]
+    fn restart_preserves_the_command_and_reports_its_actual_version() {
+        for stage in [Stage::Downloading, Stage::Verified] {
+            let (_directory, updater) = prepare(stage, "999.0.0");
+            assert_eq!(updater.progress(), json!({ "stage": "queued", "version": "999.0.0", "commandId": "test-update" }));
+        }
+        let (_directory, updater) = prepare(Stage::Installing, CURRENT_VERSION);
+        assert_eq!(updater.progress(), json!({ "stage": "restarted", "version": CURRENT_VERSION, "commandId": "test-update" }));
+    }
+
+    #[test]
+    fn installer_failure_is_saved_and_immediate_retry_is_deferred() {
+        let (directory, updater) = prepare(Stage::Installing, "999.0.0");
+        fs::write(updater.result_path(), "1").unwrap();
+        updater.retry();
+        updater.retry();
+        assert_eq!(updater.progress()["stage"], "failed");
+        let reopened = Updater::new(directory.path(), Arc::new(Diagnostics::new(directory.path())));
+        assert_eq!(reopened.progress()["stage"], "failed");
+    }
+}

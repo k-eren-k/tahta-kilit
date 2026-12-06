@@ -36,6 +36,13 @@ impl UsbProvider for Provider {
 struct SwitchableTransport {
     inner: Arc<dyn Transport>,
     reachable: Arc<AtomicBool>,
+    fault: Arc<Mutex<Option<Fault>>>,
+}
+
+#[derive(Clone, Copy)]
+pub enum Fault {
+    BlockRequest(&'static str),
+    DropReply(&'static str),
 }
 
 impl Transport for SwitchableTransport {
@@ -43,7 +50,15 @@ impl Transport for SwitchableTransport {
         if !self.reachable.load(Ordering::SeqCst) {
             return Err(TransportError::Connection);
         }
-        self.inner.send(request)
+        let fault = *self.fault.lock().unwrap();
+        match fault {
+            Some(Fault::BlockRequest(path)) if request.url.ends_with(path) => Err(TransportError::Connection),
+            Some(Fault::DropReply(path)) if request.url.ends_with(path) => {
+                self.inner.send(request)?;
+                Err(TransportError::Timeout)
+            }
+            _ => self.inner.send(request),
+        }
     }
 }
 
@@ -53,6 +68,7 @@ pub struct Rig {
     pub skew_ms: Arc<AtomicI64>,
     pub uninstalled: Arc<AtomicBool>,
     pub reachable: Arc<AtomicBool>,
+    pub fault: Arc<Mutex<Option<Fault>>>,
 }
 
 pub fn build_rig(api_url: &str, directory: &Path) -> Rig {
@@ -66,7 +82,8 @@ pub fn build_rig(api_url: &str, directory: &Path) -> Rig {
     let start = Local.with_ymd_and_hms(2026, 10, 26, 10, 0, 0).single().expect("test saati").timestamp_millis();
     let mut options = DaemonOptions::new(api_url, directory.to_path_buf());
     let reachable = Arc::new(AtomicBool::new(true));
-    options.transport = Arc::new(SwitchableTransport { inner: options.transport, reachable: Arc::clone(&reachable) });
+    let fault = Arc::new(Mutex::new(None));
+    options.transport = Arc::new(SwitchableTransport { inner: options.transport, reachable: Arc::clone(&reachable), fault: fault.clone() });
     options.system_now = Arc::new(move || start + (wall() - boot) + skew.load(Ordering::SeqCst));
     options.hostname = "test-tahta".into();
     options.long_poll_ms = 0;
@@ -74,5 +91,5 @@ pub fn build_rig(api_url: &str, directory: &Path) -> Rig {
     options.usb_provider = Box::new(Provider(usb.clone()));
     let files = Arc::clone(&usb.files);
     options.read_key_file = Box::new(move |mountpoint| files.lock().unwrap().get(mountpoint).cloned());
-    Rig { daemon: Arc::new(Daemon::new(options)), usb, skew_ms, uninstalled, reachable }
+    Rig { daemon: Arc::new(Daemon::new(options)), usb, skew_ms, uninstalled, reachable, fault }
 }

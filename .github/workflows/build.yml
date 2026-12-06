@@ -171,7 +171,7 @@ jobs:
           xprop -root _NET_SUPPORTING_WM_CHECK | grep -q 'window id'
           /usr/bin/tahta-kilit-board > "$RUNNER_TEMP/board-ui.log" 2>&1 &
           board_pid=$!
-          node tools/ci/board-smoke.mjs verify screen
+          node tools/ci/board-smoke.mjs verify
           SH
       - name: Pardus test günlüğünü göster
         if: failure()
@@ -204,7 +204,7 @@ jobs:
       - run: npm ci
       - working-directory: apps/board/ui
         run: npx tauri build --bundles nsis -- --features embedded
-      - name: EXE paketi kurulum ve eşleştirme testi
+      - name: EXE paketi kurulum ve kilit ekranı testi
         shell: pwsh
         run: |
           $env:API_URL = "http://127.0.0.1:39187"
@@ -217,7 +217,7 @@ jobs:
             if (!$installed.WaitForExit(120000)) { throw "NSIS zaman aşımı." }
             if ($installed.ExitCode -ne 0) { throw "NSIS: $($installed.ExitCode)" }
             node tools/ci/board-smoke.mjs verify
-            if ($LASTEXITCODE -ne 0) { throw "Tahta eşleştirme testi başarısız." }
+            if ($LASTEXITCODE -ne 0) { throw "Tahta kurulum veya kilit ekranı testi başarısız." }
           } finally {
             if (!$api.HasExited) { Stop-Process -Id $api.Id }
             Get-Process tahta-kilit-board -ErrorAction SilentlyContinue | Stop-Process -ErrorAction SilentlyContinue

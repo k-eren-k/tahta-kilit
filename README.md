@@ -288,6 +288,8 @@ cargo test -p tahta-common -p tahta-board-core
 
 - `npm test`: Önce yorum denetimini (`no-comments-check.js`), ardından `@tahta/api` içindeki 30 test grubunu (165 uçtan uca ve birim testi; gerçek MongoDB testi için `TEST_MONGODB_URI` tanımlanabilir) çalıştırır.
 - `cargo test -p tahta-common -p tahta-board-core`: Rust/Node token uyumluluğunu, USB ayrıştırma birim testlerini ve gerçek Node API sürecine bağlanan Rust `e2e` testlerini koşturur.
+- `npx playwright test tests/browser/board-screen.spec.js`: Tahtanın eşleşme ekranını, tuş takımını, çevrimdışı görünümü ve yeniden kilitlemeyi doğrular.
+- GitHub Actions, Windows EXE ve Pardus DEB paketlerini kurar. Tahtanın kilit açma ve kapatma komutlarını onayladığını ve pencerenin her iki durumu uyguladığını denetler.
 
 ---
 

@@ -2,8 +2,8 @@ mod support;
 #[path = "support/harness.rs"]
 mod harness;
 
-use harness::{build_rig, Rig};
-use serde_json::json;
+use harness::{build_rig, Fault, Rig};
+use serde_json::{json, Value};
 use std::sync::atomic::Ordering;
 use support::{admin_client, teacher_client, ApiServer, Client};
 use tahta_board_core::State;
@@ -39,10 +39,27 @@ fn pair_board() -> World {
     World { _server: server, _directory: directory, admin, teacher, teacher_id, board_id, rig }
 }
 
-fn teacher_command(world: &World, action: &str, body: serde_json::Value) {
+fn teacher_command(world: &World, action: &str, body: Value) -> String {
     let path = format!("/v1/teacher/boards/{}/{}", world.board_id, action);
-    assert_eq!(world.teacher.post(&path, body).0, 200);
+    let (status, response) = world.teacher.post(&path, body);
+    assert_eq!(status, 200, "{response}");
     world.rig.daemon.network_step();
+    response["commandId"].as_str().expect("komut kimliği").to_string()
+}
+
+fn command_status(world: &World, command_id: &str) -> Value {
+    let path = format!("/v1/admin/boards/{}/commands/{command_id}", world.board_id);
+    let (status, response) = world.admin.get(&path);
+    assert_eq!(status, 200, "{response}");
+    response
+}
+
+fn count_audit(world: &World, action: &str) -> usize {
+    let (status, response) = world.admin.get("/v1/admin/logs");
+    assert_eq!(status, 200, "{response}");
+    response["logs"].as_array().unwrap().iter()
+        .filter(|entry| entry["boardId"] == world.board_id && entry["action"] == action)
+        .count()
 }
 
 fn issue_usb(world: &World, serial: &str) -> (String, String) {
@@ -81,6 +98,40 @@ fn reconnects_and_receives_pending_command_after_network_failure() {
         assert!(log.contains("/v1/board/poll connection"));
         assert!(log.contains("Tahta API bağlantısı yeniden kuruldu"));
     }
+}
+
+#[test]
+fn unacknowledged_unlock_is_confirmed_after_restart_without_reopening() {
+    let world = pair_board();
+    *world.rig.fault.lock().unwrap() = Some(Fault::BlockRequest("/v1/board/command-ack"));
+    let unlock = teacher_command(&world, "unlock", json!({}));
+    assert_eq!(world.rig.daemon.state(), State::Unlocked);
+    assert_eq!(command_status(&world, &unlock)["status"], "offered");
+
+    let restarted = build_rig(&world._server.url, world._directory.path());
+    restarted.daemon.boot_step();
+    assert_eq!(restarted.daemon.state(), State::Locked);
+    restarted.daemon.network_step();
+    assert_eq!(command_status(&world, &unlock)["status"], "applied");
+    assert_eq!(restarted.daemon.state(), State::Locked);
+    assert_eq!(world.admin.get("/v1/admin/boards").1["boards"][0]["status"], "locked");
+    assert_eq!(count_audit(&world, "command_unlock_applied"), 1);
+}
+
+#[test]
+fn latest_lock_wins_when_commands_are_queued_offline() {
+    let world = pair_board();
+    world.rig.reachable.store(false, Ordering::SeqCst);
+    let unlock = teacher_command(&world, "unlock", json!({}));
+    let lock = teacher_command(&world, "lock", json!({}));
+
+    world.rig.reachable.store(true, Ordering::SeqCst);
+    world.rig.daemon.network_step();
+    assert!(world.rig.daemon.view().online);
+    assert_eq!(world.rig.daemon.state(), State::Locked);
+    assert_eq!(command_status(&world, &unlock)["status"], "superseded");
+    assert_eq!(command_status(&world, &lock)["status"], "applied");
+    assert_eq!(count_audit(&world, "command_unlock_applied"), 0);
 }
 
 #[test]
@@ -167,6 +218,50 @@ fn revoked_usb_key_is_refused_after_the_next_poll() {
 }
 
 #[test]
+fn revoked_usb_key_stays_blocked_after_an_offline_restart() {
+    let world = pair_board();
+    let (token, jti) = issue_usb(&world, "SER-777");
+    assert_eq!(world.admin.post(&format!("/v1/admin/usb-keys/{jti}/revoke"), json!({})).0, 200);
+    world.rig.daemon.network_step();
+
+    let restarted = build_rig(&world._server.url, world._directory.path());
+    restarted.reachable.store(false, Ordering::SeqCst);
+    restarted.daemon.boot_step();
+    restarted.usb.insert("SER-777", "/mnt/revoked", Some(&token));
+    restarted.daemon.local_step();
+    assert_eq!(restarted.daemon.state(), State::Locked);
+    assert_eq!(restarted.daemon.view().notice.as_deref(), Some("usb_denied"));
+    assert!(!restarted.daemon.view().online);
+}
+
+#[test]
+fn offline_usb_event_survives_restart_and_lost_reply_without_duplicate_audit() {
+    let world = pair_board();
+    let (token, _) = issue_usb(&world, "SER-123");
+    world.rig.reachable.store(false, Ordering::SeqCst);
+    world.rig.daemon.network_step();
+    world.rig.usb.insert("SER-123", "/mnt/offline", Some(&token));
+    world.rig.daemon.local_step();
+    assert_eq!(world.rig.daemon.state(), State::Unlocked);
+    assert!(!world.rig.daemon.view().online);
+    assert_eq!(count_audit(&world, "usb_unlock"), 0);
+
+    let queue = world._directory.path().join("event-queue.json");
+    let pending = std::fs::read(&queue).unwrap();
+    let restarted = build_rig(&world._server.url, world._directory.path());
+    *restarted.fault.lock().unwrap() = Some(Fault::DropReply("/v1/board/events"));
+    restarted.daemon.boot_step();
+    restarted.daemon.network_step();
+    assert_eq!(count_audit(&world, "usb_unlock"), 1);
+    assert_eq!(std::fs::read(&queue).unwrap(), pending);
+
+    *restarted.fault.lock().unwrap() = None;
+    restarted.daemon.network_step();
+    assert_eq!(count_audit(&world, "usb_unlock"), 1);
+    assert_eq!(serde_json::from_slice::<Value>(&std::fs::read(&queue).unwrap()).unwrap(), json!([]));
+}
+
+#[test]
 fn removing_the_board_server_side_returns_it_to_pairing() {
     let world = pair_board();
     let path = format!("/v1/admin/boards/{}", world.board_id);
@@ -183,6 +278,20 @@ fn daily_code_unlocks_and_wrong_code_is_denied() {
     assert!(!world.rig.daemon.submit_code(wrong));
     assert_eq!(world.rig.daemon.state(), State::Locked);
     assert_eq!(world.rig.daemon.view().notice.as_deref(), Some("code_wrong"));
+    assert!(world.rig.daemon.submit_code(&code));
+    assert_eq!(world.rig.daemon.state(), State::Unlocked);
+}
+
+#[test]
+fn offline_daily_code_reports_connection_error_and_recovers() {
+    let world = pair_board();
+    let code = world.teacher.get("/v1/teacher/daily-code").1["code"].as_str().unwrap().to_string();
+    world.rig.reachable.store(false, Ordering::SeqCst);
+    assert!(!world.rig.daemon.submit_code(&code));
+    assert_eq!(world.rig.daemon.state(), State::Locked);
+    assert_eq!(world.rig.daemon.view().notice.as_deref(), Some("code_connection_error"));
+
+    world.rig.reachable.store(true, Ordering::SeqCst);
     assert!(world.rig.daemon.submit_code(&code));
     assert_eq!(world.rig.daemon.state(), State::Unlocked);
 }
