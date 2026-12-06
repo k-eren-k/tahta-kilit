@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import { encodeQr, qrToSvg } from '../../board/ui/qr.js';
-import { decodeQrImage, decodeQrMatrix } from '../../admin/src/qr-decode.js';
-import { extractCode } from '../../admin/src/scanner.js';
+import { decodeQrImage, decodeQrMatrix } from '../../admin-panel/src/qr-decode.js';
+import { extractCode } from '../../admin-panel/src/scanner.js';
 import { clockTime, createServerClock, dayLabel, matchesQuery, relativeTime, remainingText } from '@tahta/web-kit/format.js';
 import { adminClient, createClock, createTeacher, createTestDaemon, pairDaemon, startApp, temporaryDirectory } from './helpers.js';
 

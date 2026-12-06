@@ -39,7 +39,7 @@ jobs:
           if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version)) {
             throw new Error('package.json sürümü MAJOR.MINOR.PATCH biçiminde olmalı.');
           }
-          for (const app of ['admin', 'teacher', 'board/ui']) {
+          for (const app of ['admin-panel', 'teacher-panel', 'board/ui']) {
             const file = `apps/${app}/src-tauri/tauri.conf.json`;
             if (readVersion(file) !== version) throw new Error(`${file} sürümü ${version} olmalı.`);
           }

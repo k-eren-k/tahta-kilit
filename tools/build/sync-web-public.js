@@ -3,8 +3,8 @@ import { resolve } from 'node:path';
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
 const PAIRS = [
-  ['apps/teacher/dist', 'apps/api/public/ogretmen'],
-  ['apps/admin/dist', 'apps/api/public/idare'],
+  ['apps/teacher-panel/dist', 'apps/api/public/ogretmen'],
+  ['apps/admin-panel/dist', 'apps/api/public/idare'],
 ];
 
 for (const [src, dest] of PAIRS) {

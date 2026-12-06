@@ -56,13 +56,13 @@ async function main() {
     boards.push({ daemon, record: await pairBoard({ admin, daemon, className }) });
   }
   const adminSite = await createViteServer({
-    configFile: resolve(ROOT, 'apps/admin/vite.config.js'),
-    root: resolve(ROOT, 'apps/admin'),
+    configFile: resolve(ROOT, 'apps/admin-panel/vite.config.js'),
+    root: resolve(ROOT, 'apps/admin-panel'),
     server: { host: '127.0.0.1', port: PORTS.admin, strictPort: true },
   });
   const teacherSite = await createViteServer({
-    configFile: resolve(ROOT, 'apps/teacher/vite.config.js'),
-    root: resolve(ROOT, 'apps/teacher'),
+    configFile: resolve(ROOT, 'apps/teacher-panel/vite.config.js'),
+    root: resolve(ROOT, 'apps/teacher-panel'),
     server: { host: '127.0.0.1', port: PORTS.teacher, strictPort: true },
   });
   await Promise.all([adminSite.listen(), teacherSite.listen()]);

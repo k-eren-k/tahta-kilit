@@ -64,7 +64,7 @@ jobs:
           cache: gradle
           cache-dependency-path: |
             package-lock.json
-            apps/${{ matrix.app }}/src-tauri/tauri.conf.json
+            apps/${{ matrix.app }}-panel/src-tauri/tauri.conf.json
       - name: Android SDK
         run: |
           SDKMANAGER="$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)"
@@ -77,24 +77,24 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y $LINUX_DEPS
       - run: npm ci
       - name: Android projesini oluştur
-        working-directory: apps/${{ matrix.app }}
+        working-directory: apps/${{ matrix.app }}-panel
         run: |
           export NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
           npx tauri android init --ci
       - name: Android uygulama ikonlarını kopyala
-        run: cp -R apps/${{ matrix.app }}/src-tauri/icons/android/. apps/${{ matrix.app }}/src-tauri/gen/android/app/src/main/res/
+        run: cp -R apps/${{ matrix.app }}-panel/src-tauri/icons/android/. apps/${{ matrix.app }}-panel/src-tauri/gen/android/app/src/main/res/
       - name: Düz HTTP izni
         if: vars.ALLOW_CLEARTEXT == 'true'
-        run: sh scripts/android/android-allow-cleartext.sh apps/${{ matrix.app }}/src-tauri
+        run: sh scripts/android/android-allow-cleartext.sh apps/${{ matrix.app }}-panel/src-tauri
       - name: USB köprüsünü ekle
         if: matrix.app == 'teacher'
-        run: sh scripts/android/android-usb-bridge.sh apps/teacher
+        run: sh scripts/android/android-usb-bridge.sh apps/teacher-panel
       - name: Android bağımlılıklarını indir
-        run: cargo fetch --manifest-path apps/${{ matrix.app }}/src-tauri/Cargo.toml --target aarch64-linux-android
+        run: cargo fetch --manifest-path apps/${{ matrix.app }}-panel/src-tauri/Cargo.toml --target aarch64-linux-android
       - name: Android durum çubuğu ve dosya kaydetme
-        run: sh scripts/android/android-key-file-bridge.sh apps/${{ matrix.app }}
+        run: sh scripts/android/android-key-file-bridge.sh apps/${{ matrix.app }}-panel
       - name: APK derle
-        working-directory: apps/${{ matrix.app }}
+        working-directory: apps/${{ matrix.app }}-panel
         run: |
           set -o pipefail
           export NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
@@ -122,7 +122,7 @@ jobs:
             export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/release.keystore"
           fi
           mkdir -p dist
-          APK="$(find apps/${{ matrix.app }}/src-tauri/gen/android -name '*universal*release*.apk' | head -1)"
+          APK="$(find apps/${{ matrix.app }}-panel/src-tauri/gen/android -name '*universal*release*.apk' | head -1)"
           sh scripts/android/sign-apk.sh "$APK" "dist/tahta-kilit-${{ matrix.app }}.apk"
       - uses: actions/upload-artifact@v4
         with:

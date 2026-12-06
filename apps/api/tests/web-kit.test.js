@@ -6,7 +6,7 @@ import { createKeyedList } from '@tahta/web-kit/list.js';
 import { changedSince } from '@tahta/web-kit/poller.js';
 import { A } from '@tahta/web-kit/tr-admin.js';
 import { T } from '@tahta/web-kit/tr.js';
-import { createLoader } from '../../admin/src/requests.js';
+import { createLoader } from '../../admin-panel/src/requests.js';
 
 const MINUTE = 60_000;
 const NOW = Date.UTC(2026, 9, 26, 10, 0, 0);

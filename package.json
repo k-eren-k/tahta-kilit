@@ -8,8 +8,8 @@
   },
   "workspaces": [
     "apps/api",
-    "apps/admin",
-    "apps/teacher",
+    "apps/admin-panel",
+    "apps/teacher-panel",
     "apps/board/ui",
     "apps/usb-writer",
     "packages/*"
