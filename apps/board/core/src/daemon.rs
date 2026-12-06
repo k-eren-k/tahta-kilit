@@ -1,5 +1,6 @@
-use crate::api::BoardApi;
+use crate::api::{ApiError, BoardApi};
 use crate::clock::{wall_clock, Clock, NowFn};
+use crate::connection_log::ConnectionLog;
 use crate::events::EventQueue;
 use crate::http::{Transport, UreqTransport};
 use crate::identity::IdentityStore;
@@ -93,6 +94,7 @@ pub struct Daemon {
     running: Arc<AtomicBool>,
     nudge: Arc<AtomicBool>,
     power_event: AtomicBool,
+    connection_log: Mutex<ConnectionLog>,
     handles: Mutex<Vec<JoinHandle<()>>>,
 }
 
@@ -119,6 +121,7 @@ impl Daemon {
             running: Arc::new(AtomicBool::new(false)),
             nudge: Arc::new(AtomicBool::new(false)),
             power_event: AtomicBool::new(false),
+            connection_log: Mutex::new(ConnectionLog::new(&options.data_dir)),
             handles: Mutex::new(Vec::new()),
         }
     }
@@ -147,7 +150,7 @@ impl Daemon {
         };
         if changed {
             self.nudge.store(true, Ordering::SeqCst);
-            sync_state_now(&self.core);
+            self.record_network_result(sync_state_now(&self.core));
         }
     }
 
@@ -196,10 +199,19 @@ impl Daemon {
             State::Pairing => pairing_step(&self.core),
             _ => poll_step(&self.core),
         };
-        if outcome.is_err() {
+        self.record_network_result(outcome);
+    }
+
+    fn record_network_result(&self, outcome: Result<(), ApiError>) {
+        let mut log = self.connection_log.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Err(error) = outcome {
             let mut rt = self.core.runtime();
             rt.online = false;
-            rt.failures += 1;
+            rt.failures = rt.failures.saturating_add(1);
+            drop(rt);
+            log.failed(&error);
+        } else if self.core.runtime().online {
+            log.recovered();
         }
     }
 

@@ -75,6 +75,12 @@ fn reconnects_and_receives_pending_command_after_network_failure() {
     world.rig.daemon.network_step();
     assert!(world.rig.daemon.view().online);
     assert_eq!(world.rig.daemon.state(), State::Unlocked);
+    #[cfg(windows)]
+    {
+        let log = std::fs::read_to_string(world._directory.path().join("connection.log")).unwrap();
+        assert!(log.contains("/v1/board/poll connection"));
+        assert!(log.contains("Tahta API bağlantısı yeniden kuruldu"));
+    }
 }
 
 #[test]

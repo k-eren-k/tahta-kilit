@@ -1,31 +1,32 @@
+use crate::api::{ApiError, PairingStatus};
 use crate::identity::Identity;
 use crate::machine::Event;
 use crate::runtime::{Core, Pairing};
-use tahta_common::BoardConfig;
 
-pub fn pairing_step(core: &Core) -> Result<(), String> {
+pub fn pairing_step(core: &Core) -> Result<(), ApiError> {
     let identity = ensure_identity(core);
-    if core.runtime().pairing.is_none() {
-        let started = core.api.pairing_start(&identity.public_key, &core.hostname).map_err(|error| format!("{error:?}"))?;
-        core.clock.observe_server_time(started["serverTime"].as_i64().unwrap_or(0));
-        let id = started["pairingId"].as_str().unwrap_or_default().to_string();
-        let code = started["code"].as_str().unwrap_or_default().to_string();
-        core.runtime().pairing = Some(Pairing { id, code });
-    }
-    let pairing_id = core.runtime().pairing.as_ref().map(|pairing| pairing.id.clone()).unwrap_or_default();
-    let status = core.api.pairing_status(&pairing_id).map_err(|error| format!("{error:?}"))?;
+    let pairing_id = core.runtime().pairing.as_ref().map(|pairing| pairing.id.clone());
+    let pairing_id = match pairing_id {
+        Some(id) => id,
+        None => {
+            let started = core.api.pairing_start(&identity.public_key, &core.hostname)?;
+            core.clock.observe_server_time(started.server_time);
+            core.runtime().pairing = Some(Pairing { id: started.pairing_id.clone(), code: started.code });
+            started.pairing_id
+        }
+    };
+    let status = core.api.pairing_status(&pairing_id)?;
     let mut rt = core.runtime();
     rt.online = true;
     rt.failures = 0;
-    match status["status"].as_str() {
-        Some("expired") => rt.pairing = None,
-        Some("approved") => {
-            let config: Option<BoardConfig> = serde_json::from_value(status["config"].clone()).ok();
+    match status {
+        PairingStatus::Expired => rt.pairing = None,
+        PairingStatus::Approved { board_id, class_name, config } => {
             let approved = Identity {
                 public_key: identity.public_key,
                 private_key: identity.private_key,
-                board_id: status["boardId"].as_str().map(str::to_string),
-                class_name: status["className"].as_str().unwrap_or_default().to_string(),
+                board_id: Some(board_id),
+                class_name,
                 config,
             };
             core.identity_store.save(&approved);
@@ -33,7 +34,7 @@ pub fn pairing_step(core: &Core) -> Result<(), String> {
             rt.pairing = None;
             rt.dispatch(Event::Paired);
         }
-        _ => {}
+        PairingStatus::Pending => {}
     }
     Ok(())
 }

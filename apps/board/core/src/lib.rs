@@ -2,6 +2,9 @@ pub mod api;
 pub mod clock;
 pub mod code_entry;
 pub mod command;
+mod connection_log;
+#[cfg(test)]
+mod connection_tests;
 pub mod daemon;
 pub mod events;
 pub mod http;

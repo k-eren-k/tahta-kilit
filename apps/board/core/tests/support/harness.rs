@@ -4,7 +4,7 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use tahta_board_core::clock::NowFn;
-use tahta_board_core::http::{Request, Response, Transport};
+use tahta_board_core::http::{Request, Response, Transport, TransportError};
 use tahta_board_core::usb_drives::{UsbDrive, UsbProvider};
 use tahta_board_core::{Daemon, DaemonOptions};
 
@@ -39,9 +39,9 @@ struct SwitchableTransport {
 }
 
 impl Transport for SwitchableTransport {
-    fn send(&self, request: &Request) -> Result<Response, String> {
+    fn send(&self, request: &Request) -> Result<Response, TransportError> {
         if !self.reachable.load(Ordering::SeqCst) {
-            return Err("test: ağ bağlantısı kesildi".into());
+            return Err(TransportError::Connection);
         }
         self.inner.send(request)
     }
