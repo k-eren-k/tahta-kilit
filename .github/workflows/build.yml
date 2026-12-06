@@ -38,6 +38,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     strategy:
+      fail-fast: false
       matrix:
         app: [admin, teacher]
     steps:
@@ -60,6 +61,10 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+          cache: gradle
+          cache-dependency-path: |
+            package-lock.json
+            apps/${{ matrix.app }}/src-tauri/tauri.conf.json
       - name: Android SDK
         run: |
           SDKMANAGER="$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)"
@@ -91,9 +96,20 @@ jobs:
       - name: APK derle
         working-directory: apps/${{ matrix.app }}
         run: |
+          set -o pipefail
           export NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
           VERSION_CODE=$(( $(date +%s) / 60 ))
-          npx tauri android build --apk --target aarch64 --target armv7 --ci --config "{\"bundle\":{\"android\":{\"versionCode\":$VERSION_CODE}}}"
+          log="$RUNNER_TEMP/android-build.log"
+          for attempt in 1 2 3; do
+            if npx tauri android build --apk --target aarch64 --target armv7 --ci --config "{\"bundle\":{\"android\":{\"versionCode\":$VERSION_CODE}}}" 2>&1 | tee "$log"; then
+              exit 0
+            fi
+            if (( attempt == 3 )) || ! grep -Eq 'status code (429|502|503|504)|Connection reset|Read timed out' "$log"; then
+              exit 1
+            fi
+            echo "::warning::Paket deposuna geçici erişim hatası. Android derlemesi yeniden denenecek."
+            sleep "$((30 * attempt + RANDOM % 10))"
+          done
       - name: APK imzala
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -126,7 +142,7 @@ jobs:
           cache: npm
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - run: sudo apt-get update && sudo apt-get install -y $LINUX_DEPS openbox
+      - run: sudo apt-get update && sudo apt-get install -y $LINUX_DEPS openbox x11-utils
       - run: npm ci
       - run: cargo build --release -p tahta-kilit-daemon
       - working-directory: apps/board/ui
@@ -144,6 +160,7 @@ jobs:
           systemctl is-active --quiet tahtakilit-daemon.service
           xvfb-run -a dbus-run-session -- bash <<'SH'
           set -euo pipefail
+          command -v xprop
           openbox > "$RUNNER_TEMP/openbox.log" 2>&1 &
           wm_pid=$!
           trap 'kill "$wm_pid" ${board_pid:-} 2>/dev/null || true' EXIT
