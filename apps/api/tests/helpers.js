@@ -4,7 +4,7 @@ import { MongoClient } from 'mongodb';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp } from '../src/app.js';
-import { createDaemon } from '../../../tools/board-simulator/daemon.js';
+import { createDaemon } from '../../../tools/dev/board-simulator/daemon.js';
 
 export const ADMIN_PASSWORD = 'Sifre-1234';
 

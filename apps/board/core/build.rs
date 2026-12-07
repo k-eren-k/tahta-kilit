@@ -32,6 +32,7 @@ fn main() {
     println!("cargo:rerun-if-env-changed=TAHTA_API_URL");
     println!("cargo:rerun-if-env-changed=TAHTA_GITHUB_REPO");
     println!("cargo:rerun-if-env-changed=GITHUB_REPOSITORY");
+    println!("cargo:rerun-if-env-changed=TAHTA_BUILD_SHA");
     println!("cargo:rustc-env=TAHTA_DEFAULT_API_URL={}", normalize(&read_default()));
     println!("cargo:rustc-env=TAHTA_GITHUB_REPO={}", read_github_repo());
 }

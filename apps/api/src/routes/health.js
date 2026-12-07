@@ -1,106 +1,53 @@
-import { boardStatus } from '../commands.js';
+import { boardStatus } from '../boards/commands.js';
+import { ApiError } from '../http.js';
 
 const STARTED_AT = Date.now();
-const SUMMARY_TTL_MS = 2000;
-const KEEPALIVE_INTERVAL_MS = 15 * 60 * 1000;
-const summaryCache = new WeakMap();
-const keepaliveCache = new WeakMap();
+const PROBE_TIMEOUT_MS = 2000;
 
-async function touchKeepalive(ctx, nowMs) {
-  const lastAt = keepaliveCache.get(ctx.db) || 0;
-  if (nowMs - lastAt < KEEPALIVE_INTERVAL_MS) return;
-  keepaliveCache.set(ctx.db, nowMs);
-  await ctx.db.rateLimits.delete({ key: 'system:keepalive' }).catch(() => null);
-  await ctx.db.rateLimits
-    .insert({
-      key: 'system:keepalive',
-      count: 1,
-      resetAt: nowMs + 86_400_000,
-      expireAt: new Date(nowMs + 86_400_000),
-    })
-    .catch(() => null);
+async function probe(ctx) {
+  const start = Date.now();
+  let timeout;
+  try {
+    await Promise.race([
+      ctx.db.ping(),
+      new Promise((_, reject) => { timeout = setTimeout(() => reject(new Error('database_probe_timeout')), PROBE_TIMEOUT_MS); }),
+    ]);
+    return { ok: true, storage: ctx.db.kind, serverTime: ctx.now(), dbLatencyMs: Math.max(1, Date.now() - start) };
+  } catch {
+    throw new ApiError(503, 'database_unavailable', { storage: ctx.db.kind });
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
-async function collectOverview(ctx) {
+async function diagnostics(ctx) {
+  const ready = await probe(ctx);
   const nowMs = ctx.now();
-  await touchKeepalive(ctx, nowMs);
-  const cached = summaryCache.get(ctx.db);
-  if (cached && nowMs - cached.at < SUMMARY_TTL_MS) {
-    return cached.value;
-  }
-  const dbStart = Date.now();
-  try {
-    const [boards, teachers, activeKeys, pendingPairings, audits] = await Promise.all([
-      ctx.db.boards.find({}),
-      ctx.db.teachers.count({ disabled: { $ne: true } }),
-      ctx.db.usbKeys.count({ revokedAt: null, validUntil: { $gt: nowMs } }),
-      ctx.db.pairings.count({ status: 'pending', expiresAt: { $gt: nowMs } }),
-      ctx.db.audit.count({}),
-    ]);
-    const dbLatencyMs = Math.max(1, Date.now() - dbStart);
-    const counts = { total: boards.length, unlocked: 0, locked: 0, offline: 0 };
-    for (const board of boards) {
-      const state = boardStatus(board, nowMs);
-      counts[state] = (counts[state] || 0) + 1;
-    }
-    const value = {
-      dbLatencyMs,
-      boards: counts,
-      teachers,
-      activeKeys,
-      pendingPairings,
-      audits,
-    };
-    summaryCache.set(ctx.db, { at: nowMs, value });
-    return value;
-  } catch {
-    return null;
-  }
+  const [boards, teachers, activeKeys, pendingPairings, audits] = await Promise.all([
+    ctx.db.boards.find({}), ctx.db.teachers.count({ disabled: { $ne: true } }),
+    ctx.db.usbKeys.count({ revokedAt: null, validUntil: { $gt: nowMs } }),
+    ctx.db.pairings.count({ status: 'pending', expiresAt: { $gt: nowMs } }), ctx.db.audit.count({}),
+  ]);
+  const counts = { total: boards.length, unlocked: 0, locked: 0, offline: 0 };
+  for (const board of boards) counts[boardStatus(board, nowMs)] += 1;
+  const devices = boards.map(({ id, className, version, build, updateStage, state, screen, lastSeenAt }) => ({ id, className, version, build, updateStage, state, screen, lastSeenAt }));
+  const mem = process.memoryUsage();
+  const requests = ctx.stats.requests;
+  const errors = ctx.stats.errors;
+  return {
+    ...ready, startedAt: STARTED_AT, uptimeSeconds: Math.floor(process.uptime()),
+    version: process.env.TAHTA_BUILD_SHA || process.env.VERCEL_GIT_COMMIT_SHA || process.env.npm_package_version || 'local',
+    region: process.env.VERCEL_REGION || null, node: process.version, platform: process.platform, arch: process.arch,
+    memory: { rssMb: Math.round(mem.rss / 1048576), heapMb: Math.round(mem.heapUsed / 1048576) },
+    stats: { ...ctx.stats, successRate: requests ? Math.max(0, Math.round(100 * (requests - errors) / requests)) : 100 },
+    overview: { boards: counts, teachers, activeKeys, pendingPairings, audits },
+    devices,
+  };
 }
 
 export function register(router) {
-  router.add('GET', '/v1/health', async (ctx) => {
-    const mem = process.memoryUsage();
-    const overview = await collectOverview(ctx);
-    const uptimeSeconds = Math.floor(process.uptime());
-    const requests = ctx.stats ? ctx.stats.requests : 0;
-    const errors = ctx.stats ? ctx.stats.errors : 0;
-    const successRate = requests > 0 ? Math.max(0, Math.min(100, Number((((requests - errors) / requests) * 100).toFixed(1)))) : 100;
-    return {
-      ok: true,
-      storage: ctx.db.kind,
-      serverTime: ctx.now(),
-      startedAt: STARTED_AT,
-      version: process.env.npm_package_version || '0.3.0',
-      node: process.version.replace(/^v/, ''),
-      platform: process.platform,
-      arch: process.arch,
-      region: process.env.VERCEL_REGION || null,
-      uptimeSeconds,
-      dbLatencyMs: overview ? overview.dbLatencyMs : null,
-      memory: {
-        rssMb: Math.round(mem.rss / 1048576),
-        heapMb: Math.round(mem.heapUsed / 1048576),
-        heapTotalMb: Math.round(mem.heapTotal / 1048576),
-        externalMb: Math.round((mem.external || 0) / 1048576),
-      },
-      stats: ctx.stats
-        ? {
-            requests,
-            errors,
-            lastErrorAt: ctx.stats.lastErrorAt,
-            successRate,
-          }
-        : null,
-      overview: overview
-        ? {
-            boards: overview.boards,
-            teachers: overview.teachers,
-            activeKeys: overview.activeKeys,
-            pendingPairings: overview.pendingPairings,
-            audits: overview.audits,
-          }
-        : null,
-    };
-  }, { auth: 'public' });
+  router.add('GET', '/v1/health/live', (ctx) => ({ ok: true, serverTime: ctx.now() }), { auth: 'public' });
+  router.add('GET', '/v1/health/ready', probe, { auth: 'public' });
+  router.add('GET', '/v1/health', probe, { auth: 'public' });
+  router.add('GET', '/v1/admin/diagnostics', diagnostics, { auth: 'admin' });
 }

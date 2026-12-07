@@ -5,7 +5,7 @@ use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::Path;
 use std::sync::Arc;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 const PUSH_INTERVAL_MS: u64 = 50;
 
@@ -17,13 +17,15 @@ fn encode(view: &View) -> Vec<u8> {
 
 fn stream_views(daemon: Arc<Daemon>, mut stream: UnixStream) {
     let mut last: Option<View> = None;
+    let mut sent = Instant::now();
     loop {
         let current = daemon.view();
-        if last.as_ref() != Some(&current) {
+        if last.as_ref() != Some(&current) || sent.elapsed() >= Duration::from_secs(1) {
             if stream.write_all(&encode(&current)).is_err() {
                 return;
             }
             last = Some(current);
+            sent = Instant::now();
         }
         thread::sleep(Duration::from_millis(PUSH_INTERVAL_MS));
     }
@@ -40,6 +42,9 @@ fn read_requests(daemon: Arc<Daemon>, stream: UnixStream) {
         }
         if value["lock"].as_bool() == Some(true) {
             daemon.lock();
+        }
+        if let (Some(screen), Some(applied)) = (value["window"]["screen"].as_str(), value["window"]["applied"].as_bool()) {
+            daemon.report_window(screen, applied);
         }
     }
 }

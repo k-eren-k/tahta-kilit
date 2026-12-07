@@ -1,4 +1,5 @@
-use crate::store::{read_json, write_json};
+use crate::store::{read_json_checked, write_json};
+use crate::Diagnostics;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -19,6 +20,7 @@ struct Saved {
 struct Inner {
     saved: Saved,
     last_saved_at: i64,
+    needs_sync: bool,
 }
 
 #[derive(Clone)]
@@ -26,6 +28,7 @@ pub struct Clock {
     inner: Arc<Mutex<Inner>>,
     system_now: NowFn,
     file: PathBuf,
+    diagnostics: Arc<Diagnostics>,
 }
 
 pub fn wall_clock() -> NowFn {
@@ -39,11 +42,22 @@ pub fn wall_clock() -> NowFn {
 
 impl Clock {
     pub fn new(file: PathBuf, system_now: NowFn) -> Self {
-        let saved = read_json::<Saved>(&file).unwrap_or_default();
+        let diagnostics = Arc::new(Diagnostics::new(file.parent().unwrap_or_else(|| std::path::Path::new("."))));
+        Self::with_diagnostics(file, system_now, diagnostics)
+    }
+
+    pub(crate) fn with_diagnostics(file: PathBuf, system_now: NowFn, diagnostics: Arc<Diagnostics>) -> Self {
+        let loaded = read_json_checked::<Saved>(&file);
+        if let Err(ref error) = loaded {
+            diagnostics.failure("clock_read", &format!("{:?}", error.kind()), serde_json::json!({}));
+        }
+        let needs_sync = !matches!(loaded, Ok(Some(ref saved)) if saved.last_known > 0);
+        let saved = loaded.ok().flatten().unwrap_or_default();
         Self {
-            inner: Arc::new(Mutex::new(Inner { saved, last_saved_at: 0 })),
+            inner: Arc::new(Mutex::new(Inner { saved, last_saved_at: 0, needs_sync })),
             system_now,
             file,
+            diagnostics,
         }
     }
 
@@ -52,12 +66,12 @@ impl Clock {
     }
 
     pub fn now(&self) -> i64 {
-        (self.system_now)() + self.guard().saved.offset
+        (self.system_now)().saturating_add(self.guard().saved.offset)
     }
 
     pub fn trusted(&self) -> bool {
-        let known = self.guard().saved.last_known;
-        self.now() >= known - TOLERANCE_MS
+        let inner = self.guard();
+        !inner.needs_sync && (self.system_now)().saturating_add(inner.saved.offset) >= inner.saved.last_known.saturating_sub(TOLERANCE_MS)
     }
 
     fn save(&self, inner: &mut Inner, force: bool) {
@@ -65,22 +79,26 @@ impl Clock {
         if !force && system - inner.last_saved_at < SAVE_INTERVAL_MS {
             return;
         }
-        inner.last_saved_at = system;
-        let _ = write_json(&self.file, &inner.saved);
+        match write_json(&self.file, &inner.saved) {
+            Ok(()) => inner.last_saved_at = system,
+            Err(error) => self.diagnostics.failure("clock_write", &format!("{:?}", error.kind()), serde_json::json!({})),
+        }
     }
 
     pub fn observe_server_time(&self, server_ms: i64) {
         let mut inner = self.guard();
-        let offset = server_ms - (self.system_now)();
-        let shifted = (offset - inner.saved.offset).abs() > OFFSET_SAVE_MS;
+        let offset = server_ms.saturating_sub((self.system_now)());
+        let shifted = offset.abs_diff(inner.saved.offset) > OFFSET_SAVE_MS as u64 || inner.needs_sync;
         inner.saved.offset = offset;
         inner.saved.last_known = server_ms;
+        inner.needs_sync = false;
         self.save(&mut inner, shifted);
     }
 
     pub fn touch(&self) {
         let now = self.now();
         let mut inner = self.guard();
+        if inner.needs_sync { return; }
         inner.saved.last_known = inner.saved.last_known.max(now);
         self.save(&mut inner, false);
     }

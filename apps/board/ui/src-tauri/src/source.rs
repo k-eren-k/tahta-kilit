@@ -45,3 +45,10 @@ pub fn lock_board() {
 
 #[cfg(all(not(unix), not(feature = "embedded")))]
 pub fn lock_board() {}
+
+pub fn report_window(screen: &str, applied: bool) {
+    #[cfg(feature = "embedded")]
+    embedded::report_window(screen, applied);
+    #[cfg(all(unix, not(feature = "embedded")))]
+    socket::report_window(screen, applied);
+}

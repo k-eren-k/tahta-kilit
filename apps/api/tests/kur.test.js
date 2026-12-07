@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { createApp } from '../src/app.js';
-import { interpret, waitForHealth } from '../../../tools/kur/health.js';
-import { createState, homeStateFile, mongoUriProblem, projectUrl, randomText } from '../../../tools/kur/state.js';
+import { interpret, waitForHealth } from '../../../tools/deploy/health.js';
+import { createState, homeStateFile, mongoUriProblem, projectUrl, randomText } from '../../../tools/deploy/state.js';
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { prepareDeployDir } from '../../../tools/kur/deploy-dir.js';
-import { createVercel, parseUsername, productionEnv } from '../../../tools/kur/vercel.js';
+import { prepareDeployDir } from '../../../tools/deploy/deploy-dir.js';
+import { createVercel, parseUsername, productionEnv } from '../../../tools/deploy/vercel.js';
 
 describe('kurulum betiği', () => {
   it('üretilen durum geçerli ve üretim kipinde API açılır', async () => {
@@ -89,16 +89,17 @@ describe('kurulum betiği', () => {
   });
 
   it('sağlık yanıtlarını anlaşılır yorumlar', () => {
-    assert.equal(interpret(200, { storage: 'mongodb' }).ok, true);
+    assert.equal(interpret(200, { storage: 'mongodb', ok: true, dbLatencyMs: 1 }).ok, true);
+    assert.equal(interpret(200, { storage: 'mongodb', ok: true, dbLatencyMs: null }).ok, false);
     assert.equal(interpret(200, { storage: 'memory' }).ok, false);
-    assert.match(interpret(503, { error: { detail: 'bad auth' } }).message, /bad auth/);
-    assert.match(interpret(401, null).message, /Deployment Protection/);
+    assert.match(interpret(503, { error: { code: 'database_unavailable', requestId: 'fixture' } }).message, /fixture/);
+    assert.match(interpret(401, null).message, /HTTP 401/);
   });
 
   it('sunucu açılana kadar yeniden dener', async () => {
     const answers = [
       { status: 503, body: { error: { detail: 'bekle' } } },
-      { status: 200, body: { storage: 'mongodb' } },
+      { status: 200, body: { storage: 'mongodb', ok: true, dbLatencyMs: 2 } },
     ];
     const fetchImpl = async () => {
       const next = answers.shift();

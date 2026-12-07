@@ -17,6 +17,9 @@ export const errors = {
   weak_password: 'Parola en az 8 karakter olmalıdır.',
   too_long: 'İstek çok büyük.',
   server_error: 'Beklenmeyen bir hata oluştu.',
+  database_unavailable: 'Veritabanı bağlantısı hazır değil.',
+  update_digest_required: 'Güncelleme paketi için SHA-256 özeti gerekiyor.',
+  usb_key_superseded: 'Daha yeni bir USB anahtarı etkinleştirildi. Yeni bir anahtar hazırlayın.',
 };
 
 export const defaults = {

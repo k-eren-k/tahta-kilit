@@ -122,6 +122,7 @@ export function createMemoryEngine({ file = null } = {}) {
 
   return {
     kind: 'memory',
+    async ping() {},
     collection,
     async createIndex(name, keys, options = {}) {
       if (!options.unique) return;

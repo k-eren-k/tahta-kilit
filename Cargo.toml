@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/common", "apps/board/core", "apps/board/daemon", "apps/board/ui/src-tauri", "apps/admin/src-tauri", "apps/teacher/src-tauri"]
+members = ["shared/rust/common", "apps/board/core", "apps/board/daemon", "apps/board/ui/src-tauri", "apps/admin-panel/src-tauri", "apps/teacher-panel/src-tauri"]
 
 [profile.release]
 opt-level = "s"

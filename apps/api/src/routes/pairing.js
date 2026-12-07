@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { ApiError } from '../http.js';
 import { isValidPublicKey } from '@tahta/protocol/keys.js';
-import { pairingCode } from '../security.js';
+import { pairingCode } from '../auth/security.js';
 import { text } from '../validate.js';
 import { publicSigningKeys } from '../seed.js';
 import { loadSettings } from '../settings-store.js';
+import { authenticateBoardKey } from '../auth/authenticate.js';
 
 const PAIRING_LIFETIME_MS = 10 * 60 * 1000;
 const MAX_PENDING = 200;
@@ -64,7 +65,17 @@ async function status(ctx) {
   return { status: 'pending' };
 }
 
+async function recover(ctx) {
+  const publicKey = text(ctx.body.publicKey, { min: 20, max: 200 });
+  const board = await ctx.db.boards.findOne({ publicKey });
+  if (!board) throw new ApiError(404, 'not_found');
+  await authenticateBoardKey(ctx, board);
+  ctx.log('pairing_recovered', { boardId: board.id });
+  return { status: 'approved', boardId: board.id, className: board.className, config: await boardConfig(ctx, board) };
+}
+
 export function register(router) {
   router.add('POST', '/v1/pairing/start', start, { auth: 'public' });
+  router.add('POST', '/v1/pairing/recover', recover, { auth: 'public' });
   router.add('GET', '/v1/pairing/:id/status', status, { auth: 'public' });
 }

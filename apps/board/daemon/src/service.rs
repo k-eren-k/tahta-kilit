@@ -24,7 +24,7 @@ pub fn run() {
         std::process::exit(1);
     }
     daemon.start();
-    println!("Tahta servisi başladı (API {api_url}, soket {})", socket.display());
+    println!("Tahta servisi başladı (soket {})", socket.display());
     loop {
         thread::sleep(Duration::from_secs(3600));
     }

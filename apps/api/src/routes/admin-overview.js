@@ -1,4 +1,4 @@
-import { boardStatus } from '../commands.js';
+import { boardStatus } from '../boards/commands.js';
 import { loadSettings } from '../settings-store.js';
 
 function countBoards(boards, nowMs) {

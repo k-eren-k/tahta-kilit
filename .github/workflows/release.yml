@@ -1,0 +1,128 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      validate_only:
+        description: "Paketleri derle ve doğrula, release yayımlama"
+        type: boolean
+        default: false
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tahta-kilit-release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Sürümü doğrula
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      commit: ${{ steps.version.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Sürüm ve etiketi eşleştir
+        id: version
+        run: |
+          tag=$(node --input-type=module <<'JS'
+          import { readFileSync } from 'node:fs';
+          const readVersion = (file) => JSON.parse(readFileSync(file, 'utf8')).version;
+          const version = readVersion('package.json');
+          if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version)) {
+            throw new Error('package.json sürümü MAJOR.MINOR.PATCH biçiminde olmalı.');
+          }
+          for (const app of ['admin-panel', 'teacher-panel', 'board/ui']) {
+            const file = `apps/${app}/src-tauri/tauri.conf.json`;
+            if (readVersion(file) !== version) throw new Error(`${file} sürümü ${version} olmalı.`);
+          }
+          const coreVersion = readFileSync('apps/board/core/Cargo.toml', 'utf8').match(/^version\s*=\s*"([^"]+)"/m)?.[1];
+          if (coreVersion !== version) throw new Error(`Tahta servisinin sürümü ${version} olmalı.`);
+          console.log(`v${version}`);
+          JS
+          )
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "$tag" ]]; then
+            echo "::error::Git etiketi ile paket sürümü eşleşmiyor. Beklenen etiket $tag."
+            exit 1
+          fi
+          commit=$(git rev-parse HEAD)
+          existing=$(git ls-remote --sort=refname origin "refs/tags/$tag" "refs/tags/$tag^{}" | tail -n 1 | cut -f1)
+          if [[ -n "$existing" && "$existing" != "$commit" ]]; then
+            echo "::error::$tag başka bir commit'i gösteriyor. Yeni bir paket sürümü kullanın."
+            exit 1
+          fi
+          printf 'tag=%s\ncommit=%s\n' "$tag" "$commit" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: version
+    uses: ./.github/workflows/build.yml
+    with:
+      require_android_signing: ${{ !inputs.validate_only }}
+    secrets:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+
+  release:
+    name: Paketleri doğrula ve yayımla
+    needs: [version, build]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Release dosyalarını doğrula
+        run: |
+          shopt -s nullglob
+          deb=(artifacts/pardus-deb/*.deb)
+          exe=(artifacts/windows-exe/*.exe)
+          if (( ${#deb[@]} != 1 || ${#exe[@]} != 1 )); then
+            echo "::error::Bir Pardus DEB ve bir Windows EXE paketi gerekli."
+            exit 1
+          fi
+          assets=(
+            artifacts/apk-admin/tahta-kilit-admin.apk
+            artifacts/apk-teacher/tahta-kilit-teacher.apk
+            "${deb[0]}"
+            artifacts/pardus-deb/kur.sh
+            "${exe[0]}"
+          )
+          mkdir release
+          for asset in "${assets[@]}"; do
+            if [[ ! -s "$asset" ]]; then
+              echo "::error::Paket yok veya boş: $asset"
+              exit 1
+            fi
+            filename=${asset##*/}
+            filename=${filename,,}
+            cp -- "$asset" "release/${filename// /-}"
+          done
+          cd release
+          sha256sum -- * | tee SHA256SUMS.txt
+          sha256sum --check SHA256SUMS.txt
+      - name: Doğrulanan dosyaları kaydet
+        if: inputs.validate_only
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-preview
+          path: release/
+          if-no-files-found: error
+      - name: GitHub Release yayımla
+        if: ${{ !inputs.validate_only }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.version.outputs.tag }}
+          RELEASE_COMMIT: ${{ needs.version.outputs.commit }}
+        run: |
+          gh release create "$RELEASE_TAG" release/* --repo "$GITHUB_REPOSITORY" \
+            --target "$RELEASE_COMMIT" --title "Tahta Kilit $RELEASE_TAG" --generate-notes

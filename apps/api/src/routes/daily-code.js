@@ -1,7 +1,7 @@
 import { ApiError } from '../http.js';
-import { signCommand } from '../commands.js';
+import { signCommand } from '../boards/commands.js';
 import { writeAudit } from '../audit.js';
-import { codeMatches, dailyCode, dayKey } from '../daily-code.js';
+import { codeMatches, dailyCode, dayKey } from '../boards/daily-code.js';
 import { randomUUID } from 'node:crypto';
 
 const MAX_FAILURES = 5;

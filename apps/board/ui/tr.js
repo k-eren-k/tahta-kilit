@@ -12,6 +12,8 @@ export const tr = {
   connecting: 'Sunucuya bağlanılıyor...',
   usbDenied: 'Flash bellek anahtarı kabul edilmedi',
   codeWrong: 'Şifre yanlış',
+  codeConnectionError: 'Şifre sunucusuna ulaşılamadı. Bağlantıyı kontrol edin.',
+  codeResponseError: 'Sunucu şifreyi doğrulayamadı.',
   codeBlocked: 'Çok fazla hatalı deneme, lütfen bekleyin',
   codeTitle: 'Günün şifresi',
   codeOpen: 'Şifre ile aç',

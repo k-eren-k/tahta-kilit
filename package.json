@@ -8,21 +8,22 @@
   },
   "workspaces": [
     "apps/api",
-    "apps/admin",
-    "apps/teacher",
+    "apps/admin-panel",
+    "apps/teacher-panel",
     "apps/board/ui",
     "apps/usb-writer",
-    "packages/*"
+    "shared/js/*"
   ],
   "scripts": {
     "start": "npm start -w @tahta/api",
-    "check": "node tools/no-comments-check.js",
-    "test": "node tools/no-comments-check.js && npm test -w @tahta/api",
-    "build:web": "npm run build -w @tahta/admin -w @tahta/teacher -w @tahta/board-ui && node tools/sync-web-public.js",
+    "check": "node tools/quality/no-comments-check.js",
+    "test": "node tools/quality/no-comments-check.js && npm test -w @tahta/api",
+    "build:web": "npm run build -w @tahta/admin -w @tahta/teacher -w @tahta/board-ui && node tools/build/sync-web-public.js",
     "writer": "node apps/usb-writer/writer.js",
-    "demo": "node tools/demo/index.js"
+    "demo": "node tools/dev/demo/index.js"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.2",
     "@tauri-apps/cli": "^2.12.4",
     "vite": "^8.3.5"
   }

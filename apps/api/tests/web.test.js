@@ -4,8 +4,8 @@ import { EventEmitter } from 'node:events';
 import { readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
-import { createKiosk } from '../../../tools/board-simulator/kiosk.js';
-import { createUiServer } from '../../../tools/board-simulator/ui-server.js';
+import { createKiosk } from '../../../tools/dev/board-simulator/kiosk.js';
+import { createUiServer } from '../../../tools/dev/board-simulator/ui-server.js';
 
 function collect(directory) {
   return readdirSync(directory).flatMap((name) => {
@@ -18,14 +18,14 @@ const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 
 describe('web arayüzü', () => {
   it('tüm arayüz betiklerinin sözdizimi geçerlidir', () => {
-    const directories = ['apps/admin/src', 'apps/teacher/src', 'packages/web-kit', 'apps/board/ui'];
+    const directories = ['apps/admin-panel/src', 'apps/teacher-panel/src', 'shared/js/web-kit', 'apps/board/ui'];
     const files = directories.flatMap((directory) => collect(join(ROOT, directory))).filter((file) => file.endsWith('.js') && !file.includes('node_modules') && !file.includes('/dist/'));
     assert.ok(files.length > 15);
     for (const file of files) execFileSync(process.execPath, ['--check', file]);
   });
 
   it('uygulama sayfaları giriş betiğine bağlanır', () => {
-    for (const app of ['admin', 'teacher']) {
+    for (const app of ['admin-panel', 'teacher-panel']) {
       assert.ok(readdirSync(join(ROOT, 'apps', app)).includes('index.html'));
       assert.ok(readdirSync(join(ROOT, 'apps', app, 'src')).includes('main.js'));
     }

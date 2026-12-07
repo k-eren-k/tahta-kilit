@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { generateKeyPair, publicKeyOf } from '@tahta/protocol/keys.js';
 import { DuplicateKeyError } from './db/errors.js';
-import { hashPassword, temporaryPassword } from './security.js';
+import { hashPassword, temporaryPassword } from './auth/security.js';
 import { defaults } from './i18n/tr.js';
 import { defaultSettings } from './settings-store.js';
 

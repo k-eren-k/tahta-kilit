@@ -1,5 +1,5 @@
 import { ApiError } from '../http.js';
-import { issueUsbKey } from '../usb-key-issue.js';
+import { issueUsbKey } from '../boards/usb-key-issue.js';
 import { invalidateRevokedCache } from './board.js';
 import { writeAudit } from '../audit.js';
 import { integer } from '../validate.js';

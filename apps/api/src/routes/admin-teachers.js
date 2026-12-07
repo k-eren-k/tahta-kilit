@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { ApiError } from '../http.js';
 import { DuplicateKeyError } from '../db/errors.js';
-import { hashPassword, temporaryPassword } from '../security.js';
+import { hashPassword, temporaryPassword } from '../auth/security.js';
 import { writeAudit } from '../audit.js';
 import { text, username } from '../validate.js';
 

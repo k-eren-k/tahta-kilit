@@ -99,7 +99,7 @@ describe('tahta istek güvenliği', () => {
     const forger = generateKeyPair();
     const { encodeToken } = await import('@tahta/protocol/token.js');
     const forged = encodeToken({ v: 1, typ: 'unlock', jti: 'sahte', skid: 'sk1', bid: board.id, sub: 'x', iat: 0, exp: 9_999_999_999, dur: 600 }, forger.privateKey);
-    const { handleCommand } = await import('../../../tools/board-simulator/command-flow.js');
+    const { handleCommand } = await import('../../../tools/dev/board-simulator/command-flow.js');
     await handleCommand(daemon.runtime, { id: 'yok', type: 'unlock', token: forged });
     assert.equal(daemon.view().screen, 'locked');
   });
@@ -111,7 +111,7 @@ describe('tahta istek güvenliği', () => {
     const first = await signedPoll(server.url, identity, { nowMs: clock.now() });
     const command = first.json.command;
     assert.ok(command);
-    const { handleCommand } = await import('../../../tools/board-simulator/command-flow.js');
+    const { handleCommand } = await import('../../../tools/dev/board-simulator/command-flow.js');
     await handleCommand(daemon.runtime, command);
     assert.equal(daemon.view().screen, 'unlocked');
     await teacher.post(`/v1/teacher/boards/${board.id}/lock`);

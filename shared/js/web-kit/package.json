@@ -1,0 +1,31 @@
+{
+  "name": "@tahta/web-kit",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./account-panel.js": "./auth/account-panel.js",
+    "./api-url.js": "./api/api-url.js",
+    "./api.js": "./api/api.js",
+    "./auth-views.js": "./auth/auth-views.js",
+    "./board-card.js": "./boards/board-card.js",
+    "./board-empty.js": "./boards/board-empty.js",
+    "./board-screen.js": "./boards/board-screen.js",
+    "./board-view.js": "./boards/board-view.js",
+    "./choices.js": "./components/choices.js",
+    "./forms.js": "./components/forms.js",
+    "./icons.js": "./components/icons.js",
+    "./list.js": "./components/list.js",
+    "./notices.js": "./components/notices.js",
+    "./rows.js": "./components/rows.js",
+    "./server.js": "./api/server.js",
+    "./sheet.js": "./components/sheet.js",
+    "./sheets.js": "./components/sheets.js",
+    "./shell.js": "./components/shell.js",
+    "./toast.js": "./components/toast.js",
+    "./tr-admin.js": "./i18n/tr-admin.js",
+    "./tr.js": "./i18n/tr.js",
+    "./widgets.js": "./components/widgets.js",
+    "./*": "./*"
+  }
+}

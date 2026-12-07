@@ -5,11 +5,11 @@ import { encodeToken, sha256Hex, verifyToken } from '@tahta/protocol/token.js';
 import { evaluateToken } from '@tahta/protocol/token-rules.js';
 import { buildSigningString, signRequest, verifyRequestSignature } from '@tahta/protocol/request-signing.js';
 import { parseLsblk } from '@tahta/protocol/drives.js';
-import { STATES, transition } from '../../../tools/board-simulator/machine.js';
-import { inSchoolHours, shouldAutoLock } from '../../../tools/board-simulator/schedule.js';
-import { nextDelayMs } from '../../../tools/board-simulator/pacing.js';
-import { createAttemptLimiter } from '../../../tools/board-simulator/usb-flow.js';
-import { hashPassword, verifyPassword } from '../src/security.js';
+import { STATES, transition } from '../../../tools/dev/board-simulator/machine.js';
+import { inSchoolHours, shouldAutoLock } from '../../../tools/dev/board-simulator/schedule.js';
+import { nextDelayMs } from '../../../tools/dev/board-simulator/pacing.js';
+import { createAttemptLimiter } from '../../../tools/dev/board-simulator/usb-flow.js';
+import { hashPassword, verifyPassword } from '../src/auth/security.js';
 import { parseArguments } from '../../usb-writer/writer.js';
 
 const NOW = 1_800_000_000;
